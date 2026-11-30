@@ -4,37 +4,30 @@
 
 use super::AppState;
 use axum::{
-    extract::State,
-    http::{header, HeaderMap, StatusCode},
+    extract::{ConnectInfo, State},
+    http::{HeaderMap, StatusCode},
     response::{
-        sse::{Event, KeepAlive, Sse},
         IntoResponse,
+        sse::{Event, KeepAlive, Sse},
     },
 };
 use std::convert::Infallible;
-use tokio_stream::wrappers::BroadcastStream;
+use std::net::SocketAddr;
 use tokio_stream::StreamExt;
+use tokio_stream::wrappers::BroadcastStream;
 
 /// GET /api/events — SSE event stream
 pub async fn handle_sse_events(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    // Auth check
-    if state.pairing.require_pairing() {
-        let token = headers
-            .get(header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|auth| auth.strip_prefix("Bearer "))
-            .unwrap_or("");
-
-        if !state.pairing.is_authenticated(token) {
-            return (
-                StatusCode::UNAUTHORIZED,
-                "Unauthorized — provide Authorization: Bearer <token>",
-            )
-                .into_response();
-        }
+    if !super::request_is_authenticated(&state.pairing, peer_addr, &headers) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            "Unauthorized — provide Authorization: Bearer <token>",
+        )
+            .into_response();
     }
 
     let rx = state.event_tx.subscribe();

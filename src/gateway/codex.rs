@@ -1,16 +1,17 @@
-//! Authenticated, server-owned Codex OAuth setup operations.
+//! Paired or trusted-local, server-owned Codex OAuth setup operations.
 
 use super::AppState;
 use crate::auth::{AuthService, profiles::AuthProfileKind};
 use crate::integrations::{SetupCapability, setup::IntegrationSetupDispatcher};
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{ConnectInfo, Path, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
 use std::time::Duration;
 
 const PROVIDER: &str = "openai-codex";
@@ -24,20 +25,27 @@ fn error(status: StatusCode, message: &str) -> Response {
     (status, Json(serde_json::json!({"error": message}))).into_response()
 }
 
-/// Always require a stored bearer token, including when general pairing is off.
-fn owner(state: &AppState, headers: &HeaderMap) -> Result<String, Box<Response>> {
+/// Use the paired token as the OAuth flow owner, or the local UI principal.
+fn owner(
+    state: &AppState,
+    headers: &HeaderMap,
+    peer_addr: SocketAddr,
+) -> Result<String, Box<Response>> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
-        .filter(|token| state.pairing.is_valid_bearer_token(token))
-        .ok_or_else(|| {
-            Box::new(error(
-                StatusCode::UNAUTHORIZED,
-                "A valid paired bearer token is required",
-            ))
-        })?;
-    Ok(hex::encode(Sha256::digest(token.as_bytes())))
+        .filter(|token| state.pairing.is_valid_bearer_token(token));
+    if let Some(token) = token {
+        return Ok(hex::encode(Sha256::digest(token.as_bytes())));
+    }
+    if super::is_local_ui_request(peer_addr, headers) {
+        return Ok(hex::encode(Sha256::digest(b"gloamy-local-ui")));
+    }
+    Err(Box::new(error(
+        StatusCode::UNAUTHORIZED,
+        "A valid paired bearer token is required",
+    )))
 }
 
 fn setup_handler() -> Option<crate::integrations::setup::SetupHandler> {
@@ -68,8 +76,12 @@ pub(super) async fn is_connected(config: &crate::config::Config) -> anyhow::Resu
         }))
 }
 
-pub(super) async fn start(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let owner = match owner(&state, &headers) {
+pub(super) async fn start(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let owner = match owner(&state, &headers, peer_addr) {
         Ok(owner) => owner,
         Err(response) => return *response,
     };
@@ -88,10 +100,11 @@ pub(super) async fn start(State(state): State<AppState>, headers: HeaderMap) -> 
 
 pub(super) async fn inspect(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
-    let owner = match owner(&state, &headers) {
+    let owner = match owner(&state, &headers, peer_addr) {
         Ok(owner) => owner,
         Err(response) => return *response,
     };
@@ -106,10 +119,11 @@ pub(super) async fn inspect(
 
 pub(super) async fn cancel(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
-    let owner = match owner(&state, &headers) {
+    let owner = match owner(&state, &headers, peer_addr) {
         Ok(owner) => owner,
         Err(response) => return *response,
     };
@@ -241,8 +255,12 @@ fn choose_models(
     (models, source)
 }
 
-pub(super) async fn models(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    if let Err(response) = owner(&state, &headers) {
+pub(super) async fn models(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(response) = owner(&state, &headers, peer_addr) {
         return *response;
     }
     let config = state.config.lock().clone();
@@ -317,10 +335,11 @@ fn model_update(
 
 pub(super) async fn apply_model(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     body: Result<Json<ApplyModel>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
-    if let Err(response) = owner(&state, &headers) {
+    if let Err(response) = owner(&state, &headers, peer_addr) {
         return *response;
     }
     let request = match body {

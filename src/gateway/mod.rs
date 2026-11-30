@@ -322,6 +322,101 @@ pub struct AppState {
     pub event_tx: tokio::sync::broadcast::Sender<serde_json::Value>,
 }
 
+/// Whether an unauthenticated request comes from a local desktop or browser UI.
+///
+/// Loopback alone is insufficient because any webpage can try to reach a local
+/// service. Require a local browser origin (or same-origin fetch metadata when
+/// browsers omit Origin) as well as a loopback TCP peer.
+pub(crate) fn is_local_ui_request(peer_addr: SocketAddr, headers: &HeaderMap) -> bool {
+    if !is_loopback_ip(peer_addr.ip()) {
+        return false;
+    }
+
+    let origins = headers.get_all(header::ORIGIN);
+    if origins.iter().count() > 1 {
+        return false;
+    }
+    if let Some(origin) = origins.iter().next() {
+        return origin
+            .to_str()
+            .is_ok_and(|origin| is_local_ui_url(origin, true));
+    }
+
+    let referers = headers.get_all(header::REFERER);
+    if referers.iter().count() > 1 {
+        return false;
+    }
+    if let Some(referer) = referers.iter().next() {
+        return referer
+            .to_str()
+            .is_ok_and(|referer| is_local_ui_url(referer, false));
+    }
+
+    headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"))
+}
+
+pub(crate) fn request_is_authenticated(
+    pairing: &PairingGuard,
+    peer_addr: SocketAddr,
+    headers: &HeaderMap,
+) -> bool {
+    if !pairing.require_pairing() || is_local_ui_request(peer_addr, headers) {
+        return true;
+    }
+
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .is_some_and(|token| pairing.is_authenticated(token))
+}
+
+fn is_loopback_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => ip.is_loopback(),
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip
+                    .to_ipv4_mapped()
+                    .is_some_and(|mapped| mapped.is_loopback())
+        }
+    }
+}
+
+fn is_local_ui_url(value: &str, origin_only: bool) -> bool {
+    let Ok(url) = reqwest::Url::parse(value) else {
+        return false;
+    };
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    if origin_only
+        && (!url.path().is_empty() && url.path() != "/"
+            || url.query().is_some()
+            || url.fragment().is_some())
+    {
+        return false;
+    }
+
+    let host = url.host_str().unwrap_or_default();
+    let local_host = host == "localhost"
+        || host
+            .strip_prefix('[')
+            .and_then(|host| host.strip_suffix(']'))
+            .unwrap_or(host)
+            .parse::<IpAddr>()
+            .is_ok_and(is_loopback_ip);
+
+    if url.scheme() == "tauri" {
+        return origin_only && host == "localhost" && url.port().is_none();
+    }
+
+    matches!(url.scheme(), "http" | "https") && local_host
+}
+
 /// Run the HTTP gateway using axum with proper HTTP/1.1 compliance.
 #[allow(clippy::too_many_lines)]
 pub async fn run_gateway(host: &str, port: u16, config: Config) -> Result<()> {
@@ -738,6 +833,7 @@ async fn run_gateway_inner(
             "/api/models/catalog/reload",
             post(api::handle_api_catalog_reload),
         )
+        .route("/api/models/pricing", get(api::handle_api_models_pricing))
         .route("/api/config", get(api::handle_api_config_get))
         .route("/api/tools", get(api::handle_api_tools))
         .route("/api/cron", get(api::handle_api_cron_list))
@@ -1041,7 +1137,7 @@ async fn run_gateway_api_chat(
     config.default_model = Some(state.model.clone());
     let t_config = t_start.elapsed();
 
-    let mut agent = Agent::from_config(&config)?;
+    let mut agent = Agent::from_config_with_observer(&config, Some(Arc::clone(&state.observer)))?;
     if let Some(sid) = session_id {
         agent.set_task_session_id(Some(sid));
     }
@@ -1098,11 +1194,11 @@ pub struct ApiChatBody {
 /// POST /api/chat, desktop-facing agent chat endpoint.
 ///
 /// Unlike `/webhook` (simple chat, no tools), this runs the full agent loop with
-/// tools and memory. Stateless: each request is an independent
-/// invocation with no conversation history carried across calls.
+/// tools and memory. When `session_id` is supplied, conversation turns are
+/// persisted and resumed across calls via the workspace task store.
 ///
-/// Auth: bearer token (pairing). Rate-limited via the webhook limiter since a
-/// chat request is similarly expensive.
+/// Auth: paired bearer token for remote clients, or trusted local UI access.
+/// Rate-limited via the webhook limiter since chat is similarly expensive.
 async fn handle_api_chat(
     State(mut state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -1115,19 +1211,12 @@ async fn handle_api_chat(
     // observable signal that /api/chat was even being hit.
     tracing::info!(peer = %peer_addr, "/api/chat request received");
 
-    // ── Bearer token auth (pairing) ──
-    if state.pairing.require_pairing() {
-        let auth = headers
-            .get(header::AUTHORIZATION)
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or("");
-        let token = auth.strip_prefix("Bearer ").unwrap_or("");
-        if !state.pairing.is_authenticated(token) {
-            let err = serde_json::json!({
-                "error": "Unauthorized. Pair first via POST /pair, then send Authorization: Bearer <token>"
-            });
-            return (StatusCode::UNAUTHORIZED, Json(err));
-        }
+    // ── Bearer token or trusted local UI auth ──
+    if !request_is_authenticated(&state.pairing, peer_addr, &headers) {
+        let err = serde_json::json!({
+            "error": "Unauthorized. Pair first via POST /pair, then send Authorization: Bearer <token>"
+        });
+        return (StatusCode::UNAUTHORIZED, Json(err));
     }
 
     // ── Rate limit (shared with /webhook budget) ──
@@ -1973,6 +2062,151 @@ mod tests {
         assert_clone::<AppState>();
     }
 
+    fn auth_test_state() -> AppState {
+        AppState {
+            codex_setup: Arc::new(crate::auth::codex_setup::CodexOAuthSetup::new()),
+            config_update_lock: Arc::new(tokio::sync::Mutex::new(())),
+            config: Arc::new(Mutex::new(Config::default())),
+            provider: Arc::new(MockProvider::default()),
+            model: "test-model".into(),
+            temperature: 0.0,
+            mem: Arc::new(MockMemory),
+            auto_save: false,
+            webhook_secret_hash: None,
+            pairing: Arc::new(PairingGuard::new(true, &[])),
+            trust_forwarded_headers: false,
+            rate_limiter: Arc::new(GatewayRateLimiter::new(100, 100, 100)),
+            idempotency_store: Arc::new(IdempotencyStore::new(Duration::from_secs(300), 1000)),
+            whatsapp: None,
+            whatsapp_app_secret: None,
+            linq: None,
+            linq_signing_secret: None,
+            nextcloud_talk: None,
+            nextcloud_talk_webhook_secret: None,
+            wati: None,
+            observer: Arc::new(crate::observability::NoopObserver),
+            tools_registry: Arc::new(Vec::new()),
+            cost_tracker: None,
+            event_tx: tokio::sync::broadcast::channel(16).0,
+        }
+    }
+
+    async fn api_status_request(peer: SocketAddr, headers: &[(&str, &str)]) -> StatusCode {
+        use tower::ServiceExt;
+
+        let app = Router::new()
+            .route("/api/status", get(api::handle_api_status))
+            .with_state(auth_test_state());
+        let mut builder = axum::http::Request::builder().uri("/api/status");
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+        let mut request = builder.body(axum::body::Body::empty()).unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        app.oneshot(request).await.unwrap().status()
+    }
+
+    #[tokio::test]
+    async fn local_ui_can_access_api_without_a_pairing_token() {
+        let local = SocketAddr::from(([127, 0, 0, 1], 42_617));
+        assert_eq!(
+            api_status_request(local, &[("origin", "http://localhost:1420")]).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            api_status_request(local, &[("origin", "http://127.0.0.1:5173")]).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            api_status_request(local, &[("origin", "tauri://localhost")]).await,
+            StatusCode::OK
+        );
+        assert_eq!(
+            api_status_request(local, &[("sec-fetch-site", "same-origin")]).await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn api_still_requires_pairing_for_remote_or_foreign_origins() {
+        let local = SocketAddr::from(([127, 0, 0, 1], 42_617));
+        let remote = SocketAddr::from(([10, 0, 0, 5], 42_617));
+        assert_eq!(
+            api_status_request(local, &[("origin", "https://attacker.example")]).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(local, &[("origin", "http://localhost.evil.example")]).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(local, &[("origin", "null")]).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(local, &[]).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(
+                local,
+                &[
+                    ("sec-fetch-site", "same-origin"),
+                    ("referer", "https://attacker.example/page"),
+                ],
+            )
+            .await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(remote, &[("origin", "http://localhost:1420")]).await,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+
+    #[tokio::test]
+    async fn local_ui_can_open_sse_without_a_pairing_token() {
+        let peer = SocketAddr::from(([127, 0, 0, 1], 42_617));
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("http://localhost:1420"),
+        );
+
+        let response =
+            sse::handle_sse_events(State(auth_test_state()), ConnectInfo(peer), headers.clone())
+                .await
+                .into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://attacker.example"),
+        );
+        let response = sse::handle_sse_events(State(auth_test_state()), ConnectInfo(peer), headers)
+            .await
+            .into_response();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[test]
+    fn remote_requests_still_accept_only_paired_bearer_tokens() {
+        let pairing = PairingGuard::new(true, &["known-token".to_owned()]);
+        let remote = SocketAddr::from(([10, 0, 0, 5], 42_617));
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer known-token"),
+        );
+        assert!(request_is_authenticated(&pairing, remote, &headers));
+
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer invalid-token"),
+        );
+        assert!(!request_is_authenticated(&pairing, remote, &headers));
+    }
+
     #[tokio::test]
     async fn catalog_reload_requires_bearer_and_rejects_invalid_replacement() {
         let mut state = AppState {
@@ -2003,9 +2237,13 @@ mod tests {
         };
         let directory = tempfile::TempDir::new().unwrap();
         state.config.lock().config_path = directory.path().join("config.toml");
-        let response = api::handle_api_catalog_reload(State(state.clone()), HeaderMap::new())
-            .await
-            .into_response();
+        let response = api::handle_api_catalog_reload(
+            State(state.clone()),
+            test_connect_info(),
+            HeaderMap::new(),
+        )
+        .await
+        .into_response();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         state.pairing = Arc::new(PairingGuard::new(false, &["test-catalog-token".into()]));
         let mut headers = HeaderMap::new();
@@ -2013,9 +2251,13 @@ mod tests {
             header::AUTHORIZATION,
             HeaderValue::from_static("Bearer wrong-token"),
         );
-        let response = api::handle_api_catalog_reload(State(state.clone()), headers.clone())
-            .await
-            .into_response();
+        let response = api::handle_api_catalog_reload(
+            State(state.clone()),
+            test_connect_info(),
+            headers.clone(),
+        )
+        .await
+        .into_response();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         headers.insert(
             header::AUTHORIZATION,
@@ -2026,13 +2268,30 @@ mod tests {
             include_str!("../model_catalog.toml"),
         )
         .unwrap();
-        let response = api::handle_api_catalog_reload(State(state.clone()), headers.clone())
-            .await
-            .into_response();
+        let response = api::handle_api_catalog_reload(
+            State(state.clone()),
+            test_connect_info(),
+            headers.clone(),
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), StatusCode::OK);
+        headers.remove(header::AUTHORIZATION);
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("http://localhost:1420"),
+        );
+        let response = api::handle_api_catalog_reload(
+            State(state.clone()),
+            test_connect_info(),
+            headers.clone(),
+        )
+        .await
+        .into_response();
         assert_eq!(response.status(), StatusCode::OK);
         // Invalid files must never publish, even if the caller is authenticated.
         std::fs::write(directory.path().join("model-catalog.toml"), "invalid TOML").unwrap();
-        let response = api::handle_api_catalog_reload(State(state), headers)
+        let response = api::handle_api_catalog_reload(State(state), test_connect_info(), headers)
             .await
             .into_response();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
