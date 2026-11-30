@@ -352,10 +352,21 @@ pub(crate) fn is_local_ui_request(peer_addr: SocketAddr, headers: &HeaderMap) ->
             .is_ok_and(|referer| is_local_ui_url(referer, false));
     }
 
-    headers
-        .get("sec-fetch-site")
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"))
+    let hosts = headers.get_all(header::HOST);
+    let mut hosts = hosts.iter();
+    let Some(host) = hosts
+        .next()
+        .and_then(|host| host.to_str().ok())
+        .and_then(|host| host.parse::<axum::http::uri::Authority>().ok())
+    else {
+        return false;
+    };
+    hosts.next().is_none()
+        && is_local_ui_url(&format!("http://{host}"), true)
+        && headers
+            .get("sec-fetch-site")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"))
 }
 
 pub(crate) fn request_is_authenticated(
@@ -2122,7 +2133,14 @@ mod tests {
             StatusCode::OK
         );
         assert_eq!(
-            api_status_request(local, &[("sec-fetch-site", "same-origin")]).await,
+            api_status_request(
+                local,
+                &[
+                    ("host", "127.0.0.1:42617"),
+                    ("sec-fetch-site", "same-origin")
+                ],
+            )
+            .await,
             StatusCode::OK
         );
     }
@@ -2145,6 +2163,21 @@ mod tests {
         );
         assert_eq!(
             api_status_request(local, &[]).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(
+                local,
+                &[
+                    ("host", "foreign.example"),
+                    ("sec-fetch-site", "same-origin")
+                ],
+            )
+            .await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            api_status_request(local, &[("sec-fetch-site", "same-origin")]).await,
             StatusCode::UNAUTHORIZED
         );
         assert_eq!(
