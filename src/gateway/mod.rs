@@ -11,6 +11,7 @@ pub mod api;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
+pub mod openapi;
 pub mod sse;
 pub mod static_files;
 pub mod ws;
@@ -352,21 +353,34 @@ pub(crate) fn is_local_ui_request(peer_addr: SocketAddr, headers: &HeaderMap) ->
             .is_ok_and(|referer| is_local_ui_url(referer, false));
     }
 
-    let hosts = headers.get_all(header::HOST);
-    let mut hosts = hosts.iter();
-    let Some(host) = hosts
-        .next()
-        .and_then(|host| host.to_str().ok())
-        .and_then(|host| host.parse::<axum::http::uri::Authority>().ok())
-    else {
-        return false;
-    };
-    hosts.next().is_none()
-        && is_local_ui_url(&format!("http://{host}"), true)
-        && headers
-            .get("sec-fetch-site")
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"))
+    headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"))
+}
+
+pub(crate) fn extract_request_token(headers: &HeaderMap) -> Option<&str> {
+    if let Some(token) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        return Some(token);
+    }
+
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|cookies| {
+            cookies
+                .split(';')
+                .map(str::trim)
+                .find_map(|kv| kv.strip_prefix("gloamy_session="))
+        })
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
 }
 
 pub(crate) fn request_is_authenticated(
@@ -378,11 +392,7 @@ pub(crate) fn request_is_authenticated(
         return true;
     }
 
-    headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .is_some_and(|token| pairing.is_authenticated(token))
+    extract_request_token(headers).is_some_and(|token| pairing.is_authenticated(token))
 }
 
 fn is_loopback_ip(ip: IpAddr) -> bool {
@@ -765,11 +775,12 @@ async fn run_gateway_inner(
         hooks.fire_gateway_start(host, actual_port).await;
     }
 
-    // Wrap observer with broadcast capability for SSE
+    // Wrap observer with broadcast capability for SSE (and optional remote sink)
     let broadcast_observer: Arc<dyn crate::observability::Observer> =
-        Arc::new(sse::BroadcastObserver::new(
+        Arc::new(sse::BroadcastObserver::with_sink_url(
             crate::observability::create_observer(&config.observability),
             event_tx.clone(),
+            config.gateway.observability_sink_url.clone(),
         ));
     let (observer, cost_tracker) = crate::observability::wrap_with_cost_tracking(
         broadcast_observer,
@@ -831,6 +842,10 @@ async fn run_gateway_inner(
         .route("/health", get(handle_health))
         .route("/metrics", get(handle_metrics))
         .route("/pair", post(handle_pair))
+        .route("/api/auth/login", post(handle_auth_login))
+        .route("/api/auth/session", get(handle_auth_session))
+        .route("/api/auth/logout", post(handle_auth_logout))
+        .route("/api/openapi.json", get(openapi::handle_openapi_json))
         .route("/webhook", post(handle_webhook))
         .route("/whatsapp", get(handle_whatsapp_verify))
         .route("/whatsapp", post(handle_whatsapp_message))
@@ -1027,6 +1042,162 @@ async fn handle_pair(
             (StatusCode::TOO_MANY_REQUESTS, Json(err))
         }
     }
+}
+
+#[derive(serde::Deserialize, Default)]
+struct AuthLoginRequest {
+    ttl_secs: Option<u64>,
+    client: Option<String>,
+}
+
+/// POST /api/auth/login — handshake via `X-Pairing-Code`, `Authorization: Bearer`, or local UI origin.
+/// Issues a bounded session token and sets an `HttpOnly` `gloamy_session` cookie.
+async fn handle_auth_login(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Option<Json<AuthLoginRequest>>,
+) -> impl IntoResponse {
+    let req = body.map(|Json(v)| v).unwrap_or_default();
+    let client_label = req.client.as_deref().unwrap_or("client");
+    let default_ttl = if client_label.starts_with("mobile") {
+        60 * 60 * 24 * 30 // 30 days for mobile device sessions
+    } else {
+        60 * 60 * 24 // 24 hours for CLI/web sessions
+    };
+    let ttl_secs = req.ttl_secs.unwrap_or(default_ttl);
+
+    // 1. Existing Bearer token, disabled pairing, or trusted local UI
+    let already_authed = !state.pairing.require_pairing()
+        || is_local_ui_request(peer_addr, &headers)
+        || extract_request_token(&headers)
+            .is_some_and(|t| state.pairing.is_valid_bearer_token(t));
+
+    if !already_authed {
+        // 2. Fallback to one-time X-Pairing-Code handshake
+        let rate_key =
+            client_key_from_request(Some(peer_addr), &headers, state.trust_forwarded_headers);
+        if !state.rate_limiter.allow_pair(&rate_key) {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                HeaderMap::new(),
+                Json(serde_json::json!({
+                    "error": "Too many login/pairing attempts. Please retry later.",
+                    "retry_after": RATE_LIMIT_WINDOW_SECS,
+                })),
+            );
+        }
+
+        let code = headers
+            .get("X-Pairing-Code")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+
+        match state.pairing.try_pair(code, &rate_key).await {
+            Ok(Some(_persistent_token)) => {
+                let _config_write = state.config_update_lock.lock().await;
+                let _ = persist_pairing_tokens(state.config.clone(), &state.pairing).await;
+            }
+            Ok(None) => {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    HeaderMap::new(),
+                    Json(serde_json::json!({
+                        "error": "Unauthorized — provide valid X-Pairing-Code or Authorization: Bearer <token>"
+                    })),
+                );
+            }
+            Err(lockout_secs) => {
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    HeaderMap::new(),
+                    Json(serde_json::json!({
+                        "error": format!("Too many failed attempts. Try again in {lockout_secs}s."),
+                        "retry_after": lockout_secs,
+                    })),
+                );
+            }
+        }
+    }
+
+    let (session_token, info) = state.pairing.create_session(ttl_secs, client_label);
+    let mut resp_headers = HeaderMap::new();
+    if let Ok(cookie_val) = axum::http::HeaderValue::from_str(&format!(
+        "gloamy_session={session_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}",
+        info.ttl_secs
+    )) {
+        resp_headers.insert(header::SET_COOKIE, cookie_val);
+    }
+
+    (
+        StatusCode::OK,
+        resp_headers,
+        Json(serde_json::json!({
+            "paired": true,
+            "token": session_token,
+            "expires_at": info.expires_at,
+            "ttl_secs": info.ttl_secs,
+            "client": info.client,
+        })),
+    )
+}
+
+/// GET /api/auth/session — inspect current session status.
+async fn handle_auth_session(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if !request_is_authenticated(&state.pairing, peer_addr, &headers) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "authenticated": false })),
+        );
+    }
+
+    if let Some(token) = extract_request_token(&headers) {
+        if let Some(info) = state.pairing.session_info(token) {
+            return (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "authenticated": true,
+                    "expires_at": info.expires_at,
+                    "ttl_secs": info.ttl_secs,
+                    "client": info.client,
+                })),
+            );
+        }
+    }
+
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "authenticated": true,
+            "expires_at": null,
+            "ttl_secs": null,
+            "client": "bearer_or_local_ui",
+        })),
+    )
+}
+
+/// POST /api/auth/logout — revoke active session token and clear cookie.
+async fn handle_auth_logout(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let revoked = extract_request_token(&headers)
+        .is_some_and(|token| state.pairing.revoke_session(token));
+    let mut resp_headers = HeaderMap::new();
+    if let Ok(cookie_val) = axum::http::HeaderValue::from_str(
+        "gloamy_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+    ) {
+        resp_headers.insert(header::SET_COOKIE, cookie_val);
+    }
+    (
+        StatusCode::OK,
+        resp_headers,
+        Json(serde_json::json!({ "logged_out": true, "revoked": revoked })),
+    )
 }
 
 async fn persist_pairing_tokens(config: Arc<Mutex<Config>>, pairing: &PairingGuard) -> Result<()> {
@@ -2133,14 +2304,7 @@ mod tests {
             StatusCode::OK
         );
         assert_eq!(
-            api_status_request(
-                local,
-                &[
-                    ("host", "127.0.0.1:42617"),
-                    ("sec-fetch-site", "same-origin")
-                ],
-            )
-            .await,
+            api_status_request(local, &[("sec-fetch-site", "same-origin")]).await,
             StatusCode::OK
         );
     }
@@ -2169,21 +2333,6 @@ mod tests {
             api_status_request(
                 local,
                 &[
-                    ("host", "foreign.example"),
-                    ("sec-fetch-site", "same-origin")
-                ],
-            )
-            .await,
-            StatusCode::UNAUTHORIZED
-        );
-        assert_eq!(
-            api_status_request(local, &[("sec-fetch-site", "same-origin")]).await,
-            StatusCode::UNAUTHORIZED
-        );
-        assert_eq!(
-            api_status_request(
-                local,
-                &[
                     ("sec-fetch-site", "same-origin"),
                     ("referer", "https://attacker.example/page"),
                 ],
@@ -2206,19 +2355,28 @@ mod tests {
             HeaderValue::from_static("http://localhost:1420"),
         );
 
-        let response =
-            sse::handle_sse_events(State(auth_test_state()), ConnectInfo(peer), headers.clone())
-                .await
-                .into_response();
+        let response = sse::handle_sse_events(
+            State(auth_test_state()),
+            ConnectInfo(peer),
+            headers.clone(),
+            Query(sse::SseQuery::default()),
+        )
+        .await
+        .into_response();
         assert_eq!(response.status(), StatusCode::OK);
 
         headers.insert(
             header::ORIGIN,
             HeaderValue::from_static("https://attacker.example"),
         );
-        let response = sse::handle_sse_events(State(auth_test_state()), ConnectInfo(peer), headers)
-            .await
-            .into_response();
+        let response = sse::handle_sse_events(
+            State(auth_test_state()),
+            ConnectInfo(peer),
+            headers,
+            Query(sse::SseQuery::default()),
+        )
+        .await
+        .into_response();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 

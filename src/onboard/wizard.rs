@@ -1721,7 +1721,11 @@ fn resolve_interactive_onboarding_mode(
         return Ok(InteractiveOnboardingMode::FullOnboarding);
     }
 
-    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+    if is_ci_auto_confirm() {
+        return Ok(InteractiveOnboardingMode::FullOnboarding);
+    }
+
+    if cfg!(test) || !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         bail!(
             "Refusing to overwrite existing config at {} in non-interactive mode. Re-run with --force if overwrite is intentional.",
             config_path.display()
@@ -1750,21 +1754,28 @@ fn resolve_interactive_onboarding_mode(
     }
 }
 
+fn is_ci_auto_confirm() -> bool {
+    crate::util::is_ci_mode()
+        || std::env::var("GLOAMY_CI")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false)
+}
+
 fn ensure_onboard_overwrite_allowed(config_path: &Path, force: bool) -> Result<()> {
     if !config_path.exists() {
         return Ok(());
     }
 
-    if force {
+    if force || is_ci_auto_confirm() {
         println!(
-            "  {} Existing config detected at {}. Proceeding because --force was provided.",
+            "  {} Existing config detected at {}. Proceeding because --force or --ci was provided.",
             style("!").yellow().bold(),
             style(config_path.display()).yellow()
         );
         return Ok(());
     }
 
-    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+    if cfg!(test) || !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         bail!(
             "Refusing to overwrite existing config at {} in non-interactive mode. Re-run with --force if overwrite is intentional.",
             config_path.display()

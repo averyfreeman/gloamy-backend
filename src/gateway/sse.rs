@@ -4,23 +4,30 @@
 
 use super::AppState;
 use axum::{
-    extract::{ConnectInfo, State},
+    extract::{ConnectInfo, Query, State},
     http::{HeaderMap, StatusCode},
     response::{
         IntoResponse,
         sse::{Event, KeepAlive, Sse},
     },
 };
+use serde::Deserialize;
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 
-/// GET /api/events — SSE event stream
+#[derive(Deserialize, Default)]
+pub struct SseQuery {
+    pub observability: Option<String>,
+}
+
+/// GET /api/events — Opt-in SSE observability stream
 pub async fn handle_sse_events(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
+    Query(query): Query<SseQuery>,
 ) -> impl IntoResponse {
     if !super::request_is_authenticated(&state.pairing, peer_addr, &headers) {
         return (
@@ -28,6 +35,15 @@ pub async fn handle_sse_events(
             "Unauthorized — provide Authorization: Bearer <token>",
         )
             .into_response();
+    }
+
+    let sse_enabled = state.config.lock().gateway.observability_sse;
+    let opt_out = query
+        .observability
+        .as_deref()
+        .is_some_and(|v| v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false"));
+    if !sse_enabled || opt_out {
+        return StatusCode::NO_CONTENT.into_response();
     }
 
     let rx = state.event_tx.subscribe();
@@ -50,10 +66,13 @@ pub async fn handle_sse_events(
         .into_response()
 }
 
-/// Broadcast observer that forwards events to the SSE broadcast channel.
+/// Broadcast observer that forwards events to the SSE broadcast channel
+/// and optionally to a separate observability server URL.
 pub struct BroadcastObserver {
     inner: Box<dyn crate::observability::Observer>,
     tx: tokio::sync::broadcast::Sender<serde_json::Value>,
+    sink_url: Option<String>,
+    http_client: Option<reqwest::Client>,
 }
 
 impl BroadcastObserver {
@@ -61,7 +80,24 @@ impl BroadcastObserver {
         inner: Box<dyn crate::observability::Observer>,
         tx: tokio::sync::broadcast::Sender<serde_json::Value>,
     ) -> Self {
-        Self { inner, tx }
+        Self::with_sink_url(inner, tx, None)
+    }
+
+    pub fn with_sink_url(
+        inner: Box<dyn crate::observability::Observer>,
+        tx: tokio::sync::broadcast::Sender<serde_json::Value>,
+        sink_url: Option<String>,
+    ) -> Self {
+        let cleaned = sink_url
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty());
+        let http_client = cleaned.as_ref().map(|_| reqwest::Client::new());
+        Self {
+            inner,
+            tx,
+            sink_url: cleaned,
+            http_client,
+        }
     }
 }
 
@@ -129,6 +165,17 @@ impl crate::observability::Observer for BroadcastObserver {
             }),
             _ => return, // Skip events we don't broadcast
         };
+
+        if let (Some(url), Some(client)) = (&self.sink_url, &self.http_client) {
+            let url = url.clone();
+            let client = client.clone();
+            let payload = json.clone();
+            if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                handle.spawn(async move {
+                    let _ = client.post(url).json(&payload).send().await;
+                });
+            }
+        }
 
         let _ = self.tx.send(json);
     }

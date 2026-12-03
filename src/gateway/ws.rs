@@ -35,9 +35,14 @@ pub async fn handle_ws_chat(
     Query(params): Query<WsQuery>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
-    // Auth via query param (browser WebSocket limitation), or trusted local UI origin.
+    // Auth via query param (browser WebSocket limitation), Bearer/session cookie, or trusted local UI origin.
     let local_ui = super::is_local_ui_request(peer_addr, &headers);
-    let token = params.token.as_deref().unwrap_or("");
+    let token = params
+        .token
+        .as_deref()
+        .filter(|t| !t.is_empty())
+        .or_else(|| super::extract_request_token(&headers))
+        .unwrap_or("");
     if state.pairing.require_pairing() && !local_ui && !state.pairing.is_authenticated(token) {
         return (
             axum::http::StatusCode::UNAUTHORIZED,

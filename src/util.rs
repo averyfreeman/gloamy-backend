@@ -2,6 +2,20 @@
 //!
 //! This module contains reusable helper functions used across the codebase.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static CI_MODE: AtomicBool = AtomicBool::new(false);
+
+/// Enable or disable global `--ci` auto-confirmation mode.
+pub(crate) fn set_ci_mode(enabled: bool) {
+    CI_MODE.store(enabled, Ordering::Relaxed);
+}
+
+/// Returns `true` when `--ci` mode is active.
+pub(crate) fn is_ci_mode() -> bool {
+    CI_MODE.load(Ordering::Relaxed)
+}
+
 /// Return the greatest UTF-8 character boundary at or before `index`.
 pub(crate) fn floor_char_boundary(text: &str, index: usize) -> usize {
     let mut boundary = index.min(text.len());
