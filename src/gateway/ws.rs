@@ -12,13 +12,15 @@
 use super::AppState;
 use axum::{
     extract::{
-        Query, State, WebSocketUpgrade,
+        ConnectInfo, Query, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
+    http::HeaderMap,
     response::IntoResponse,
 };
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
+use std::net::SocketAddr;
 
 #[derive(Deserialize)]
 pub struct WsQuery {
@@ -28,19 +30,20 @@ pub struct WsQuery {
 /// GET /ws/chat — WebSocket upgrade for agent chat
 pub async fn handle_ws_chat(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Query(params): Query<WsQuery>,
     ws: WebSocketUpgrade,
 ) -> impl IntoResponse {
-    // Auth via query param (browser WebSocket limitation)
-    if state.pairing.require_pairing() {
-        let token = params.token.as_deref().unwrap_or("");
-        if !state.pairing.is_authenticated(token) {
-            return (
-                axum::http::StatusCode::UNAUTHORIZED,
-                "Unauthorized — provide ?token=<bearer_token>",
-            )
-                .into_response();
-        }
+    // Auth via query param (browser WebSocket limitation), or trusted local UI origin.
+    let local_ui = super::is_local_ui_request(peer_addr, &headers);
+    let token = params.token.as_deref().unwrap_or("");
+    if state.pairing.require_pairing() && !local_ui && !state.pairing.is_authenticated(token) {
+        return (
+            axum::http::StatusCode::UNAUTHORIZED,
+            "Unauthorized — provide ?token=<bearer_token>",
+        )
+            .into_response();
     }
 
     ws.on_upgrade(move |socket| handle_socket(socket, state))

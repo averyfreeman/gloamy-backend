@@ -1,16 +1,17 @@
 //! REST API handlers for desktop and programmatic clients.
 //!
-//! All `/api/*` routes require bearer token authentication (PairingGuard).
+//! `/api/*` routes require a paired bearer token or trusted local UI access.
 
 use super::AppState;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{ConnectInfo, Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json},
 };
 use chrono::Utc;
 use serde::Deserialize;
 use serde::Serialize;
+use std::net::SocketAddr;
 use std::path::{Path as FsPath, PathBuf};
 
 const MASKED_SECRET: &str = "***MASKED***";
@@ -29,32 +30,29 @@ fn extract_bearer_token(headers: &HeaderMap) -> Option<&str> {
 fn require_auth(
     state: &AppState,
     headers: &HeaderMap,
+    peer_addr: SocketAddr,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    if !state.pairing.require_pairing() {
+    if super::request_is_authenticated(&state.pairing, peer_addr, headers) {
         return Ok(());
     }
-
-    let token = extract_bearer_token(headers).unwrap_or("");
-    if state.pairing.is_authenticated(token) {
-        Ok(())
-    } else {
-        Err((
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({
-                "error": "Unauthorized — pair first via POST /pair, then send Authorization: Bearer <token>"
-            })),
-        ))
-    }
+    Err((
+        StatusCode::UNAUTHORIZED,
+        Json(serde_json::json!({
+            "error": "Unauthorized — pair first via POST /pair, then send Authorization: Bearer <token>"
+        })),
+    ))
 }
 
 /// Reload the complete catalog from the active config directory.
-/// This mutation always requires a valid bearer token, including when pairing is disabled.
+/// This mutation requires a valid bearer token, except for trusted local UI requests.
 pub async fn handle_api_catalog_reload(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
     if !extract_bearer_token(&headers)
         .is_some_and(|token| state.pairing.is_valid_bearer_token(token))
+        && !super::is_local_ui_request(peer_addr, &headers)
     {
         return (
             StatusCode::UNAUTHORIZED,
@@ -146,6 +144,19 @@ fn detect_log_level(line: &str, default_level: &str) -> &'static str {
     }
 }
 
+fn extract_log_timestamp(line: &str, fallback_ts: &str) -> String {
+    let trimmed = line.trim();
+    let token = trimmed
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_matches(|c| c == '[' || c == ']');
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(token) {
+        return dt.with_timezone(&Utc).to_rfc3339();
+    }
+    fallback_ts.to_string()
+}
+
 fn read_log_file_entries(
     path: &FsPath,
     source: &str,
@@ -156,6 +167,13 @@ fn read_log_file_entries(
         Ok(content) => content,
         Err(_) => return Vec::new(),
     };
+
+    let fallback_ts = std::fs::metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .map(chrono::DateTime::<Utc>::from)
+        .unwrap_or_else(Utc::now)
+        .to_rfc3339();
 
     let lines: Vec<&str> = content
         .lines()
@@ -169,9 +187,10 @@ fn read_log_file_entries(
         .map(|(idx, line)| {
             let message = line.trim().to_string();
             let level = detect_log_level(&message, default_level).to_string();
+            let timestamp = extract_log_timestamp(&message, &fallback_ts);
             ApiLogEntry {
                 id: format!("{}-{}", source, idx),
-                timestamp: Utc::now().to_rfc3339(),
+                timestamp,
                 level,
                 source: source.to_string(),
                 message,
@@ -195,12 +214,95 @@ pub struct ApiSessionMessage {
     pub content: String,
 }
 
+fn strip_leading_timestamp_bracket(text: &str) -> &str {
+    let trimmed = text.trim_start();
+    if let Some(rest) = trimmed.strip_prefix('[')
+        && let Some(end) = rest.find(']')
+    {
+        let inside = &rest[..end];
+        // Matches `[YYYY-MM-DD HH:MM:SS ...]` timestamps added by `Agent::turn`.
+        if inside.len() >= 19
+            && inside.as_bytes().get(4) == Some(&b'-')
+            && inside.as_bytes().get(7) == Some(&b'-')
+            && inside.as_bytes().get(10) == Some(&b' ')
+        {
+            return rest[end + 1..].trim_start();
+        }
+    }
+    trimmed
+}
+
+fn clean_persisted_user_message(raw: &str) -> String {
+    let mut text = raw.trim();
+    if let Some(idx) = text.find("\n\n[User message]\n")
+        && text.starts_with("[Task checkpoint]")
+    {
+        text = text[idx + "\n\n[User message]\n".len()..].trim_start();
+    }
+    if text.starts_with("[Memory context]") || text.starts_with("[Relevant lessons") {
+        // Enriched blocks precede `[YYYY-MM-DD HH:MM:SS ...] original prompt`.
+        if let Some(pos) = text.find("\n[20")
+            && let Some(end_offset) = text[pos + 1..].find(']')
+        {
+            let candidate = &text[pos + 1..=pos + 1 + end_offset];
+            if candidate.len() >= 21 && candidate.as_bytes().get(5) == Some(&b'-') {
+                return text[pos + 1 + end_offset + 1..].trim_start().to_string();
+            }
+        }
+    }
+    strip_leading_timestamp_bracket(text).to_string()
+}
+
+fn clean_session_messages_from_record(
+    record: crate::agent::task_store::TaskRecord,
+) -> Vec<ApiSessionMessage> {
+    let source = if !record.resumable_history.is_empty() {
+        record.resumable_history
+    } else {
+        record
+            .execution_history
+            .into_iter()
+            .filter(|msg| msg.role == "user" || msg.role == "assistant")
+            .collect()
+    };
+
+    source
+        .into_iter()
+        .filter_map(|msg| match msg.role.as_str() {
+            "user" => {
+                let cleaned = clean_persisted_user_message(&msg.content);
+                if cleaned.is_empty() {
+                    None
+                } else {
+                    Some(ApiSessionMessage {
+                        role: "user".to_string(),
+                        content: cleaned,
+                    })
+                }
+            }
+            "assistant" => {
+                let cleaned = msg.content.trim().to_string();
+                if cleaned.is_empty() {
+                    None
+                } else {
+                    Some(ApiSessionMessage {
+                        role: "assistant".to_string(),
+                        content: cleaned,
+                    })
+                }
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 pub async fn handle_api_session(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(thread_id): Path<String>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    require_auth(&state, &headers)?;
+    require_auth(&state, &headers, peer_addr)?;
 
     let config = state.config.lock().clone();
     let store = match crate::agent::create_task_store(&config.workspace_dir) {
@@ -229,14 +331,7 @@ pub async fn handle_api_session(
         }
     };
 
-    let messages: Vec<ApiSessionMessage> = record
-        .execution_history
-        .into_iter()
-        .map(|msg| ApiSessionMessage {
-            role: msg.role,
-            content: msg.content,
-        })
-        .collect();
+    let messages = clean_session_messages_from_record(record.clone());
 
     Ok(Json(serde_json::json!({
         "thread_id": record.thread_id,
@@ -246,9 +341,10 @@ pub async fn handle_api_session(
 
 pub async fn handle_api_history(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    require_auth(&state, &headers)?;
+    require_auth(&state, &headers, peer_addr)?;
 
     let config = state.config.lock().clone();
     let store = match crate::agent::create_task_store(&config.workspace_dir) {
@@ -379,10 +475,11 @@ fn build_cron_api_schedule(
 /// GET /api/logs — daemon logs (stdout/stderr tail)
 pub async fn handle_api_logs(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(params): Query<LogsQuery>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -420,9 +517,10 @@ pub async fn handle_api_logs(
 /// GET /api/status — system status overview
 pub async fn handle_api_status(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -454,9 +552,10 @@ pub async fn handle_api_status(
 /// GET /api/config — current config (api_key masked)
 pub async fn handle_api_config_get(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -483,12 +582,75 @@ pub async fn handle_api_config_get(
 }
 
 /// PUT /api/config — update config from TOML body
+fn config_requires_restart(prev: &crate::config::Config, next: &crate::config::Config) -> bool {
+    if prev.default_provider != next.default_provider
+        || prev.api_key != next.api_key
+        || prev.api_url != next.api_url
+        || (prev.default_temperature - next.default_temperature).abs() > f64::EPSILON
+    {
+        return true;
+    }
+
+    let section_changed = |a: serde_json::Result<serde_json::Value>,
+                           b: serde_json::Result<serde_json::Value>| {
+        match (a, b) {
+            (Ok(left), Ok(right)) => left != right,
+            _ => true,
+        }
+    };
+
+    section_changed(
+        serde_json::to_value(&prev.gateway),
+        serde_json::to_value(&next.gateway),
+    ) || section_changed(
+        serde_json::to_value(&prev.memory),
+        serde_json::to_value(&next.memory),
+    ) || section_changed(
+        serde_json::to_value(&prev.autonomy),
+        serde_json::to_value(&next.autonomy),
+    ) || section_changed(
+        serde_json::to_value(&prev.observability),
+        serde_json::to_value(&next.observability),
+    ) || section_changed(
+        serde_json::to_value(&prev.channels_config),
+        serde_json::to_value(&next.channels_config),
+    ) || section_changed(
+        serde_json::to_value(&prev.runtime),
+        serde_json::to_value(&next.runtime),
+    ) || section_changed(
+        serde_json::to_value(&prev.cost),
+        serde_json::to_value(&next.cost),
+    ) || section_changed(
+        serde_json::to_value(&prev.reliability),
+        serde_json::to_value(&next.reliability),
+    ) || section_changed(
+        serde_json::to_value(&prev.composio),
+        serde_json::to_value(&next.composio),
+    ) || section_changed(
+        serde_json::to_value(&prev.one),
+        serde_json::to_value(&next.one),
+    ) || section_changed(
+        serde_json::to_value(&prev.browser),
+        serde_json::to_value(&next.browser),
+    ) || section_changed(
+        serde_json::to_value(&prev.http_request),
+        serde_json::to_value(&next.http_request),
+    ) || section_changed(
+        serde_json::to_value(&prev.web_fetch),
+        serde_json::to_value(&next.web_fetch),
+    ) || section_changed(
+        serde_json::to_value(&prev.agents),
+        serde_json::to_value(&next.agents),
+    )
+}
+
 pub async fn handle_api_config_put(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     body: String,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -516,6 +678,8 @@ pub async fn handle_api_config_put(
             .into_response();
     }
 
+    let restart_required = config_requires_restart(&current_config, &new_config);
+
     // Save to disk
     if let Err(e) = new_config.save().await {
         return (
@@ -528,15 +692,20 @@ pub async fn handle_api_config_put(
     // Update in-memory config
     *state.config.lock() = new_config;
 
-    Json(serde_json::json!({"status": "ok"})).into_response()
+    Json(serde_json::json!({
+        "status": "ok",
+        "restart_required": restart_required,
+    }))
+    .into_response()
 }
 
 /// GET /api/tools — list registered tool specs
 pub async fn handle_api_tools(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -558,9 +727,10 @@ pub async fn handle_api_tools(
 /// GET /api/cron — list cron jobs
 pub async fn handle_api_cron_list(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -598,10 +768,11 @@ pub async fn handle_api_cron_list(
 /// POST /api/cron — add a new cron job
 pub async fn handle_api_cron_add(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(body): Json<CronAddBody>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -640,10 +811,11 @@ pub async fn handle_api_cron_add(
 /// DELETE /api/cron/:id — remove a cron job
 pub async fn handle_api_cron_delete(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -665,9 +837,10 @@ pub async fn handle_api_cron_delete(
 /// GET /api/integrations — list all integrations with status
 pub async fn handle_api_integrations(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -723,9 +896,10 @@ pub async fn handle_api_integrations(
 /// GET /api/skills — list installed skills for desktop catalog views
 pub async fn handle_api_skills(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -750,9 +924,10 @@ pub async fn handle_api_skills(
 /// POST /api/doctor — run diagnostics
 pub async fn handle_api_doctor(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -786,10 +961,11 @@ pub async fn handle_api_doctor(
 /// GET /api/memory — list or search memory entries
 pub async fn handle_api_memory_list(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Query(params): Query<MemoryQuery>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -826,10 +1002,11 @@ pub async fn handle_api_memory_list(
 /// POST /api/memory — store a memory entry
 pub async fn handle_api_memory_store(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(body): Json<MemoryStoreBody>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -861,10 +1038,11 @@ pub async fn handle_api_memory_store(
 /// DELETE /api/memory/:key — delete a memory entry
 pub async fn handle_api_memory_delete(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Path(key): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -883,9 +1061,10 @@ pub async fn handle_api_memory_delete(
 /// GET /api/cost — cost summary
 pub async fn handle_api_cost(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -916,9 +1095,10 @@ pub async fn handle_api_cost(
 /// GET /api/cost/timeline — daily token usage trend
 pub async fn handle_api_cost_timeline(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -936,12 +1116,39 @@ pub async fn handle_api_cost_timeline(
     }
 }
 
+/// GET /api/models/pricing — curated catalog model pricing and budget configuration
+pub async fn handle_api_models_pricing(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
+
+    let cost = state.config.lock().cost.clone();
+    let models = crate::model_catalog::all_eligible_models();
+    Json(serde_json::json!({
+        "cost_config": {
+            "enabled": cost.enabled,
+            "daily_limit_usd": cost.daily_limit_usd,
+            "monthly_limit_usd": cost.monthly_limit_usd,
+            "warn_at_percent": cost.warn_at_percent,
+            "allow_override": cost.allow_override,
+        },
+        "overrides": cost.prices,
+        "models": models,
+    }))
+    .into_response()
+}
+
 /// GET /api/cli-tools — discovered CLI tools
 pub async fn handle_api_cli_tools(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -953,9 +1160,10 @@ pub async fn handle_api_cli_tools(
 /// GET /api/health — component health snapshot
 pub async fn handle_api_health(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(e) = require_auth(&state, &headers) {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
         return e.into_response();
     }
 
@@ -1929,5 +2137,37 @@ mod tests {
                 .unwrap_or("")
                 .contains("Command not allowed by security policy")
         );
+    }
+
+    #[test]
+    fn clean_persisted_user_message_strips_enrichment_prefixes() {
+        let enriched = "[Task checkpoint]\nStep 1 ok\n\n[User message]\n[2026-11-13 10:15:00 UTC] summarize notes";
+        assert_eq!(clean_persisted_user_message(enriched), "summarize notes");
+
+        let plain = "[2026-11-13 10:15:00 UTC] hello world";
+        assert_eq!(clean_persisted_user_message(plain), "hello world");
+    }
+
+    #[test]
+    fn extract_log_timestamp_prefers_embedded_rfc3339() {
+        let line = "2026-11-13T18:00:00Z INFO gateway started";
+        let fallback = "2026-11-13T00:00:00+00:00";
+        assert_eq!(
+            extract_log_timestamp(line, fallback),
+            "2026-11-13T18:00:00+00:00"
+        );
+        assert_eq!(extract_log_timestamp("WARN missing ts", fallback), fallback);
+    }
+
+    #[test]
+    fn config_requires_restart_detects_non_hot_reloaded_sections() {
+        let base = crate::config::Config::default();
+        let mut model_only = base.clone();
+        model_only.default_model = Some("gpt-5-mini".into());
+        assert!(!config_requires_restart(&base, &model_only));
+
+        let mut provider_changed = base.clone();
+        provider_changed.default_provider = Some("anthropic".into());
+        assert!(config_requires_restart(&base, &provider_changed));
     }
 }

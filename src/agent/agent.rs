@@ -444,8 +444,15 @@ impl Agent {
     }
 
     pub fn from_config(config: &Config) -> Result<Self> {
-        let observer: Arc<dyn Observer> =
-            Arc::from(observability::create_observer(&config.observability));
+        Self::from_config_with_observer(config, None)
+    }
+
+    pub fn from_config_with_observer(
+        config: &Config,
+        observer_override: Option<Arc<dyn Observer>>,
+    ) -> Result<Self> {
+        let observer: Arc<dyn Observer> = observer_override
+            .unwrap_or_else(|| Arc::from(observability::create_observer(&config.observability)));
         let runtime: Arc<dyn runtime::RuntimeAdapter> =
             Arc::from(runtime::create_runtime(&config.runtime)?);
         let security = Arc::new(SecurityPolicy::from_config(
@@ -501,13 +508,20 @@ impl Agent {
             config.default_model.as_deref(),
         )?;
 
-        let provider: Box<dyn Provider> = providers::create_routed_provider(
+        let provider: Box<dyn Provider> = providers::create_routed_provider_with_options(
             provider_name,
             config.api_key.as_deref(),
             config.api_url.as_deref(),
             &config.reliability,
             &config.model_routes,
             &model_name,
+            &providers::ProviderRuntimeOptions {
+                auth_profile_override: None,
+                provider_api_url: config.api_url.clone(),
+                gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+                secrets_encrypt: config.secrets.encrypt,
+                reasoning_enabled: config.runtime.reasoning_enabled,
+            },
         )?;
 
         let task_store = match task_store::create_task_store(&config.workspace_dir) {
@@ -734,6 +748,9 @@ impl Agent {
 
     async fn execute_tool_call(&self, call: &ParsedToolCall) -> ToolExecutionResult {
         let start = Instant::now();
+        self.observer.record_event(&ObserverEvent::ToolCallStart {
+            tool: call.name.clone(),
+        });
 
         let (result, success) =
             if let Some(tool) = self.tools.iter().find(|t| t.name() == call.name) {
@@ -992,6 +1009,11 @@ impl Agent {
                 model = %effective_model,
                 "Agent::turn provider.chat begin"
             );
+            self.observer.record_event(&ObserverEvent::LlmRequest {
+                provider: self.provider_name.clone(),
+                model: effective_model.clone(),
+                messages_count: messages.len(),
+            });
 
             let response = match self
                 .provider
@@ -1010,6 +1032,20 @@ impl Agent {
                 .await
             {
                 Ok(resp) => {
+                    let (resp_input_tokens, resp_output_tokens) = resp
+                        .usage
+                        .as_ref()
+                        .map(|u| (u.input_tokens, u.output_tokens))
+                        .unwrap_or((None, None));
+                    self.observer.record_event(&ObserverEvent::LlmResponse {
+                        provider: self.provider_name.clone(),
+                        model: effective_model.clone(),
+                        duration: t_chat.elapsed(),
+                        success: true,
+                        error_message: None,
+                        input_tokens: resp_input_tokens,
+                        output_tokens: resp_output_tokens,
+                    });
                     tracing::info!(
                         iteration,
                         ms = t_chat.elapsed().as_millis() as u64,
@@ -1021,6 +1057,15 @@ impl Agent {
                 }
                 Err(err) => {
                     let error_text = err.to_string();
+                    self.observer.record_event(&ObserverEvent::LlmResponse {
+                        provider: self.provider_name.clone(),
+                        model: effective_model.clone(),
+                        duration: t_chat.elapsed(),
+                        success: false,
+                        error_message: Some(providers::sanitize_api_error(&error_text)),
+                        input_tokens: None,
+                        output_tokens: None,
+                    });
                     tracing::warn!(
                         iteration,
                         ms = t_chat.elapsed().as_millis() as u64,

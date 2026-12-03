@@ -8,7 +8,7 @@
 use anyhow::{Context, Result, bail};
 use chrono::{Months, NaiveDate, Utc};
 use parking_lot::RwLock;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -18,7 +18,7 @@ const BUNDLED_CATALOG: &str = include_str!("model_catalog.toml");
 const CATALOG_FILE: &str = "model-catalog.toml";
 
 /// A curated model and the metadata verified for it.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelEntry {
     /// Stable provider key used by Gloamy.
@@ -161,6 +161,15 @@ impl Catalog {
             .collect()
     }
 
+    /// Return all eligible curated models across all providers on `as_of`.
+    pub fn eligible_models(&self, as_of: NaiveDate) -> Vec<ModelEntry> {
+        self.models
+            .iter()
+            .filter(|model| eligible(model.released, as_of))
+            .cloned()
+            .collect()
+    }
+
     /// Return the eligible recommended model ID, if one exists.
     pub fn recommended(&self, provider: &str, as_of: NaiveDate) -> Option<String> {
         self.models
@@ -275,6 +284,11 @@ pub fn recommended_model(provider: &str) -> Option<String> {
 /// Return the latest eligible curated model choices for `provider`.
 pub fn curated_models(provider: &str) -> Vec<ModelEntry> {
     global().snapshot().curated(provider, today())
+}
+
+/// Return all eligible curated models across all providers.
+pub fn all_eligible_models() -> Vec<ModelEntry> {
+    global().snapshot().eligible_models(today())
 }
 
 /// Return the latest exact-provider price pair for a model ID or explicit alias.
