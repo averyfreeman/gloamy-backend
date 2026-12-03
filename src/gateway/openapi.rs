@@ -1,0 +1,204 @@
+//! OpenAPI 3.1 specification for the Gloamy Gateway HTTP/WebSocket API.
+
+use axum::{Json, response::IntoResponse};
+use serde_json::{Value, json};
+
+/// Build the canonical OpenAPI 3.1.0 document for the Gloamy Gateway.
+pub fn openapi_document() -> Value {
+    json!({
+        "openapi": "3.1.0",
+        "info": {
+            "title": "Gloamy Gateway API",
+            "version": env!("CARGO_PKG_VERSION"),
+            "description": "Headless REST, WebSocket, and SSE API for the Gloamy autonomous agent runtime."
+        },
+        "servers": [
+            { "url": "http://127.0.0.1:42617", "description": "Local default gateway" }
+        ],
+        "components": {
+            "securitySchemes": {
+                "bearerAuth": { "type": "http", "scheme": "bearer" },
+                "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "gloamy_session" },
+                "pairingCode": { "type": "apiKey", "in": "header", "name": "X-Pairing-Code" }
+            },
+            "schemas": {
+                "LoginRequest": {
+                    "type": "object",
+                    "properties": {
+                        "ttl_secs": { "type": "integer", "default": 86400, "description": "Session lifetime in seconds (60..7776000)." },
+                        "client": { "type": "string", "default": "client", "description": "Client label: cli, web, mobile-android, mobile-ios." }
+                    }
+                },
+                "LoginResponse": {
+                    "type": "object",
+                    "required": ["paired", "token", "expires_at", "ttl_secs", "client"],
+                    "properties": {
+                        "paired": { "type": "boolean" },
+                        "token": { "type": "string" },
+                        "expires_at": { "type": "string", "format": "date-time" },
+                        "ttl_secs": { "type": "integer" },
+                        "client": { "type": "string" }
+                    }
+                },
+                "SessionResponse": {
+                    "type": "object",
+                    "required": ["authenticated"],
+                    "properties": {
+                        "authenticated": { "type": "boolean" },
+                        "expires_at": { "type": ["string", "null"], "format": "date-time" },
+                        "ttl_secs": { "type": ["integer", "null"] },
+                        "client": { "type": ["string", "null"] }
+                    }
+                },
+                "ChatRequest": {
+                    "type": "object",
+                    "required": ["message"],
+                    "properties": {
+                        "message": { "type": "string" },
+                        "thread_id": { "type": ["string", "null"] },
+                        "model": { "type": ["string", "null"] }
+                    }
+                },
+                "ChatResponse": {
+                    "type": "object",
+                    "properties": {
+                        "response": { "type": "string" },
+                        "model": { "type": "string" }
+                    }
+                }
+            }
+        },
+        "security": [{ "bearerAuth": [] }, { "sessionCookie": [] }],
+        "paths": {
+            "/health": {
+                "get": {
+                    "summary": "Liveness & pairing status",
+                    "security": [],
+                    "responses": { "200": { "description": "Gateway health status" } }
+                }
+            },
+            "/pair": {
+                "post": {
+                    "summary": "Exchange one-time 6-digit pairing code for a persistent bearer token",
+                    "security": [{ "pairingCode": [] }],
+                    "responses": { "200": { "description": "Paired token returned" }, "403": { "description": "Invalid pairing code" } }
+                }
+            },
+            "/api/auth/login": {
+                "post": {
+                    "summary": "Handshake login via X-Pairing-Code or Bearer token; returns scoped session token and Set-Cookie",
+                    "security": [{ "pairingCode": [] }, { "bearerAuth": [] }],
+                    "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+                    "responses": { "200": { "description": "Session issued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } } }
+                }
+            },
+            "/api/auth/session": {
+                "get": {
+                    "summary": "Inspect current authenticated session",
+                    "responses": { "200": { "description": "Session metadata", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionResponse" } } } } }
+                }
+            },
+            "/api/auth/logout": {
+                "post": {
+                    "summary": "Revoke active session token and clear session cookie",
+                    "responses": { "200": { "description": "Logged out" } }
+                }
+            },
+            "/api/openapi.json": {
+                "get": {
+                    "summary": "OpenAPI 3.1 specification document",
+                    "security": [],
+                    "responses": { "200": { "description": "OpenAPI JSON" } }
+                }
+            },
+            "/api/status": { "get": { "summary": "Runtime & provider status", "responses": { "200": { "description": "Status JSON" } } } },
+            "/api/chat": {
+                "post": {
+                    "summary": "Send a single-turn chat prompt to the agent",
+                    "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatRequest" } } } },
+                    "responses": { "200": { "description": "Agent response", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatResponse" } } } } }
+                }
+            },
+            "/ws/chat": {
+                "get": {
+                    "summary": "WebSocket bidirectional chat stream (auth via ?token=, Bearer header, or session cookie)",
+                    "parameters": [{ "name": "token", "in": "query", "schema": { "type": "string" } }],
+                    "responses": { "101": { "description": "Switching Protocols to WebSocket" } }
+                }
+            },
+            "/api/events": {
+                "get": {
+                    "summary": "Opt-in SSE observability stream (pass ?observability=off to suppress)",
+                    "parameters": [{ "name": "observability", "in": "query", "schema": { "type": "string", "enum": ["on", "off"] } }],
+                    "responses": { "200": { "description": "text/event-stream" }, "204": { "description": "Observability stream disabled" } }
+                }
+            },
+            "/api/history": { "get": { "summary": "List recent conversation threads", "responses": { "200": { "description": "History list" } } } },
+            "/api/session/{thread_id}": {
+                "get": {
+                    "summary": "Fetch messages for a specific thread",
+                    "parameters": [{ "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                    "responses": { "200": { "description": "Thread messages" } }
+                }
+            },
+            "/api/memory": {
+                "get": { "summary": "List memory entries", "responses": { "200": { "description": "Memory entries" } } },
+                "post": { "summary": "Store a memory entry", "responses": { "200": { "description": "Stored" } } }
+            },
+            "/api/memory/{key}": {
+                "delete": {
+                    "summary": "Delete a memory entry by key",
+                    "parameters": [{ "name": "key", "in": "path", "required": true, "schema": { "type": "string" } }],
+                    "responses": { "200": { "description": "Deleted" } }
+                }
+            },
+            "/api/cron": {
+                "get": { "summary": "List scheduled jobs", "responses": { "200": { "description": "Cron jobs" } } },
+                "post": { "summary": "Create a scheduled job", "responses": { "200": { "description": "Created" } } }
+            },
+            "/api/cron/{id}": {
+                "delete": {
+                    "summary": "Delete a scheduled job",
+                    "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+                    "responses": { "200": { "description": "Deleted" } }
+                }
+            },
+            "/api/cost": { "get": { "summary": "Usage & cost summary", "responses": { "200": { "description": "Cost JSON" } } } },
+            "/api/cost/timeline": { "get": { "summary": "Cost timeline series", "responses": { "200": { "description": "Timeline JSON" } } } },
+            "/api/config": {
+                "get": { "summary": "Get sanitized runtime config", "responses": { "200": { "description": "Config JSON" } } },
+                "put": { "summary": "Update runtime config", "responses": { "200": { "description": "Updated" } } }
+            }
+        }
+    })
+}
+
+/// `GET /api/openapi.json` — Serve the OpenAPI 3.1 specification.
+pub async fn handle_openapi_json() -> impl IntoResponse {
+    Json(openapi_document())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn openapi_document_contains_core_and_auth_paths() {
+        let doc = openapi_document();
+        assert_eq!(doc["openapi"], "3.1.0");
+        let paths = doc["paths"].as_object().expect("paths must be object");
+        for required in [
+            "/health",
+            "/pair",
+            "/api/auth/login",
+            "/api/auth/session",
+            "/api/auth/logout",
+            "/api/openapi.json",
+            "/api/chat",
+            "/ws/chat",
+            "/api/events",
+        ] {
+            assert!(paths.contains_key(required), "missing OpenAPI path {required}");
+        }
+    }
+}

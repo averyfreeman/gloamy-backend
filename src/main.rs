@@ -79,6 +79,7 @@ mod agent;
 mod approval;
 mod auth;
 mod channels;
+mod client;
 mod codex_app_server;
 mod config;
 mod cost;
@@ -152,6 +153,10 @@ enum EstopLevelArg {
 struct Cli {
     #[arg(long, global = true)]
     config_dir: Option<String>,
+
+    /// Auto-confirm interactive [y/N] prompts (for CI / non-interactive scripts)
+    #[arg(long, global = true)]
+    ci: bool,
 
     #[command(subcommand)]
     command: Commands,
@@ -448,6 +453,43 @@ Examples:
         #[arg(value_enum)]
         shell: CompletionShell,
     },
+
+    /// Log in to a running Gloamy gateway once and save a session token
+    Login {
+        /// Gateway base URL (default: http://127.0.0.1:42617)
+        url: Option<String>,
+        /// One-time 6-digit pairing code
+        #[arg(short, long)]
+        code: Option<String>,
+        /// Existing bearer token to exchange for a session
+        #[arg(short, long)]
+        token: Option<String>,
+        /// Session TTL in seconds (default: 86400)
+        #[arg(long)]
+        ttl_secs: Option<u64>,
+    },
+
+    /// Send a prompt to the logged-in Gloamy gateway (zero boilerplate)
+    Ask {
+        /// Prompt words
+        #[arg(required = true)]
+        prompt: Vec<String>,
+        /// Optional gateway URL override
+        #[arg(short, long)]
+        url: Option<String>,
+        /// Optional model override
+        #[arg(short, long)]
+        model: Option<String>,
+        /// Optional thread ID to continue
+        #[arg(short, long)]
+        thread_id: Option<String>,
+    },
+
+    /// Log out of the saved Gloamy gateway session
+    Logout,
+
+    /// Print the OpenAPI 3.1.0 specification JSON to stdout
+    Openapi,
 }
 
 #[derive(Subcommand, Debug)]
@@ -698,6 +740,7 @@ async fn main() -> Result<()> {
     }
 
     let cli = Cli::parse();
+    util::set_ci_mode(cli.ci);
 
     if let Some(config_dir) = &cli.config_dir {
         if config_dir.trim().is_empty() {
@@ -712,6 +755,37 @@ async fn main() -> Result<()> {
         let mut stdout = std::io::stdout().lock();
         write_shell_completion(*shell, &mut stdout)?;
         return Ok(());
+    }
+
+    match &cli.command {
+        Commands::Login {
+            url,
+            code,
+            token,
+            ttl_secs,
+        } => {
+            return client::login(url.clone(), code.clone(), token.clone(), *ttl_secs).await;
+        }
+        Commands::Ask {
+            prompt,
+            url,
+            model,
+            thread_id,
+        } => {
+            return client::ask(prompt.clone(), url.clone(), model.clone(), thread_id.clone())
+                .await;
+        }
+        Commands::Logout => {
+            return client::logout().await;
+        }
+        Commands::Openapi => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&gateway::openapi::openapi_document())?
+            );
+            return Ok(());
+        }
+        _ => {}
     }
 
     // Initialize logging - respects RUST_LOG env var, defaults to INFO
@@ -811,8 +885,12 @@ async fn main() -> Result<()> {
     }
 
     match cli.command {
-        Commands::Onboard { .. } => unreachable!(),
-        Commands::Completions { .. } => unreachable!(),
+        Commands::Onboard { .. }
+        | Commands::Completions { .. }
+        | Commands::Login { .. }
+        | Commands::Ask { .. }
+        | Commands::Logout
+        | Commands::Openapi => unreachable!(),
 
         Commands::Agent {
             message,

@@ -33,6 +33,22 @@ struct FailedAttemptState {
     last_attempt: Instant,
 }
 
+/// Active session metadata returned by `/api/auth/login` and `/api/auth/session`.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SessionInfo {
+    pub expires_at: String,
+    pub ttl_secs: u64,
+    pub client: String,
+}
+
+#[derive(Debug, Clone)]
+struct SessionEntry {
+    expires_at_unix: i64,
+    expires_at_iso: String,
+    ttl_secs: u64,
+    client: String,
+}
+
 /// Manages pairing state for the gateway.
 ///
 /// Bearer tokens are stored as SHA-256 hashes to prevent plaintext exposure
@@ -47,6 +63,8 @@ pub struct PairingGuard {
     pairing_code: Arc<Mutex<Option<String>>>,
     /// Set of SHA-256 hashed bearer tokens (persisted across restarts).
     paired_tokens: Arc<Mutex<HashSet<String>>>,
+    /// Short-lived / renewable session tokens issued by `/api/auth/login`.
+    sessions: Arc<Mutex<HashMap<String, SessionEntry>>>,
     /// Brute-force protection: per-client failed attempt state + last sweep timestamp.
     failed_attempts: Arc<Mutex<(HashMap<String, FailedAttemptState>, Instant)>>,
 }
@@ -80,6 +98,7 @@ impl PairingGuard {
             require_pairing,
             pairing_code: Arc::new(Mutex::new(code)),
             paired_tokens: Arc::new(Mutex::new(tokens)),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
             failed_attempts: Arc::new(Mutex::new((HashMap::new(), Instant::now()))),
         }
     }
@@ -230,7 +249,71 @@ impl PairingGuard {
         if token.is_empty() {
             return false;
         }
-        self.paired_tokens.lock().contains(&hash_token(token))
+        let hashed = hash_token(token);
+        if self.paired_tokens.lock().contains(&hashed) {
+            return true;
+        }
+        let now = chrono::Utc::now().timestamp();
+        let mut sessions = self.sessions.lock();
+        sessions.retain(|_, entry| entry.expires_at_unix > now);
+        sessions.contains_key(&hashed)
+    }
+
+    /// Issue a scoped session token with a bounded TTL for CLI, web, or mobile login.
+    pub fn create_session(&self, ttl_secs: u64, client: &str) -> (String, SessionInfo) {
+        let clamped_ttl = ttl_secs.clamp(60, 60 * 60 * 24 * 90);
+        let token = generate_token();
+        let hashed = hash_token(&token);
+        let now = chrono::Utc::now();
+        let expires_at = now + chrono::Duration::seconds(clamped_ttl as i64);
+        let expires_at_iso = expires_at.to_rfc3339();
+        let client_label = if client.trim().is_empty() {
+            "client".to_string()
+        } else {
+            client.trim().to_string()
+        };
+        let entry = SessionEntry {
+            expires_at_unix: expires_at.timestamp(),
+            expires_at_iso: expires_at_iso.clone(),
+            ttl_secs: clamped_ttl,
+            client: client_label.clone(),
+        };
+        let mut sessions = self.sessions.lock();
+        let now_ts = now.timestamp();
+        sessions.retain(|_, e| e.expires_at_unix > now_ts);
+        sessions.insert(hashed, entry);
+        (
+            token,
+            SessionInfo {
+                expires_at: expires_at_iso,
+                ttl_secs: clamped_ttl,
+                client: client_label,
+            },
+        )
+    }
+
+    /// Inspect an active session token (returns `None` if expired or not a session token).
+    pub fn session_info(&self, token: &str) -> Option<SessionInfo> {
+        if token.is_empty() {
+            return None;
+        }
+        let hashed = hash_token(token);
+        let now = chrono::Utc::now().timestamp();
+        let mut sessions = self.sessions.lock();
+        sessions.retain(|_, e| e.expires_at_unix > now);
+        sessions.get(&hashed).map(|e| SessionInfo {
+            expires_at: e.expires_at_iso.clone(),
+            ttl_secs: e.ttl_secs,
+            client: e.client.clone(),
+        })
+    }
+
+    /// Revoke an active session token.
+    pub fn revoke_session(&self, token: &str) -> bool {
+        if token.is_empty() {
+            return false;
+        }
+        self.sessions.lock().remove(&hash_token(token)).is_some()
     }
 
     /// Returns true if the gateway is already paired (has at least one token).
