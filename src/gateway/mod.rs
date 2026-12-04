@@ -17,9 +17,11 @@ pub mod sse;
 pub mod static_files;
 pub mod ws;
 
+#[cfg(test)]
+pub(crate) use auth::persist_pairing_tokens;
 pub(crate) use auth::{
     extract_request_token, handle_auth_login, handle_auth_logout, handle_auth_session, handle_pair,
-    is_local_ui_request, persist_pairing_tokens, request_is_authenticated,
+    is_local_ui_request, request_is_authenticated,
 };
 
 use crate::agent::Agent;

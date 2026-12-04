@@ -3580,6 +3580,7 @@ fn collect_configured_channels(
 
 /// Run health checks for configured channels.
 pub async fn doctor_channels(config: Config) -> Result<()> {
+    #[cfg_attr(not(feature = "channel-nostr"), allow(unused_mut))]
     let mut channels = collect_configured_channels(&config, "health check");
 
     #[cfg(feature = "channel-nostr")]
@@ -3869,6 +3870,7 @@ async fn start_channels_internal(config: Config, run_scheduler: bool) -> Result<
     }
 
     // Collect active channels from a shared builder to keep startup and doctor parity.
+    #[cfg_attr(not(feature = "channel-nostr"), allow(unused_mut))]
     let mut channels: Vec<Arc<dyn Channel>> =
         collect_configured_channels(&config, "runtime startup")
             .into_iter()
