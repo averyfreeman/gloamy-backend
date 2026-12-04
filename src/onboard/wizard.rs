@@ -701,7 +701,7 @@ async fn run_quick_setup_with_home(
     println!(
         "  {} Composio:   {}",
         style("✓").green().bold(),
-        style("disabled (sovereign mode)").dim()
+        style("disabled (local only — no paid API service)").dim()
     );
     println!();
     println!(
@@ -2015,6 +2015,9 @@ async fn setup_provider(workspace_dir: &Path) -> Result<(String, String, String,
             print_bullet("Codex CLI was not found on PATH. Install it before using this provider.");
         }
         String::new()
+    } else if canonical_provider_name(provider_name) == "openai-codex" {
+        run_openai_codex_oauth_onboarding(workspace_dir).await?;
+        String::new()
     } else if provider_name == "ollama" {
         let use_remote_ollama = Confirm::new()
             .with_prompt("  Use a remote Ollama endpoint (for example Ollama Cloud)?")
@@ -2658,6 +2661,126 @@ fn provider_supports_keyless_local_usage(provider_name: &str) -> bool {
     )
 }
 
+async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
+    let (config_dir, _) = crate::config::schema::resolve_config_dir_for_workspace(workspace_dir);
+    let auth_service = crate::auth::AuthService::new(&config_dir, true);
+
+    if let Ok(data) = auth_service.load_profiles().await {
+        let has_codex_profile = data
+            .profiles
+            .values()
+            .any(|p| p.provider == "openai-codex" && p.token_set.is_some());
+        if has_codex_profile {
+            println!(
+                "  {} Found existing OpenAI Codex OAuth profile; skipping login.",
+                style("✓").green().bold()
+            );
+            return Ok(());
+        }
+    }
+
+    print_bullet("OpenAI Codex uses ChatGPT OAuth pairing — no API key is needed.");
+
+    let login_now = Confirm::new()
+        .with_prompt("  Start OpenAI Codex OAuth login now?")
+        .default(true)
+        .interact()?;
+
+    if !login_now {
+        print_bullet(&format!(
+            "Before starting Gloamy, run: {}",
+            style("gloamy auth login --provider openai-codex").yellow()
+        ));
+        print_bullet("(Add --device-code if running on a headless/SSH server.)");
+        return Ok(());
+    }
+
+    let method = Select::new()
+        .with_prompt("  Select OpenAI Codex OAuth method")
+        .items(&[
+            "Browser OAuth (recommended — opens localhost:1455 callback)",
+            "Device code (headless / SSH / remote server)",
+        ])
+        .default(0)
+        .interact()?;
+
+    let client = crate::config::build_runtime_proxy_client("provider.auth");
+
+    if method == 1 {
+        match crate::auth::openai_oauth::start_device_code_flow(&client).await {
+            Ok(device) => {
+                println!("  OpenAI device-code login started.");
+                println!("  Visit: {}", style(&device.verification_uri).cyan());
+                println!("  Code:  {}", style(&device.user_code).yellow().bold());
+                if let Some(uri_complete) = &device.verification_uri_complete {
+                    println!("  Fast link: {}", style(uri_complete).cyan());
+                }
+                if let Some(message) = &device.message {
+                    println!("  {message}");
+                }
+                let token_set =
+                    crate::auth::openai_oauth::poll_device_code_tokens(&client, &device).await?;
+                let account_id =
+                    crate::auth::openai_oauth::extract_account_id_from_jwt(&token_set.access_token);
+                auth_service
+                    .store_openai_tokens("default", token_set, account_id, true)
+                    .await?;
+                println!(
+                    "  {} OpenAI Codex OAuth login complete (profile: default)",
+                    style("✓").green().bold()
+                );
+                return Ok(());
+            }
+            Err(e) => {
+                println!(
+                    "  {} Device-code flow unavailable ({e}). Run `{}` after onboarding.",
+                    style("!").yellow().bold(),
+                    style("gloamy auth login --provider openai-codex --device-code").yellow()
+                );
+                return Ok(());
+            }
+        }
+    }
+
+    let pkce = crate::auth::openai_oauth::generate_pkce_state();
+    let authorize_url = crate::auth::openai_oauth::build_authorize_url(&pkce);
+    println!();
+    println!("  Open this URL in your browser and authorize access:");
+    println!("  {}", style(&authorize_url).cyan());
+    println!();
+    println!("  Waiting for callback at http://localhost:1455/auth/callback ...");
+
+    match crate::auth::openai_oauth::receive_loopback_code(
+        &pkce.state,
+        std::time::Duration::from_secs(180),
+    )
+    .await
+    {
+        Ok(code) => {
+            let token_set =
+                crate::auth::openai_oauth::exchange_code_for_tokens(&client, &code, &pkce).await?;
+            let account_id =
+                crate::auth::openai_oauth::extract_account_id_from_jwt(&token_set.access_token);
+            auth_service
+                .store_openai_tokens("default", token_set, account_id, true)
+                .await?;
+            println!(
+                "  {} OpenAI Codex OAuth login complete (profile: default)",
+                style("✓").green().bold()
+            );
+        }
+        Err(e) => {
+            println!(
+                "  {} Callback capture failed ({e}). Run `{}` after onboarding.",
+                style("!").yellow().bold(),
+                style("gloamy auth login --provider openai-codex").yellow()
+            );
+        }
+    }
+
+    Ok(())
+}
+
 fn provider_supports_device_flow(provider_name: &str) -> bool {
     matches!(
         canonical_provider_name(provider_name),
@@ -2673,9 +2796,9 @@ fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
     println!();
 
     let options = vec![
-        "Sovereign (local only) — you manage API keys, full privacy (default)",
-        "Composio (managed OAuth) — 1000+ apps via OAuth, no raw keys shared",
-        "One CLI (managed) — 200+ apps via One CLI (Gmail, Slack, GitHub, ...)",
+        "No paid API service (local only) — you manage your own keys, full privacy (default)",
+        "Composio — Paid API service (managed OAuth, 1000+ apps) — https://composio.dev",
+        "One CLI / WithOne — Paid API service (managed integrations, 200+ apps) — https://withone.ai",
     ];
 
     let choice = Select::new()
@@ -2726,7 +2849,7 @@ fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
                 style("One CLI Setup").white().bold(),
                 style("— 200+ platform integrations (Gmail, Slack, GitHub, ...)").dim()
             );
-            print_bullet("One uses the 'one' CLI on your machine.");
+            print_bullet("One uses the 'one' CLI on your machine (https://withone.ai).");
             print_bullet("Get your API key at: https://app.one.picahq.com/");
             println!();
 
@@ -2754,7 +2877,7 @@ fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
             println!(
                 "  {} Tool mode: {} — full privacy, you own every key",
                 style("✓").green().bold(),
-                style("Sovereign (local only)").green()
+                style("No paid API service (local only)").green()
             );
         }
     }
@@ -5319,7 +5442,7 @@ fn print_summary(config: &Config) {
         if config.composio.enabled {
             style("enabled (1000+ OAuth apps)").green().to_string()
         } else {
-            "disabled (sovereign mode)".to_string()
+            "disabled (local only — no paid API service)".to_string()
         }
     );
 
