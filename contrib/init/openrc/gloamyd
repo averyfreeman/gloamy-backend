@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+# OpenRC service script for gloamyd
+
+name="gloamyd"
+description="Gloamy Headless AI Daemon"
+command="/usr/local/bin/gloamyd"
+command_args="daemon"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/gloamyd/gloamyd.log"
+error_log="/var/log/gloamyd/gloamyd.err"
+
+depend() {
+    need net
+    after firewall
+}

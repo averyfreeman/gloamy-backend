@@ -1,0 +1,43 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          gloamyd
+# Required-Start:    $remote_fs $syslog $network
+# Required-Stop:     $remote_fs $syslog $network
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Gloamy Headless AI Daemon
+# Description:       Runs the Gloamy Gateway & Autonomous Agent Daemon (gloamyd)
+### END INIT INFO
+
+DAEMON="/usr/local/bin/gloamyd"
+DAEMON_ARGS="daemon"
+PIDFILE="/var/run/gloamyd.pid"
+
+case "$1" in
+  start)
+    echo "Starting gloamyd..."
+    start-stop-daemon --start --background --make-pidfile --pidfile "$PIDFILE" --exec "$DAEMON" -- $DAEMON_ARGS
+    ;;
+  stop)
+    echo "Stopping gloamyd..."
+    start-stop-daemon --stop --pidfile "$PIDFILE" --retry=TERM/15/KILL/5
+    rm -f "$PIDFILE"
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
+    ;;
+  status)
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+      echo "gloamyd is running (pid $(cat "$PIDFILE"))"
+    else
+      echo "gloamyd is not running"
+      exit 3
+    fi
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status}"
+    exit 1
+    ;;
+esac
+exit 0
