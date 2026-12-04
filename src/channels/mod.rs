@@ -28,6 +28,7 @@ pub mod linq;
 pub mod matrix;
 pub mod mattermost;
 pub mod nextcloud_talk;
+#[cfg(feature = "channel-nostr")]
 pub mod nostr;
 pub mod qq;
 pub mod signal;
@@ -57,6 +58,7 @@ pub use linq::LinqChannel;
 pub use matrix::MatrixChannel;
 pub use mattermost::MattermostChannel;
 pub use nextcloud_talk::NextcloudTalkChannel;
+#[cfg(feature = "channel-nostr")]
 pub use nostr::NostrChannel;
 pub use qq::QQChannel;
 pub use signal::SignalChannel;
@@ -3580,6 +3582,7 @@ fn collect_configured_channels(
 pub async fn doctor_channels(config: Config) -> Result<()> {
     let mut channels = collect_configured_channels(&config, "health check");
 
+    #[cfg(feature = "channel-nostr")]
     if let Some(ref ns) = config.channels_config.nostr {
         channels.push(ConfiguredChannel {
             display_name: "Nostr",
@@ -3587,6 +3590,12 @@ pub async fn doctor_channels(config: Config) -> Result<()> {
                 NostrChannel::new(&ns.private_key, ns.relays.clone(), &ns.allowed_pubkeys).await?,
             ),
         });
+    }
+    #[cfg(not(feature = "channel-nostr"))]
+    if config.channels_config.nostr.is_some() {
+        tracing::warn!(
+            "Nostr channel is configured but this binary was built without `--features channel-nostr`."
+        );
     }
 
     if channels.is_empty() {
@@ -3866,10 +3875,17 @@ async fn start_channels_internal(config: Config, run_scheduler: bool) -> Result<
             .map(|configured| configured.channel)
             .collect();
 
+    #[cfg(feature = "channel-nostr")]
     if let Some(ref ns) = config.channels_config.nostr {
         channels.push(Arc::new(
             NostrChannel::new(&ns.private_key, ns.relays.clone(), &ns.allowed_pubkeys).await?,
         ));
+    }
+    #[cfg(not(feature = "channel-nostr"))]
+    if config.channels_config.nostr.is_some() {
+        tracing::warn!(
+            "Nostr channel is configured but this binary was built without `--features channel-nostr`."
+        );
     }
     if channels.is_empty() {
         println!("No channels configured. Run `gloamy onboard` to set up channels.");

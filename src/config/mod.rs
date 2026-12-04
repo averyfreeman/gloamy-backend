@@ -1,3 +1,4 @@
+pub mod gateway;
 pub mod schema;
 pub mod traits;
 

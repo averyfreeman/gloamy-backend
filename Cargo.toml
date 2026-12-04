@@ -126,8 +126,8 @@ which = "8.0"
 # WebSocket client channels (Discord/Lark/DingTalk/Nostr)
 tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
-nostr = { version = "0.45.6", default-features = false, features = ["nip04", "nip59", "os-rng", "rand", "std"] }
-nostr-sdk = { version = "0.45.6", default-features = false, features = ["ring", "rustls-tls-webpki-roots"] }
+nostr = { version = "0.45.6", optional = true, default-features = false, features = ["nip04", "nip59", "os-rng", "rand", "std"] }
+nostr-sdk = { version = "0.45.6", optional = true, default-features = false, features = ["ring", "rustls-tls-webpki-roots"] }
 regex = "1.13"
 hostname = "0.4.2"
 rustls = "0.23"
@@ -178,9 +178,10 @@ landlock = { version = "0.4", optional = true }
 libc = "0.2"
 
 [features]
-default = ["whatsapp-web"]
+default = []
 channel-matrix = ["dep:matrix-sdk"]
 channel-lark = ["dep:prost"]
+channel-nostr = ["dep:nostr", "dep:nostr-sdk"]
 memory-postgres = ["dep:postgres"]
 observability-otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp"]
 # Browser backend feature alias used by cfg(feature = "browser-native")

@@ -4598,7 +4598,8 @@ fn setup_channels() -> Result<ChannelsConfig> {
                     continue;
                 }
 
-                // Validate the key immediately
+                // Validate the key immediately when built with `channel-nostr`
+                #[cfg(feature = "channel-nostr")]
                 match nostr_sdk::prelude::Keys::parse(private_key.trim()) {
                     Ok(keys) => {
                         println!(
@@ -4615,6 +4616,11 @@ fn setup_channels() -> Result<ChannelsConfig> {
                         continue;
                     }
                 }
+                #[cfg(not(feature = "channel-nostr"))]
+                println!(
+                    "  {} Saved Nostr key (build with `--features channel-nostr` to enable Nostr runtime)",
+                    style("!").yellow().bold()
+                );
 
                 let default_relays = default_nostr_relays().join(",");
                 let relays_str: String = Input::new()
