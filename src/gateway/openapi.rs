@@ -198,7 +198,10 @@ mod tests {
             "/ws/chat",
             "/api/events",
         ] {
-            assert!(paths.contains_key(required), "missing OpenAPI path {required}");
+            assert!(
+                paths.contains_key(required),
+                "missing OpenAPI path {required}"
+            );
         }
     }
 }

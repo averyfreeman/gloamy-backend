@@ -7,7 +7,7 @@ use crate::codex_app_server::CodexAppServerClient;
 use crate::multimodal;
 use crate::providers::traits::{ChatMessage, Provider, ProviderCapabilities};
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const DEFAULT_INSTRUCTIONS: &str = "You are Gloamy, a concise and helpful assistant.";
 const APP_SERVER_BOUNDARY_INSTRUCTIONS: &str = "Do not access files, run commands, or use network tools directly. If Gloamy tool instructions are present, request those tools through their documented Gloamy tool-call format.";

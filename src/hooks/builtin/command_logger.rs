@@ -48,11 +48,7 @@ impl HookHandler for CommandLoggerHook {
                 .filter(|e| !e.is_empty())
                 .or_else(|| {
                     let out = result.output.trim();
-                    if out.is_empty() {
-                        None
-                    } else {
-                        Some(out)
-                    }
+                    if out.is_empty() { None } else { Some(out) }
                 })
                 .unwrap_or("(no detail)");
             // Cap the reason to keep log lines scannable.

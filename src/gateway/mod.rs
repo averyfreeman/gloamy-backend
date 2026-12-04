@@ -1070,8 +1070,7 @@ async fn handle_auth_login(
     // 1. Existing Bearer token, disabled pairing, or trusted local UI
     let already_authed = !state.pairing.require_pairing()
         || is_local_ui_request(peer_addr, &headers)
-        || extract_request_token(&headers)
-            .is_some_and(|t| state.pairing.is_valid_bearer_token(t));
+        || extract_request_token(&headers).is_some_and(|t| state.pairing.is_valid_bearer_token(t));
 
     if !already_authed {
         // 2. Fallback to one-time X-Pairing-Code handshake
@@ -1185,8 +1184,8 @@ async fn handle_auth_logout(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    let revoked = extract_request_token(&headers)
-        .is_some_and(|token| state.pairing.revoke_session(token));
+    let revoked =
+        extract_request_token(&headers).is_some_and(|token| state.pairing.revoke_session(token));
     let mut resp_headers = HeaderMap::new();
     if let Ok(cookie_val) = axum::http::HeaderValue::from_str(
         "gloamy_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",

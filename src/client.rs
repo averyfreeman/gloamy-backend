@@ -145,7 +145,9 @@ pub async fn ask(
         .with_context(|| format!("Failed to reach Gloamy gateway at {base_url}"))?;
 
     if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
-        bail!("Session unauthorized or expired. Run `gloamy login {base_url} --code <6-digit>` first.");
+        bail!(
+            "Session unauthorized or expired. Run `gloamy login {base_url} --code <6-digit>` first."
+        );
     }
     if !resp.status().is_success() {
         let status = resp.status();

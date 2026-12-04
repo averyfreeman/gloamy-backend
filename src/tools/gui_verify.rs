@@ -18,7 +18,7 @@ use super::traits::{
 };
 use crate::config::{GuiApprovalGate, GuiApprovalThreshold, GuiVerificationConfig};
 use crate::security::AutonomyLevel;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::future::Future;
 use std::time::{Duration, Instant};
 
@@ -78,7 +78,9 @@ pub fn parse_pre_observation_strategy(args: &Value) -> anyhow::Result<PreObserva
             let keys = map
                 .get("keys")
                 .and_then(Value::as_array)
-                .ok_or_else(|| anyhow::anyhow!("'pre_observe' object must include a string array 'keys'"))?
+                .ok_or_else(|| {
+                    anyhow::anyhow!("'pre_observe' object must include a string array 'keys'")
+                })?
                 .iter()
                 .enumerate()
                 .map(|(idx, value)| {
@@ -87,7 +89,9 @@ pub fn parse_pre_observation_strategy(args: &Value) -> anyhow::Result<PreObserva
                         .map(str::trim)
                         .filter(|v| !v.is_empty())
                         .map(ToOwned::to_owned)
-                        .ok_or_else(|| anyhow::anyhow!("pre_observe.keys[{idx}] must be a non-empty string"))
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("pre_observe.keys[{idx}] must be a non-empty string")
+                        })
                 })
                 .collect::<anyhow::Result<Vec<_>>>()?;
 
@@ -455,13 +459,19 @@ where
             }
         }
         WaitStrategy::DomEvent { .. } => {
-            anyhow::bail!("wait.strategy=dom_event requires backend-native event handling; no fixed-sleep fallback is allowed")
+            anyhow::bail!(
+                "wait.strategy=dom_event requires backend-native event handling; no fixed-sleep fallback is allowed"
+            )
         }
         WaitStrategy::AccessibilityEvent { .. } => {
-            anyhow::bail!("wait.strategy=accessibility_event requires backend-native event handling; no fixed-sleep fallback is allowed")
+            anyhow::bail!(
+                "wait.strategy=accessibility_event requires backend-native event handling; no fixed-sleep fallback is allowed"
+            )
         }
         WaitStrategy::SelectorPresent { .. } => {
-            anyhow::bail!("wait.strategy=selector_present must be resolved by the tool backend before runtime polling")
+            anyhow::bail!(
+                "wait.strategy=selector_present must be resolved by the tool backend before runtime polling"
+            )
         }
     }
 }
@@ -1526,8 +1536,8 @@ mod tests {
     use crate::config::{GuiApprovalGate, GuiApprovalThreshold, GuiVerificationConfig};
     use crate::security::AutonomyLevel;
     use std::sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     };
 
     #[test]

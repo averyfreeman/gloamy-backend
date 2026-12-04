@@ -85,8 +85,8 @@ impl PerceptionProvider for GroundedRuntimePerceptionProvider {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_grounding_result;
     use super::GroundedRuntimePerceptionProvider;
+    use super::validate_grounding_result;
     use crate::grounding::traits::{GroundingDiagnostics, GroundingRequest, GroundingResult};
     use crate::perception::traits::PerceptionProvider;
     use crate::perception::traits::ScreenState;
@@ -113,8 +113,9 @@ mod tests {
         };
 
         let err = validate_grounding_result(&request, &grounded).unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("HostAgent runtime perception failed"));
+        assert!(
+            err.to_string()
+                .contains("HostAgent runtime perception failed")
+        );
     }
 }

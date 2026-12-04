@@ -11,8 +11,6 @@ pub enum IntegrationStatus {
     Available,
     /// Configured and active
     Active,
-    /// Planned but not yet implemented
-    ComingSoon,
 }
 
 /// Integration category
@@ -20,12 +18,7 @@ pub enum IntegrationStatus {
 pub enum IntegrationCategory {
     Chat,
     AiModel,
-    Productivity,
-    MusicAudio,
-    SmartHome,
     ToolsAutomation,
-    MediaCreative,
-    Social,
     Platform,
 }
 
@@ -52,12 +45,7 @@ impl IntegrationCategory {
         match self {
             Self::Chat => "Chat Providers",
             Self::AiModel => "AI Models",
-            Self::Productivity => "Productivity",
-            Self::MusicAudio => "Music & Audio",
-            Self::SmartHome => "Smart Home",
             Self::ToolsAutomation => "Tools & Automation",
-            Self::MediaCreative => "Media & Creative",
-            Self::Social => "Social",
             Self::Platform => "Platforms",
         }
     }
@@ -66,12 +54,7 @@ impl IntegrationCategory {
         &[
             Self::Chat,
             Self::AiModel,
-            Self::Productivity,
-            Self::MusicAudio,
-            Self::SmartHome,
             Self::ToolsAutomation,
-            Self::MediaCreative,
-            Self::Social,
             Self::Platform,
         ]
     }
@@ -94,17 +77,90 @@ pub struct IntegrationEntry {
 /// Handle the `integrations` CLI command
 pub fn handle_command(command: crate::IntegrationCommands, config: &Config) -> Result<()> {
     match command {
+        crate::IntegrationCommands::List { category, status } => {
+            list_integrations(config, category.as_deref(), status.as_deref())
+        }
         crate::IntegrationCommands::Info { name } => show_integration_info(config, &name),
     }
+}
+
+fn list_integrations(
+    config: &Config,
+    category_filter: Option<&str>,
+    status_filter: Option<&str>,
+) -> Result<()> {
+    let entries = registry::all_integrations();
+    let cat_q = category_filter.map(|s| s.trim().to_lowercase());
+    let status_q = status_filter.map(|s| s.trim().to_lowercase());
+
+    let mut total_shown = 0usize;
+    let mut active_count = 0usize;
+
+    println!();
+    for category in IntegrationCategory::all() {
+        if let Some(ref q) = cat_q {
+            if !category.label().to_lowercase().contains(q) {
+                continue;
+            }
+        }
+        let matching: Vec<_> = entries
+            .iter()
+            .filter(|e| e.category == *category)
+            .filter_map(|e| {
+                let st = (e.status_fn)(config);
+                if let Some(ref sq) = status_q {
+                    let st_name = match st {
+                        IntegrationStatus::Active => "active",
+                        IntegrationStatus::Available => "available",
+                    };
+                    if st_name != sq {
+                        return None;
+                    }
+                }
+                Some((e, st))
+            })
+            .collect();
+
+        if matching.is_empty() {
+            continue;
+        }
+
+        println!("  {}", category.label());
+        for (entry, st) in matching {
+            let (icon, label) = match st {
+                IntegrationStatus::Active => {
+                    active_count += 1;
+                    ("✅", "Active")
+                }
+                IntegrationStatus::Available => ("⚪", "Available"),
+            };
+            println!(
+                "    {} {:<22} [{:<9}] {}",
+                icon, entry.name, label, entry.description
+            );
+            total_shown += 1;
+        }
+        println!();
+    }
+
+    println!(
+        "  Total: {} integration(s) ({} active). Run `gloamy integrations info <name>` for details.",
+        total_shown, active_count
+    );
+    println!();
+    Ok(())
 }
 
 fn show_integration_info(config: &Config, name: &str) -> Result<()> {
     let entries = registry::all_integrations();
     let name_lower = name.to_lowercase();
 
-    let Some(entry) = entries.iter().find(|e| e.name.to_lowercase() == name_lower) else {
+    let Some(entry) = entries
+        .iter()
+        .find(|e| e.name.to_lowercase() == name_lower || e.id.to_lowercase() == name_lower)
+    else {
         anyhow::bail!(
-            "Unknown integration: {name}. Check README for supported integrations or run `gloamy onboard --interactive` to configure channels/providers."
+            "Unknown integration: {name}. Run `gloamy integrations list` to see all supported integrations."
         );
     };
 
@@ -112,7 +168,6 @@ fn show_integration_info(config: &Config, name: &str) -> Result<()> {
     let (icon, label) = match status {
         IntegrationStatus::Active => ("✅", "Active"),
         IntegrationStatus::Available => ("⚪", "Available"),
-        IntegrationStatus::ComingSoon => ("🔜", "Coming Soon"),
     };
 
     println!();
@@ -185,12 +240,7 @@ fn show_integration_info(config: &Config, name: &str) -> Result<()> {
             println!("    HTTP endpoint for external triggers.");
             println!("    Run: gloamy gateway");
         }
-        _ => {
-            if status == IntegrationStatus::ComingSoon {
-                println!("  This integration is planned. Stay tuned!");
-                println!("  Track progress: https://github.com/theonlyhennygod/gloamy");
-            }
-        }
+        _ => {}
     }
 
     println!();
@@ -204,18 +254,26 @@ mod tests {
     #[test]
     fn integration_category_all_includes_every_variant_once() {
         let all = IntegrationCategory::all();
-        assert_eq!(all.len(), 9);
+        assert_eq!(all.len(), 4);
 
         let labels: Vec<&str> = all.iter().map(|cat| cat.label()).collect();
         assert!(labels.contains(&"Chat Providers"));
         assert!(labels.contains(&"AI Models"));
-        assert!(labels.contains(&"Productivity"));
-        assert!(labels.contains(&"Music & Audio"));
-        assert!(labels.contains(&"Smart Home"));
         assert!(labels.contains(&"Tools & Automation"));
-        assert!(labels.contains(&"Media & Creative"));
-        assert!(labels.contains(&"Social"));
         assert!(labels.contains(&"Platforms"));
+    }
+
+    #[test]
+    fn handle_command_list_succeeds() {
+        let config = Config::default();
+        let result = handle_command(
+            crate::IntegrationCommands::List {
+                category: None,
+                status: None,
+            },
+            &config,
+        );
+        assert!(result.is_ok());
     }
 
     #[test]

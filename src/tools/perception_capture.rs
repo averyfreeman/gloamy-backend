@@ -5,7 +5,7 @@ use crate::security::SecurityPolicy;
 use crate::tools::screenshot::ScreenshotTool;
 use crate::tools::traits::{Tool, ToolResult};
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// A tool that captures the multimodal perceived state of the screen,
@@ -310,9 +310,11 @@ mod tests {
             .await
             .expect("tool should return result");
         assert!(!result.success);
-        assert!(result
-            .error
-            .as_deref()
-            .is_some_and(|msg| msg.contains("read-only")));
+        assert!(
+            result
+                .error
+                .as_deref()
+                .is_some_and(|msg| msg.contains("read-only"))
+        );
     }
 }

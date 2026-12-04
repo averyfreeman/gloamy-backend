@@ -241,8 +241,6 @@ The curated catalog is separate from provider discovery. New processes load `mod
 - `gloamy channel start`
 - `gloamy channel doctor`
 - `gloamy channel bind-telegram <IDENTITY>`
-- `gloamy channel add <type> <json>`
-- `gloamy channel remove <name>`
 
 Runtime in-chat commands (Telegram/Discord while channel server is running):
 

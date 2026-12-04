@@ -1,5 +1,5 @@
 use crate::grounding::traits::{
-    state_has_signal, GroundingDiagnostics, GroundingExpert, GroundingRequest, GroundingResult,
+    GroundingDiagnostics, GroundingExpert, GroundingRequest, GroundingResult, state_has_signal,
 };
 use crate::perception::traits::ScreenState;
 use std::sync::Arc;

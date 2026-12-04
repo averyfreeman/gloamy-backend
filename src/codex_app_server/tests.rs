@@ -125,11 +125,13 @@ async fn app_server_manages_login_account_and_logout() {
         .wait_for_login(&login_id)
         .await
         .expect("matching login notification should complete login");
-    assert!(app_server
-        .account_status()
-        .await
-        .expect("account status should be readable")
-        .is_chatgpt_oauth());
+    assert!(
+        app_server
+            .account_status()
+            .await
+            .expect("account status should be readable")
+            .is_chatgpt_oauth()
+    );
     app_server
         .refresh_account()
         .await
@@ -262,9 +264,11 @@ async fn app_server_request_timeout_is_reported() {
             .await,
         "unanswered App Server request must time out",
     );
-    assert!(error
-        .to_string()
-        .contains("timed out waiting for Codex App Server `account/read` response"));
+    assert!(
+        error
+            .to_string()
+            .contains("timed out waiting for Codex App Server `account/read` response")
+    );
 }
 
 #[test]

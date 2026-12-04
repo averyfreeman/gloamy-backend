@@ -2,7 +2,7 @@ use crate::agent::worker::AppWorker;
 use crate::memory::episode::{EpisodeManager, EpisodeStep};
 use crate::perception::traits::{PerceptionProvider, ScreenState};
 use crate::tools::traits::ToolResult;
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -616,8 +616,8 @@ mod tests {
     use crate::tools::traits::ToolResult;
     use async_trait::async_trait;
     use std::collections::VecDeque;
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct StaticPerceptionProvider {
         state: ScreenState,

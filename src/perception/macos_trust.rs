@@ -91,14 +91,12 @@ impl MacTrustStatus {
 
 /// Short human-readable hint describing how to grant the missing permission.
 /// Shared between startup logs and tool errors so users see the same path.
-pub const ACCESSIBILITY_REMEDIATION: &str =
-    "Grant Accessibility permission: System Settings → Privacy & Security → \
+pub const ACCESSIBILITY_REMEDIATION: &str = "Grant Accessibility permission: System Settings → Privacy & Security → \
      Accessibility → add the app that launched gloamy (Terminal.app, iTerm, \
      or the gloamy binary itself if run as a launch agent), then restart \
      gloamy. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'`.";
 
-pub const SCREEN_RECORDING_REMEDIATION: &str =
-    "Grant Screen Recording permission: System Settings → Privacy & Security → \
+pub const SCREEN_RECORDING_REMEDIATION: &str = "Grant Screen Recording permission: System Settings → Privacy & Security → \
      Screen & System Audio Recording → add the app that launched gloamy, then \
      restart gloamy. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'`.";
 

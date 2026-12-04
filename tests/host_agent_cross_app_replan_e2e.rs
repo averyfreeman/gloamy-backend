@@ -3,8 +3,8 @@
 use async_trait::async_trait;
 use gloamy::agent::host::HostAgent;
 use gloamy::agent::worker::AppWorker;
-use gloamy::memory::episode::EpisodeManager;
 use gloamy::memory::NoneMemory;
+use gloamy::memory::episode::EpisodeManager;
 use gloamy::perception::traits::{PerceptionProvider, ScreenState, WidgetNode};
 use gloamy::tools::traits::ToolResult;
 use std::collections::VecDeque;

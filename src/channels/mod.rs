@@ -3256,17 +3256,6 @@ pub(crate) async fn handle_command(command: crate::ChannelCommands, config: &Con
             println!("To configure:      gloamy onboard");
             Ok(())
         }
-        crate::ChannelCommands::Add {
-            channel_type,
-            config: _,
-        } => {
-            anyhow::bail!(
-                "Channel type '{channel_type}' — use `gloamy onboard` to configure channels"
-            );
-        }
-        crate::ChannelCommands::Remove { name } => {
-            anyhow::bail!("Remove channel '{name}' — edit ~/.gloamy/config.toml directly");
-        }
         crate::ChannelCommands::BindTelegram { identity } => {
             bind_telegram_identity(config, &identity).await
         }

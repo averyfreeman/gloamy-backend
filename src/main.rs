@@ -379,10 +379,10 @@ Examples:
         channel_command: ChannelCommands,
     },
 
-    /// Browse 50+ integrations
+    /// List and inspect implemented integrations
     Integrations {
         #[command(subcommand)]
-        integration_command: IntegrationCommands,
+        integration_command: Option<IntegrationCommands>,
     },
 
     /// Manage skills (user-defined capabilities)
@@ -397,7 +397,7 @@ Examples:
         migrate_command: MigrateCommands,
     },
 
-    /// Manage provider subscription authentication profiles
+    /// Manage upstream LLM provider credentials (OAuth/tokens)
     Auth {
         #[command(subcommand)]
         auth_command: AuthCommands,
@@ -772,8 +772,13 @@ async fn main() -> Result<()> {
             model,
             thread_id,
         } => {
-            return client::ask(prompt.clone(), url.clone(), model.clone(), thread_id.clone())
-                .await;
+            return client::ask(
+                prompt.clone(),
+                url.clone(),
+                model.clone(),
+                thread_id.clone(),
+            )
+            .await;
         }
         Commands::Logout => {
             return client::logout().await;
@@ -1119,7 +1124,13 @@ async fn main() -> Result<()> {
 
         Commands::Integrations {
             integration_command,
-        } => integrations::handle_command(integration_command, &config),
+        } => integrations::handle_command(
+            integration_command.unwrap_or(IntegrationCommands::List {
+                category: None,
+                status: None,
+            }),
+            &config,
+        ),
 
         Commands::Skills { skill_command } => skills::handle_command(skill_command, &config),
 

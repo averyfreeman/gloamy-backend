@@ -1,8 +1,8 @@
 use super::{
-    required_string, AccountStatus, CodexAppServerClient, LoginPrompt, APP_SERVER_REQUEST_TIMEOUT,
+    APP_SERVER_REQUEST_TIMEOUT, AccountStatus, CodexAppServerClient, LoginPrompt, required_string,
 };
 use anyhow::Result;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::Instant;
 
 const APP_SERVER_LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);

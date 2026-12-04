@@ -199,8 +199,7 @@ fn terminal_contract() -> WorkerCapabilityContract {
         app_family: "terminal",
         preferred_tools: &["shell", "file_read", "file_write", "memory_recall"],
         restricted_tools: &["browser_open", "mac_automation"],
-        escalation_policy:
-            "Escalate when command execution is blocked by policy, permission, or missing runtime dependencies.",
+        escalation_policy: "Escalate when command execution is blocked by policy, permission, or missing runtime dependencies.",
     }
 }
 
@@ -209,8 +208,7 @@ fn browser_contract() -> WorkerCapabilityContract {
         app_family: "browser",
         preferred_tools: &["browser", "perception_capture"],
         restricted_tools: &["shell"],
-        escalation_policy:
-            "Escalate when browser navigation depends on unavailable credentials, permissions, blocked domains, or the browser tool cannot access the required UI state.",
+        escalation_policy: "Escalate when browser navigation depends on unavailable credentials, permissions, blocked domains, or the browser tool cannot access the required UI state.",
     }
 }
 
@@ -219,8 +217,7 @@ fn editor_contract() -> WorkerCapabilityContract {
         app_family: "editor",
         preferred_tools: &["file_read", "file_write", "shell", "memory_recall"],
         restricted_tools: &["browser_open"],
-        escalation_policy:
-            "Escalate when workspace writes are blocked or when validation fails without a safe automated repair path.",
+        escalation_policy: "Escalate when workspace writes are blocked or when validation fails without a safe automated repair path.",
     }
 }
 
@@ -229,8 +226,7 @@ fn fallback_contract() -> WorkerCapabilityContract {
         app_family: "fallback",
         preferred_tools: &["memory_recall", "file_read", "shell"],
         restricted_tools: &[],
-        escalation_policy:
-            "Escalate when context classification remains ambiguous after one recovery attempt.",
+        escalation_policy: "Escalate when context classification remains ambiguous after one recovery attempt.",
     }
 }
 
@@ -1623,9 +1619,9 @@ mod tests {
             shared_history.first().map(|message| message.role.as_str()),
             Some("system")
         );
-        assert!(shared_history
-            .iter()
-            .any(|message| message.role == "user"
-                && message.content.contains("return final response")));
+        assert!(
+            shared_history.iter().any(|message| message.role == "user"
+                && message.content.contains("return final response"))
+        );
     }
 }

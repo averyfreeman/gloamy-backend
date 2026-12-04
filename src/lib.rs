@@ -127,29 +127,6 @@ pub enum ChannelCommands {
     Start,
     /// Run health checks for configured channels (handled in main.rs for async)
     Doctor,
-    /// Add a new channel configuration
-    #[command(long_about = "\
-Add a new channel configuration.
-
-Provide the channel type and a JSON object with the required \
-configuration keys for that channel type.
-
-Supported types: telegram, discord, slack, whatsapp, matrix, imessage, email.
-
-Examples:
-  gloamy channel add telegram '{\"bot_token\":\"...\",\"name\":\"my-bot\"}'
-  gloamy channel add discord '{\"bot_token\":\"...\",\"name\":\"my-discord\"}'")]
-    Add {
-        /// Channel type (telegram, discord, slack, whatsapp, matrix, imessage, email)
-        channel_type: String,
-        /// Optional configuration as JSON
-        config: String,
-    },
-    /// Remove a channel configuration
-    Remove {
-        /// Channel name to remove
-        name: String,
-    },
     /// Bind a Telegram identity (username or numeric user ID) into allowlist
     #[command(long_about = "\
 Bind a Telegram identity into the allowlist.
@@ -361,6 +338,15 @@ pub enum MemoryCommands {
 /// Integration subcommands
 #[derive(Subcommand, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum IntegrationCommands {
+    /// List all implemented integrations (optionally filtered by category or status)
+    List {
+        /// Optional category filter (e.g. chat, ai, tools, platforms)
+        #[arg(short, long)]
+        category: Option<String>,
+        /// Optional status filter (active or available)
+        #[arg(short, long)]
+        status: Option<String>,
+    },
     /// Show details about a specific integration
     Info {
         /// Integration name

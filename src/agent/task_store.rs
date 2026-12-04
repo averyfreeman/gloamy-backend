@@ -4,7 +4,7 @@ use anyhow::Context;
 use async_trait::async_trait;
 use chrono::Utc;
 use parking_lot::Mutex;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -881,11 +881,13 @@ mod tests {
         assert_eq!(record.final_response.as_deref(), Some("done"));
         assert_eq!(record.resumable_history.len(), 2);
         assert_eq!(record.checkpoints.len(), 1);
-        assert!(record
-            .latest_checkpoint_note
-            .as_deref()
-            .unwrap_or_default()
-            .contains("latest confirmed step"));
+        assert!(
+            record
+                .latest_checkpoint_note
+                .as_deref()
+                .unwrap_or_default()
+                .contains("latest confirmed step")
+        );
     }
 
     #[tokio::test]

@@ -1,6 +1,6 @@
-use super::{CodexAppServerClient, APP_SERVER_REQUEST_TIMEOUT};
+use super::{APP_SERVER_REQUEST_TIMEOUT, CodexAppServerClient};
 use anyhow::{Context, Result};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 const APP_SERVER_TURN_TIMEOUT: Duration = Duration::from_secs(120);

@@ -126,8 +126,7 @@ mod tests {
     #[tokio::test]
     async fn rejects_missing_api_key() {
         // Ensure the key is absent for this test
-        let _api_key_override =
-            crate::environment::test::scoped_remove_var("GROQ_API_KEY");
+        let _api_key_override = crate::environment::test::scoped_remove_var("GROQ_API_KEY");
 
         let data = vec![0u8; 100];
         let config = TranscriptionConfig::default();

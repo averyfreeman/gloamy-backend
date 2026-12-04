@@ -6,7 +6,7 @@ use crate::approval::{ApprovalManager, ApprovalRequest, GuiApprovalContext};
 use crate::config::GuiVerificationConfig;
 use crate::security::SecurityPolicy;
 use async_trait::async_trait;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1490,7 +1490,7 @@ impl Tool for MacAutomationTool {
                     success: false,
                     output: String::new(),
                     error: Some(error.to_string()),
-                })
+                });
             }
         };
 
@@ -1577,7 +1577,7 @@ impl Tool for MacAutomationTool {
                             success: false,
                             output: String::new(),
                             error: Some(error.to_string()),
-                        })
+                        });
                     }
                 };
                 if let Some(result) = self
@@ -1591,11 +1591,8 @@ impl Tool for MacAutomationTool {
                 {
                     return Ok(result);
                 }
-                let launch = Self::run_macos_command(
-                    "open",
-                    &["-a".to_string(), app_name.clone()],
-                )
-                .await?;
+                let launch =
+                    Self::run_macos_command("open", &["-a".to_string(), app_name.clone()]).await?;
 
                 ToolResult {
                     success: launch.success,
@@ -1615,7 +1612,7 @@ impl Tool for MacAutomationTool {
                             success: false,
                             output: String::new(),
                             error: Some(error.to_string()),
-                        })
+                        });
                     }
                 };
                 if let Some(result) = self
@@ -1633,11 +1630,8 @@ impl Tool for MacAutomationTool {
                     "tell application \"{}\" to activate",
                     Self::escape_applescript_literal(&app_name)
                 );
-                let activation = Self::run_macos_command(
-                    "osascript",
-                    &["-e".to_string(), script],
-                )
-                .await?;
+                let activation =
+                    Self::run_macos_command("osascript", &["-e".to_string(), script]).await?;
 
                 ToolResult {
                     success: activation.success,
@@ -1657,7 +1651,7 @@ impl Tool for MacAutomationTool {
                             success: false,
                             output: String::new(),
                             error: Some(error.to_string()),
-                        })
+                        });
                     }
                 };
                 if let Some(result) = self
@@ -1892,7 +1886,10 @@ impl Tool for MacAutomationTool {
                         });
                     }
                 };
-                match self.front_window_element_match_report(&query, max_results).await {
+                match self
+                    .front_window_element_match_report(&query, max_results)
+                    .await
+                {
                     Ok(report) => ToolResult {
                         success: true,
                         output: serde_json::to_string_pretty(&report).unwrap_or_default(),
@@ -1912,7 +1909,7 @@ impl Tool for MacAutomationTool {
                     error: Some(format!(
                         "Unsupported action '{other}'. Allowed: launch_app, activate_app, run_applescript, move_mouse, click_at, read_focused_element, hit_test, inspect_window_elements"
                     )),
-                })
+                });
             }
         };
 
@@ -2127,10 +2124,12 @@ mod tests {
             .await
             .expect("missing script should return a structured tool result");
         assert!(!result.success);
-        assert!(result
-            .error
-            .unwrap_or_default()
-            .contains("Provide either 'script' or 'script_lines'"));
+        assert!(
+            result
+                .error
+                .unwrap_or_default()
+                .contains("Provide either 'script' or 'script_lines'")
+        );
     }
 
     #[tokio::test]
@@ -2141,10 +2140,12 @@ mod tests {
             .await
             .expect("missing coords should return a structured tool result");
         assert!(!result.success);
-        assert!(result
-            .error
-            .unwrap_or_default()
-            .contains("Missing 'x' coordinate"));
+        assert!(
+            result
+                .error
+                .unwrap_or_default()
+                .contains("Missing 'x' coordinate")
+        );
     }
 
     #[tokio::test]
@@ -2155,10 +2156,12 @@ mod tests {
             .await
             .expect("missing coords should return a structured tool result");
         assert!(!result.success);
-        assert!(result
-            .error
-            .unwrap_or_default()
-            .contains("Missing 'x' coordinate"));
+        assert!(
+            result
+                .error
+                .unwrap_or_default()
+                .contains("Missing 'x' coordinate")
+        );
     }
 
     #[tokio::test]
@@ -2169,10 +2172,12 @@ mod tests {
             .await
             .expect("missing coords should return a structured tool result");
         assert!(!result.success);
-        assert!(result
-            .error
-            .unwrap_or_default()
-            .contains("Missing 'x' coordinate"));
+        assert!(
+            result
+                .error
+                .unwrap_or_default()
+                .contains("Missing 'x' coordinate")
+        );
     }
 
     #[test]

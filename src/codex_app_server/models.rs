@@ -1,6 +1,6 @@
-use super::{CodexAppServerClient, CodexModel, APP_SERVER_REQUEST_TIMEOUT};
+use super::{APP_SERVER_REQUEST_TIMEOUT, CodexAppServerClient, CodexModel};
 use anyhow::{Context, Result};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashSet;
 
 const MODEL_PAGE_LIMIT: u64 = 100;
