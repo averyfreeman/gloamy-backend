@@ -5027,6 +5027,47 @@ pub async fn run(
 
     let mut final_output = String::new();
 
+struct ThinkingIndicator {
+    handle: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl ThinkingIndicator {
+    fn start() -> Self {
+        use std::io::{IsTerminal as _, Write as _};
+        if !std::io::stderr().is_terminal() {
+            return Self { handle: None };
+        }
+        let handle = tokio::spawn(async {
+            const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+            let mut idx = 0usize;
+            loop {
+                eprint!("\r{} Thinking...", FRAMES[idx % FRAMES.len()]);
+                let _ = std::io::stderr().flush();
+                idx = idx.wrapping_add(1);
+                tokio::time::sleep(std::time::Duration::from_millis(90)).await;
+            }
+        });
+        Self {
+            handle: Some(handle),
+        }
+    }
+
+    fn clear(&mut self) {
+        use std::io::Write as _;
+        if let Some(handle) = self.handle.take() {
+            handle.abort();
+            eprint!("\r\x1b[2K");
+            let _ = std::io::stderr().flush();
+        }
+    }
+}
+
+impl Drop for ThinkingIndicator {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
     if let Some(msg) = message {
         // Auto-save user message to memory (skip short/trivial messages)
         if config.memory.auto_save && msg.chars().count() >= AUTOSAVE_MIN_MESSAGE_CHARS {
@@ -5058,6 +5099,7 @@ pub async fn run(
         };
 
         let session_id = message_scoped_session_id("cli_single_host", &config.workspace_dir, &msg);
+        let mut thinking = ThinkingIndicator::start();
         let response = run_host_agent_single_step(
             session_id,
             &enriched,
@@ -5078,10 +5120,13 @@ pub async fn run(
             config.agent.self_learning,
             config.gui_verification.click_at_preflight,
         )
-        .await?;
+        .await;
+        thinking.clear();
+        let response = response?;
 
         final_output = response.clone();
         println!("{response}");
+        let _ = std::io::stdout().flush();
         observer.record_event(&ObserverEvent::TurnComplete);
     } else {
         println!("🦀 Gloamy Interactive Mode");
@@ -5203,7 +5248,8 @@ pub async fn run(
                 history.push(ChatMessage::user(&enriched));
             }
 
-            let response = match run_conversation_host_agent_single_step(
+            let mut thinking = ThinkingIndicator::start();
+            let response = run_conversation_host_agent_single_step(
                 cli_session_id.clone(),
                 &enriched,
                 &user_input,
@@ -5223,8 +5269,9 @@ pub async fn run(
                 config.agent.self_learning,
                 config.gui_verification.click_at_preflight,
             )
-            .await
-            {
+            .await;
+            thinking.clear();
+            let response = match response {
                 Ok(resp) => resp,
                 Err(e) => {
                     eprintln!("\nError: {e}\n");

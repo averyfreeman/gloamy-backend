@@ -158,6 +158,10 @@ struct Cli {
     #[arg(long, global = true)]
     ci: bool,
 
+    /// Enable verbose logging (defaults to info; overridden by RUST_LOG)
+    #[arg(short = 'v', long, global = true)]
+    verbose: bool,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -793,10 +797,23 @@ async fn main() -> Result<()> {
         _ => {}
     }
 
-    // Initialize logging - respects RUST_LOG env var, defaults to INFO
+    let default_log_level = if cli.verbose
+        || matches!(
+            cli.command,
+            Commands::Gateway { .. }
+                | Commands::Daemon { .. }
+                | Commands::Service { .. }
+                | Commands::Channel { .. }
+        ) {
+        "info"
+    } else {
+        "error"
+    };
+
+    // Initialize logging - respects RUST_LOG env var, defaults to error for interactive/CLI commands and info for daemons
     let subscriber = fmt::Subscriber::builder()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_log_level)),
         )
         .finish();
 
