@@ -541,9 +541,9 @@ impl Default for AgentConfig {
 #[serde(rename_all = "snake_case")]
 pub enum SkillsPromptInjectionMode {
     /// Inline full skill instructions and tool metadata into the system prompt.
-    #[default]
     Full,
     /// Inline only compact skill metadata (name/description/location) and load details on demand.
+    #[default]
     Compact,
 }
 
@@ -4996,7 +4996,7 @@ mod tests {
         assert!(!c.skills.open_skills_enabled);
         assert_eq!(
             c.skills.prompt_injection_mode,
-            SkillsPromptInjectionMode::Full
+            SkillsPromptInjectionMode::Compact
         );
         assert!(c.workspace_dir.to_string_lossy().contains("workspace"));
         assert!(c.config_path.to_string_lossy().contains("config.toml"));
@@ -6689,12 +6689,12 @@ requires_openai_auth = true
         assert!(config.skills.open_skills_dir.is_none());
         assert_eq!(
             config.skills.prompt_injection_mode,
-            SkillsPromptInjectionMode::Full
+            SkillsPromptInjectionMode::Compact
         );
 
         crate::environment::test::set_var("GLOAMY_OPEN_SKILLS_ENABLED", "true");
         crate::environment::test::set_var("GLOAMY_OPEN_SKILLS_DIR", "/tmp/open-skills");
-        crate::environment::test::set_var("GLOAMY_SKILLS_PROMPT_MODE", "compact");
+        crate::environment::test::set_var("GLOAMY_SKILLS_PROMPT_MODE", "full");
         config.apply_env_overrides();
 
         assert!(config.skills.open_skills_enabled);
@@ -6704,7 +6704,7 @@ requires_openai_auth = true
         );
         assert_eq!(
             config.skills.prompt_injection_mode,
-            SkillsPromptInjectionMode::Compact
+            SkillsPromptInjectionMode::Full
         );
 
         crate::environment::test::remove_var("GLOAMY_OPEN_SKILLS_ENABLED");

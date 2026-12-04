@@ -7,6 +7,7 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 mod audit;
+mod router;
 
 const OPEN_SKILLS_REPO_URL: &str = "https://github.com/besoeasy/open-skills";
 const OPEN_SKILLS_SYNC_MARKER: &str = ".gloamy-open-skills-sync";
@@ -1268,6 +1269,20 @@ pub fn handle_command(command: crate::SkillCommands, config: &crate::config::Con
             );
             Ok(())
         }
+        crate::SkillCommands::Route {
+            intent,
+            profile,
+            catalog,
+            top,
+            json,
+        } => router::run_route(
+            workspace_dir,
+            &intent,
+            profile.as_deref(),
+            catalog.as_deref(),
+            top,
+            json,
+        ),
     }
 }
 

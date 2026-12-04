@@ -164,6 +164,24 @@ pub enum SkillCommands {
         /// Skill name to remove
         name: String,
     },
+    /// Route a free-text intent to matching skills using a workload profile (zero prompt overhead)
+    Route {
+        /// Free-text goal or intent
+        #[arg(required = true)]
+        intent: Vec<String>,
+        /// Workload profile (e.g. coding, devops, research, finance, marketing, all, or bundle name)
+        #[arg(short, long)]
+        profile: Option<String>,
+        /// Path to skills-index.json / skills.json catalog
+        #[arg(short, long)]
+        catalog: Option<std::path::PathBuf>,
+        /// Maximum matches to return
+        #[arg(long)]
+        top: Option<usize>,
+        /// Emit machine-readable JSON output
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// Migration subcommands
