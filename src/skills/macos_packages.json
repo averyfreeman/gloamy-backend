@@ -1,0 +1,18 @@
+[
+  {"id":"automating-calendar","sha256":"a510c8909f9be1963478d6bf9b95932ea21e32eb29743ed80a9dd7580d353d85","apps":["com.apple.iCal"]},
+  {"id":"automating-chrome","sha256":"8fefb378a619561917aa33c6d7af214675dce9fb17e20fb4eb0b385a42097a8c","apps":["com.google.Chrome"]},
+  {"id":"automating-contacts","sha256":"e9cd3da7a14d15ce0267723878561ff2f2448b65fa7805a1a89c0725c797f978","apps":["com.apple.AddressBook"]},
+  {"id":"automating-excel","sha256":"70a6c33ff921af6597173bc6a827f5bfda61c185d00f1faa1ce07b57cfe23492","apps":["com.microsoft.Excel"]},
+  {"id":"automating-keynote","sha256":"d5bac85e4e5ff17cbe995ea1521c62f22ecb2c4a68987ad322d338f86ddd4635","apps":["com.apple.Keynote","com.apple.iWork.Keynote"]},
+  {"id":"automating-mac-apps","sha256":"ccb710d7f5123acf344d1b3052bb721092da64a514ee839450f94ee0639d6517","apps":[]},
+  {"id":"automating-mail","sha256":"ff41b10b8e5c5c0b3cf6f0f244a8edeefccba4d19586f5d6a645c4869162051a","apps":["com.apple.mail"]},
+  {"id":"automating-messages","sha256":"d0c552e340a9dce6d141f39ba4018c5b81354a85444e97f808b4ee1392bc17a8","apps":["com.apple.MobileSMS"]},
+  {"id":"automating-notes","sha256":"e6cf4e7c54a6abc2469376c86e6d9bb365eab4a8453b575797483cb412427363","apps":["com.apple.Notes"]},
+  {"id":"automating-numbers","sha256":"d5aea16ae343626ab14f03219d5f4d27abb06aa00dbd8cce66156868c0f82b5c","apps":["com.apple.Numbers","com.apple.iWork.Numbers"]},
+  {"id":"automating-pages","sha256":"e463062126d3413404fb57c02270832c5e32a7825104f65e133596d448ae72e5","apps":["com.apple.Pages","com.apple.iWork.Pages"]},
+  {"id":"automating-powerpoint","sha256":"c210719b42e135c2aadfb33cbc2b48a91069fba5ee20e29b01da29e8dbfe755a","apps":["com.microsoft.Powerpoint"]},
+  {"id":"automating-reminders","sha256":"9fbb0844363efdd91f5a9f3caf6edcac2111a29864bb7bf0f245719d3aec5026","apps":["com.apple.reminders"]},
+  {"id":"automating-voice-memos","sha256":"f0d97913f23f65dd2367682bb79f6342e4ca290ca700609207bb0177da658686","apps":["com.apple.VoiceMemos"]},
+  {"id":"automating-word","sha256":"ce0f5dcd80cf3290dc9f762f76d36a9ad38cd11bb252c97f699a7181884c2bbe","apps":["com.microsoft.Word"]},
+  {"id":"mac_use","skill_name":"mac-use","sha256":"650e95842189cdee76bb3935e42e0455ebedff4f157a25e4a12e100056e49730","apps":[]}
+]

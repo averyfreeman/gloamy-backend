@@ -5,10 +5,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 from threading import Thread
 from time import monotonic, sleep
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,12 @@ def request(base, route, body=None):
 
 @contextmanager
 def launch(root, model):
+    skills = root / "workspace/skills"
+    source = ROOT / "contrib/skills-macos"
+    skills.mkdir(parents=True, exist_ok=True)
+    for package in source.iterdir():
+        if package.is_dir():
+            shutil.copytree(package, skills / package.name)
     (root / "config.toml").write_text(
         f'default_provider = "openai"\ndefault_model = "gpt-6-sol"\ndefault_temperature = 0.0\n'
         f'api_key = "fixture-only"\napi_url = "http://127.0.0.1:{model.server_port}/v1"\n'
@@ -84,17 +92,31 @@ def command(base, client_config, *args):
 
 def check(base, model, client_config):
     profiles = CATALOG["profiles"]
-    expected = {profile["id"] for profile in profiles} | {"office-assistant"}
+    expected = {profile["id"] for profile in profiles}
     actual = {item["id"] for item in request(base, "/api/profiles")["profiles"]}
     assert actual == expected, f"Profile IDs differ: missing {expected - actual}, extra {actual - expected}"
+    assert all(re.fullmatch(r"[a-z0-9-]+", profile["id"]) for profile in request(base, "/api/profiles")["profiles"])
+    assert all(re.fullmatch(r"[A-Za-z0-9 ]+", profile["name"]) for profile in request(base, "/api/profiles")["profiles"])
+    for path in ("/api/profiles/office-assistant", "/api/profiles/office-assistant/conversations"):
+        try:
+            request(base, path, {} if path.endswith("conversations") else None)
+        except HTTPError as error:
+            assert error.code == 404, (path, error.code)
+        else:
+            raise AssertionError(f"Retired Office Assistant endpoint still exists: {path}")
     assert {item["id"] for item in command(base, client_config, "list")["profiles"]} == expected
     assert command(base, client_config, "show", "finance")["domains"] == ["finance"]
     for profile in profiles:
         route = f"/api/profiles/{profile['id']}"
         preview = request(base, route)
         assert preview["ready"] and preview["domains"] == profile["domains"]
-        expected_skills = {skill["id"] for skill in profile["skills"]}
-        assert {skill["id"] for skill in preview["skills"]} == expected_skills
+        expected_preview_ids = {skill["id"] for skill in profile["skills"]}
+        expected_prompt_names = set(expected_preview_ids)
+        for skill in preview["skills"]:
+            if skill["status"] == "ready" and skill["id"].startswith("macos/"):
+                expected_preview_ids.add(skill["id"])
+                expected_prompt_names.add(skill["id"].removeprefix("macos/"))
+        assert {skill["id"] for skill in preview["skills"] if skill["status"] == "ready"} == expected_preview_ids
         started = (command(base, client_config, "start", profile["id"]) if profile["id"] == "finance"
                    else request(base, route + "/conversations", {}))
         assert started["profile_id"] == profile["id"]
@@ -104,13 +126,13 @@ def check(base, model, client_config):
         for turn in model.requests[-2:]:
             system = "\n".join(msg["content"] for msg in turn["messages"] if msg["role"] == "system")
             section = re.search(r"<available_skills>(.*?)</available_skills>", system, re.S)
-            assert section and set(re.findall(r"<name>(.*?)</name>", section[1])) == expected_skills, profile["id"]
+            assert section and set(re.findall(r"<name>(.*?)</name>", section[1])) == expected_prompt_names, profile["id"]
             for skill in profile["skills"]:
                 assert skill["guidance"] in system, skill["id"]
         saved = request(base, "/api/session/" + thread)
         assert saved["skill_profile"]["id"] == profile["id"]
         assert saved["skill_profile"]["catalog_revision"] == preview["catalog_revision"]
-        print(f"Verified preview, prompt scope and continuation: {profile['id']}")
+        print(f"Verified preview, shared macOS scope, prompt and continuation: {profile['id']}")
 
 
 if __name__ == "__main__":

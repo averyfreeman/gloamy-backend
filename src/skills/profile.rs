@@ -1,4 +1,4 @@
-//! Reviewed macOS office skill catalog and workspace preview.
+//! Reviewed portable domain profiles with a shared macOS skill layer.
 
 use super::domain_profiles;
 use serde::Serialize;
@@ -9,6 +9,8 @@ use std::{
     io::{self, Read},
     path::Path,
 };
+
+mod macos;
 
 const CATALOG_REVISION: &str = "2922a22d4e0a98c073a9a8b0455b8a283f37c365aec97e04f2cd27b19d5797cf";
 const PACKAGES: [(&str, &str); 4] = [
@@ -155,35 +157,37 @@ fn summary(profile: &'static domain_profiles::DomainProfile) -> Summary {
 }
 
 pub(crate) fn summaries() -> Vec<Summary> {
-    std::iter::once(OFFICE)
-        .chain(domain_profiles::profiles().iter().map(summary))
-        .collect()
+    domain_profiles::profiles().iter().map(summary).collect()
 }
 
 pub(crate) fn exists(id: &str) -> bool {
-    id == OFFICE.id || domain_profiles::get(id).is_some()
+    domain_profiles::get(id).is_some()
 }
 
 pub(crate) fn inspect(workspace: &Path, id: &str) -> Option<Preview> {
-    if id == OFFICE.id {
-        return Some(preview(workspace));
-    }
     let profile = domain_profiles::get(id)?;
+    let (mut macos_skills, macos_mask) = if cfg!(target_os = "macos") {
+        macos::preview(workspace, &macos::installed_apps())
+    } else {
+        (Vec::new(), 0)
+    };
+    let mut skills: Vec<_> = profile
+        .skills
+        .iter()
+        .map(|skill| SkillPreview {
+            id: skill.id.clone(),
+            status: PackageStatus::Ready,
+            optional: false,
+            guidance: Some(&skill.guidance),
+        })
+        .collect();
+    skills.append(&mut macos_skills);
     Some(Preview {
         profile: summary(profile),
-        catalog_revision: profile.revision(),
+        catalog_revision: macos::revision(&profile.revision(), macos_mask),
         host_supported: true,
         ready: true,
-        skills: profile
-            .skills
-            .iter()
-            .map(|skill| SkillPreview {
-                id: skill.id.clone(),
-                status: PackageStatus::Ready,
-                optional: false,
-                guidance: Some(&skill.guidance),
-            })
-            .collect(),
+        skills,
         domains: Some(&profile.domains),
         example: Some(&profile.example),
         inventory_count: Some(profile.inventory_count),
@@ -199,9 +203,17 @@ pub(crate) fn load(
     if id == OFFICE.id {
         return load_reviewed(workspace, revision);
     }
-    domain_profiles::get(id)
-        .ok_or_else(|| anyhow::anyhow!("Unknown skill profile"))?
-        .load(revision)
+    let profile =
+        domain_profiles::get(id).ok_or_else(|| anyhow::anyhow!("Unknown skill profile"))?;
+    let legacy_revision = profile.revision();
+    if revision == legacy_revision {
+        return profile.load(revision);
+    }
+    let mask = macos::mask_for_revision(&legacy_revision, revision)
+        .ok_or_else(|| anyhow::anyhow!("Reviewed profile revision is unavailable"))?;
+    let mut skills = profile.load(&legacy_revision)?;
+    skills.extend(macos::load(workspace, mask)?);
+    Ok(skills)
 }
 
 pub(crate) fn preview(workspace: &Path) -> Preview {
@@ -379,6 +391,90 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_nine_domain_profiles_are_public_and_labels_are_plain() {
+        let profiles = summaries();
+        assert_eq!(profiles.len(), 9);
+        assert!(
+            profiles
+                .iter()
+                .all(|profile| profile.id != "office-assistant")
+        );
+        assert!(profiles.iter().all(|profile| {
+            profile
+                .id
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+                && profile
+                    .name
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == ' ')
+        }));
+    }
+
+    #[test]
+    fn preexisting_domain_revision_keeps_its_original_skill_scope() {
+        let workspace = tempfile::tempdir().unwrap();
+        let profile = domain_profiles::get("finance").unwrap();
+        let loaded = load(workspace.path(), "finance", &profile.revision()).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert!(
+            loaded
+                .iter()
+                .all(|skill| !skill.name.starts_with("automating-"))
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn domain_profile_includes_staged_shared_macos_skills() {
+        let workspace = tempfile::tempdir().unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
+        for package in ["automating-mac-apps", "mac_use"] {
+            let destination = workspace.path().join("skills").join(package);
+            fs::create_dir_all(&destination).unwrap();
+            for entry in fs::read_dir(source.join(package)).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_type().unwrap().is_file() {
+                    fs::copy(entry.path(), destination.join(entry.file_name())).unwrap();
+                }
+            }
+        }
+
+        let preview = inspect(workspace.path(), "finance").unwrap();
+        let ids: Vec<_> = preview
+            .skills
+            .iter()
+            .map(|skill| skill.id.as_str())
+            .collect();
+        assert!(ids.contains(&"macos/automating-mac-apps"));
+        assert!(ids.contains(&"macos/mac-use"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn preview_revision_loads_the_exact_shared_macos_scope() {
+        let workspace = tempfile::tempdir().unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
+        for package in fs::read_dir(&source).unwrap() {
+            let package = package.unwrap();
+            if package.file_type().unwrap().is_dir() {
+                copy_profile_tree(
+                    &package.path(),
+                    &workspace.path().join("skills").join(package.file_name()),
+                );
+            }
+        }
+        let preview = inspect(workspace.path(), "finance").unwrap();
+        let expected = preview
+            .skills
+            .iter()
+            .filter(|skill| skill.status == PackageStatus::Ready)
+            .count();
+        let loaded = load(workspace.path(), "finance", &preview.catalog_revision).unwrap();
+        assert_eq!(loaded.len(), expected);
+    }
+
+    #[test]
     fn pin_matches_contrib_and_preview_excludes_other_skills() {
         let workspace = tempfile::tempdir().unwrap();
         let root = workspace.path().join("skills");
@@ -407,6 +503,46 @@ mod tests {
                 PackageStatus::Ready,
                 "{name}"
             );
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn old_office_threads_remain_loadable_without_a_public_office_profile() {
+        let workspace = tempfile::tempdir().unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
+        for (package, _) in PACKAGES {
+            let destination = workspace.path().join("skills").join(package);
+            fs::create_dir_all(&destination).unwrap();
+            for entry in fs::read_dir(source.join(package)).unwrap() {
+                let entry = entry.unwrap();
+                if entry.file_type().unwrap().is_dir() {
+                    copy_profile_tree(&entry.path(), &destination.join(entry.file_name()));
+                } else {
+                    fs::copy(entry.path(), destination.join(entry.file_name())).unwrap();
+                }
+            }
+        }
+        assert!(!exists(OFFICE.id));
+        assert_eq!(
+            load(workspace.path(), OFFICE.id, CATALOG_REVISION)
+                .unwrap()
+                .len(),
+            4
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    fn copy_profile_tree(source: &Path, destination: &Path) {
+        fs::create_dir_all(destination).unwrap();
+        for entry in fs::read_dir(source).unwrap() {
+            let entry = entry.unwrap();
+            let target = destination.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_profile_tree(&entry.path(), &target);
+            } else {
+                fs::copy(entry.path(), target).unwrap();
+            }
         }
     }
 

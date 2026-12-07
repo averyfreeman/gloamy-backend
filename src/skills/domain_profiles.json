@@ -3,7 +3,7 @@
   "profiles": [
     {
       "id": "strategy-operations",
-      "name": "Strategy & Operations",
+      "name": "Strategy Operations",
       "domains": [
         "business-growth",
         "business-operations",
@@ -75,7 +75,7 @@
     },
     {
       "id": "people-productivity",
-      "name": "People & Productivity",
+      "name": "People Productivity",
       "domains": [
         "hr-operations",
         "personal-productivity",
@@ -124,7 +124,7 @@
     },
     {
       "id": "product-delivery",
-      "name": "Product & Delivery",
+      "name": "Product Delivery",
       "domains": [
         "product-team",
         "project-management"
@@ -160,7 +160,7 @@
     },
     {
       "id": "engineering-analytics",
-      "name": "Engineering & Analytics",
+      "name": "Engineering Analytics",
       "domains": [
         "engineering",
         "data-analytics"
@@ -196,7 +196,7 @@
     },
     {
       "id": "research-industry",
-      "name": "Research & Industry",
+      "name": "Research Industry",
       "domains": [
         "research",
         "research-ops",
@@ -245,7 +245,7 @@
     },
     {
       "id": "marketing-sales",
-      "name": "Marketing & Sales",
+      "name": "Marketing Sales",
       "domains": [
         "marketing",
         "sales-success",
@@ -294,7 +294,7 @@
     },
     {
       "id": "legal-quality",
-      "name": "Legal & Quality",
+      "name": "Legal Quality",
       "domains": [
         "legal",
         "ra-qm-team"
@@ -330,7 +330,7 @@
     },
     {
       "id": "documents-presentation",
-      "name": "Documents & Presentation",
+      "name": "Documents Presentation",
       "domains": [
         "documents",
         "markdown-html"
