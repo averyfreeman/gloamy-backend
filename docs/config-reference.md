@@ -47,6 +47,17 @@ Applying a model is a separate action. An already-default Codex provider updates
 
 The dialog uses account-aware discovery when available, then eligible `openai-codex` choices and labels from the shared catalog. Explicit custom IDs are always supported. Connection and catalog presence do not guarantee entitlement or inference support. See [the setup API](gateway-api-reference.md#codex-oauth-integration-setup) and [catalog source limitations](codex-oauth-sources.md).
 
+## Memory backend settings
+
+The local gateway exposes the stored backend, running backend, available choices and current revision through `GET /api/settings/memory`. Edit this setting in the **Memory backend settings** panel or with the thin CLI:
+
+```sh
+gloamy config memory
+gloamy config set-memory --backend markdown --revision REVISION_FROM_READ
+```
+
+Saving edits only `memory.backend` in the existing TOML. The daemon serializes this edit with its other config writes and rejects a stale revision with HTTP 409. If the running backend differs from the stored selection, restart the daemon to load the saved configuration. An explicit storage-provider override still takes precedence at startup. Changing the backend does not migrate existing memory records. Configure remote storage backends separately on the host. The shared employee gateway does not expose this operation.
+
 ## Curated Model Catalog
 
 The shared catalog stores curated provider/model IDs, names, release dates, recommended defaults, explicit model aliases, optional input/output prices per million tokens, source URLs, and verification dates. Catalog loading and lookup are offline. Eligibility uses the current UTC calendar date. A model and its aliases are eligible for curated menus, recommendations, and built-in prices from its release date through the eight-calendar-month cutoff. Existing configured model IDs remain valid after they leave that window.

@@ -51,6 +51,8 @@ serde_ignored = "0.1"
 # Config
 directories = "6.0"
 toml = "1.2"
+toml_edit = "0.23"
+tempfile = "3.27"
 shellexpand = "3.1"
 
 # JSON Schema generation for config export
@@ -224,7 +226,6 @@ panic = "abort"
 
 [dev-dependencies]
 tokio-test = "0.4"
-tempfile = "3.27"
 criterion = { version = "0.8", features = ["async_tokio"] }
 wiremock = "0.6"
 scopeguard = "1.2"

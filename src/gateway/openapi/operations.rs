@@ -109,6 +109,46 @@ pub(super) fn extend_document(document: &mut Value) {
     extend_codex_operations(paths);
     extend_channel_operations(paths);
 
+    let memory_settings = json!({
+        "type": "object",
+        "required": ["configured_backend", "running_backend", "backend_options", "revision", "restart_required"],
+        "properties": {
+            "configured_backend": {"type": "string"},
+            "running_backend": {"type": "string"},
+            "backend_options": {"type": "array", "items": {"type": "string"}},
+            "revision": {"type": "string", "description": "Revision of the stored backend selection"},
+            "restart_required": {"type": "boolean"}
+        }
+    });
+    paths["/api/settings/memory"] = json!({
+        "get": {
+            "operationId": "getMemorySettings",
+            "summary": "Read the local daemon’s Memory backend settings",
+            "responses": {
+                "200": json_response("Memory settings", memory_settings.clone()),
+                "401": {"$ref": "#/components/responses/Unauthorized"},
+                "500": {"description": "Configuration is unavailable"}
+            }
+        },
+        "patch": {
+            "operationId": "updateMemorySettings",
+            "summary": "Update the stored Memory backend with a revision check",
+            "requestBody": {"required": true, "content": {"application/json": {"schema": {
+                "type": "object", "additionalProperties": false, "required": ["revision", "backend"],
+                "properties": {"revision": {"type": "string"}, "backend": {"type": "string"}}
+            }}}},
+            "responses": {
+                "200": json_response("Saved Memory settings", memory_settings),
+                "400": {"description": "Backend choice is unavailable"},
+                "401": {"$ref": "#/components/responses/Unauthorized"},
+                "409": {"description": "Configuration changed since read"},
+                "415": {"description": "Expected application/json"},
+                "422": {"description": "Invalid Memory settings request"},
+                "500": {"description": "Configuration could not be saved"}
+            }
+        }
+    });
+
     paths["/api/config"]["get"]["responses"]["200"] = json_response(
         "Sanitized TOML wrapped in JSON",
         json!({ "type": "object", "required": ["format", "content"], "properties": {

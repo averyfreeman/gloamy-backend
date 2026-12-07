@@ -190,6 +190,15 @@ enum CronAction {
 #[derive(Subcommand, Debug)]
 enum ConfigAction {
     Get,
+    /// Read the Memory backend settings and current revision.
+    Memory,
+    /// Update the stored Memory backend using the revision from config memory.
+    SetMemory {
+        #[arg(long)]
+        backend: String,
+        #[arg(long)]
+        revision: String,
+    },
     /// Replace configuration with TOML from a file, or from stdin when FILE is '-'.
     Set {
         #[arg(long, value_name = "FILE")]
@@ -940,6 +949,23 @@ async fn main() -> Result<()> {
             }
         },
         Commands::Config { action } => match action {
+            ConfigAction::Memory | ConfigAction::SetMemory { .. } => {
+                let url = format!("{base_url}/api/settings/memory");
+                let request = match action {
+                    ConfigAction::SetMemory { backend, revision } => http
+                        .patch(url)
+                        .json(&serde_json::json!({ "backend": backend, "revision": revision })),
+                    _ => http.get(url),
+                };
+                let response = authed(request, token.as_deref()).send().await?;
+                if response.status() == reqwest::StatusCode::CONFLICT {
+                    anyhow::bail!(
+                        "Configuration changed. Run gloamy config memory before retrying."
+                    );
+                }
+                let val: serde_json::Value = response.error_for_status()?.json().await?;
+                println!("{}", serde_json::to_string_pretty(&val)?);
+            }
             ConfigAction::Get => {
                 let val: serde_json::Value =
                     authed(http.get(format!("{base_url}/api/config")), token.as_deref())

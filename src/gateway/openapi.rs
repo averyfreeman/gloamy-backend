@@ -222,6 +222,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn publishes_revisioned_memory_settings() {
+        let doc = openapi_document();
+        let path = &doc["paths"]["/api/settings/memory"];
+        assert_eq!(path["get"]["operationId"], "getMemorySettings");
+        assert_eq!(path["patch"]["operationId"], "updateMemorySettings");
+        assert!(path["patch"]["responses"]["409"].is_object());
+    }
+
+    #[test]
     fn openapi_document_contains_core_and_auth_paths() {
         let doc = openapi_document();
         assert_eq!(doc["openapi"], "3.1.0");

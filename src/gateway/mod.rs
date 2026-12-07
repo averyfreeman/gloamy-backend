@@ -12,6 +12,7 @@ mod auth;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
+mod memory_settings;
 pub(crate) mod openai_api;
 pub mod openapi;
 pub(crate) mod shared;
@@ -758,6 +759,10 @@ async fn run_gateway_inner(
         )
         .route("/api/models/pricing", get(api::handle_api_models_pricing))
         .route("/api/config", get(api::handle_api_config_get))
+        .route(
+            "/api/settings/memory",
+            get(memory_settings::get).patch(memory_settings::patch),
+        )
         .route("/api/tools", get(api::handle_api_tools))
         .route("/api/cron", get(api::handle_api_cron_list))
         .route("/api/cron", post(api::handle_api_cron_add))

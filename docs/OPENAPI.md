@@ -22,3 +22,7 @@ The checked-in snapshot covers the canonical HTTP method and path pairs. Stable 
 The chat request accepts canonical `session_id` and the legacy `thread_id` alias. Use a single field per request. Continue to check contracts and operation coverage against pinned web, desktop, and mobile clients before release. Mobile currently has contract snapshots and a roadmap.
 
 WebSocket upgrade metadata appears in OpenAPI. Bidirectional message behavior still needs a transport-specific frame contract. SSE observability is distinct from the employee-scoped chat stream. Incoming channel webhooks use their adapter's configured authentication and are part of the local gateway inventory.
+
+## Memory settings
+
+`GET /api/settings/memory` and `PATCH /api/settings/memory` use the local gateway’s authentication. The PATCH accepts `backend` and the `revision` returned by GET. HTTP 409 requires a fresh read. Restart applies the stored backend, subject to storage overrides. Shared mode does not expose these operations.
