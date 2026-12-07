@@ -2,8 +2,8 @@ use super::{
     IntegrationCategory, IntegrationEntry, IntegrationStatus, IntegrationType, SetupCapability,
 };
 use crate::providers::{
-    is_glm_alias, is_minimax_alias, is_moonshot_alias, is_qianfan_alias, is_qwen_alias,
-    is_zai_alias,
+    has_openai_api_key, is_glm_alias, is_minimax_alias, is_moonshot_alias, is_qianfan_alias,
+    is_qwen_alias, is_zai_alias,
 };
 
 /// Returns the full catalog of integrations
@@ -240,7 +240,9 @@ pub fn all_integrations() -> Vec<IntegrationEntry> {
             description: "OpenAI API language models using an API key (separate API billing)",
             category: IntegrationCategory::AiModel,
             status_fn: |c| {
-                if c.default_provider.as_deref() == Some("openai") {
+                if c.default_provider.as_deref() == Some("openai")
+                    && has_openai_api_key(c.api_key.as_deref())
+                {
                     IntegrationStatus::Active
                 } else {
                     IntegrationStatus::Available
@@ -716,6 +718,23 @@ mod tests {
     use super::*;
     use crate::config::Config;
     use crate::config::schema::{IMessageConfig, MatrixConfig, StreamMode, TelegramConfig};
+
+    #[test]
+    fn openai_api_key_status_requires_a_configured_credential() {
+        let _env = ["OPENAI_API_KEY", "GLOAMY_API_KEY", "API_KEY"]
+            .map(crate::environment::test::scoped_remove_var);
+        let mut config = Config {
+            default_provider: Some("openai".into()),
+            ..Config::default()
+        };
+        let openai = all_integrations()
+            .into_iter()
+            .find(|entry| entry.id == "openai-api")
+            .unwrap();
+        assert_eq!((openai.status_fn)(&config), IntegrationStatus::Available);
+        config.api_key = Some("fixture-key".into());
+        assert_eq!((openai.status_fn)(&config), IntegrationStatus::Active);
+    }
 
     #[test]
     fn registry_has_entries() {

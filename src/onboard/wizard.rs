@@ -559,6 +559,14 @@ async fn run_quick_setup_with_home(
     );
     println!();
 
+    let provider_name = provider.unwrap_or("openai").to_string();
+    let canonical_provider = canonical_provider_name(&provider_name);
+    let codex_sign_in = canonical_provider == "openai-codex";
+    anyhow::ensure!(
+        !codex_sign_in || credential_override.is_none(),
+        "OpenAI Codex uses ChatGPT sign-in. Run gloamy auth login --provider openai-codex."
+    );
+
     let (gloamy_dir, workspace_dir) = resolve_quick_setup_dirs_with_home(home);
     let config_path = gloamy_dir.join("config.toml");
 
@@ -568,12 +576,18 @@ async fn run_quick_setup_with_home(
         .context("Failed to create workspace directory")?;
     crate::model_catalog::global().load_from_dir(&gloamy_dir)?;
 
-    let provider_name = provider.unwrap_or("openai").to_string();
-    let model = crate::model_catalog::require_model(
-        canonical_provider_name(&provider_name),
-        model_override,
-    )?;
-    let agents = default_sub_agents(&provider_name, &model);
+    let model = if codex_sign_in && model_override.is_none() {
+        crate::model_catalog::recommended_model(canonical_provider)
+    } else {
+        Some(crate::model_catalog::require_model(
+            canonical_provider,
+            model_override,
+        )?)
+    };
+    let agents = model
+        .as_deref()
+        .map(|model| default_sub_agents(&provider_name, model))
+        .unwrap_or_default();
     let memory_backend_name = memory_backend
         .unwrap_or(default_memory_backend_key())
         .to_string();
@@ -591,7 +605,7 @@ async fn run_quick_setup_with_home(
         }),
         api_url: None,
         default_provider: Some(provider_name.clone()),
-        default_model: Some(model.clone()),
+        default_model: model.clone(),
         model_providers: std::collections::HashMap::new(),
         default_temperature: 0.7,
         observability: ObservabilityConfig::default(),
@@ -657,17 +671,21 @@ async fn run_quick_setup_with_home(
     println!(
         "  {} Model:      {}",
         style("✓").green().bold(),
-        style(&model).green()
+        style(model.as_deref().unwrap_or("choose after signing in")).green()
     );
-    println!(
-        "  {} API Key:    {}",
-        style("✓").green().bold(),
-        if credential_override.is_some() {
-            style("set").green()
-        } else {
-            style("not set (use --api-key or edit config.toml)").yellow()
-        }
-    );
+    if codex_sign_in {
+        println!("  Sign-in:    ChatGPT OAuth");
+    } else {
+        println!(
+            "  {} API Key:    {}",
+            style("✓").green().bold(),
+            if credential_override.is_some() {
+                style("set").green()
+            } else {
+                style("not set (use --api-key or edit config.toml)").yellow()
+            }
+        );
+    }
     println!(
         "  {} Security:   {}",
         style("✓").green().bold(),
@@ -5730,6 +5748,56 @@ mod tests {
         let config_raw = tokio::fs::read_to_string(config.config_path).await.unwrap();
         assert!(config_raw.contains("default_provider = \"openai\""));
         assert!(config_raw.contains("default_model = \"custom-model-946\""));
+    }
+
+    #[tokio::test]
+    async fn quick_setup_can_defer_codex_model_selection_to_oauth() {
+        let _env_guard = env_lock().lock().await;
+        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let tmp = TempDir::new().unwrap();
+        let directory = tmp.path().join(".gloamy");
+        tokio::fs::create_dir_all(&directory).await.unwrap();
+        tokio::fs::write(
+            directory.join("model-catalog.toml"),
+            "schema_version = 1\nmodels = []\n",
+        )
+        .await
+        .unwrap();
+
+        let config = run_quick_setup_with_home(
+            None,
+            Some("openai-codex"),
+            None,
+            Some("sqlite"),
+            false,
+            tmp.path(),
+        )
+        .await
+        .expect("OAuth setup can save its provider before model discovery");
+        assert_eq!(config.default_provider.as_deref(), Some("openai-codex"));
+        assert!(config.default_model.is_none());
+        assert!(config.api_key.is_none());
+    }
+
+    #[tokio::test]
+    async fn quick_setup_rejects_an_api_key_for_codex_oauth() {
+        let _env_guard = env_lock().lock().await;
+        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let tmp = TempDir::new().unwrap();
+        let error = run_quick_setup_with_home(
+            Some("fixture-key"),
+            Some("codex"),
+            Some("fixture-model"),
+            None,
+            false,
+            tmp.path(),
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("ChatGPT sign-in"), "{error}");
+        assert!(!tmp.path().join(".gloamy/config.toml").exists());
     }
 
     #[tokio::test]

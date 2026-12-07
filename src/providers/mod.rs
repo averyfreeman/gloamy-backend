@@ -802,6 +802,11 @@ pub async fn api_error(provider: &str, response: reqwest::Response) -> anyhow::E
 /// For MiniMax, OAuth mode supports `api_key = "minimax-oauth"`, resolving credentials from
 /// `MINIMAX_OAUTH_TOKEN` first, then `MINIMAX_API_KEY`, and finally
 /// `MINIMAX_OAUTH_REFRESH_TOKEN` (automatic access-token refresh).
+/// Whether the OpenAI API provider has a credential configured for use.
+pub(crate) fn has_openai_api_key(credential_override: Option<&str>) -> bool {
+    resolve_provider_credential("openai", credential_override).is_some()
+}
+
 fn resolve_provider_credential(name: &str, credential_override: Option<&str>) -> Option<String> {
     let mut minimax_oauth_placeholder_requested = false;
 
