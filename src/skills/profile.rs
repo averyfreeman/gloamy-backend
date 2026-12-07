@@ -51,12 +51,20 @@ fn installed_office_apps() -> Vec<String> {
     #[cfg(target_os = "macos")]
     {
         let result = std::process::Command::new("/usr/bin/osascript")
-            .args(["-l", "JavaScript", "-e", r#"
+            .args([
+                "-l",
+                "JavaScript",
+                "-e",
+                r#"
                 ObjC.import("AppKit");
-                ["com.apple.iWork.Keynote", "com.apple.iWork.Numbers", "com.apple.iWork.Pages"]
-                    .filter(id => !$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(id).isNil())
+                const workspace = $.NSWorkspace.sharedWorkspace;
+                ["Keynote", "Numbers", "Pages"]
+                    .filter(name => ["com.apple." + name, "com.apple.iWork." + name]
+                        .some(id => !workspace.URLForApplicationWithBundleIdentifier(id).isNil()))
+                    .map(name => "com.apple.iWork." + name)
                     .join("\n");
-            "#])
+            "#,
+            ])
             .output();
         if let Ok(output) = result
             && output.status.success()
