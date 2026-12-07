@@ -5027,46 +5027,46 @@ pub async fn run(
 
     let mut final_output = String::new();
 
-struct ThinkingIndicator {
-    handle: Option<tokio::task::JoinHandle<()>>,
-}
+    struct ThinkingIndicator {
+        handle: Option<tokio::task::JoinHandle<()>>,
+    }
 
-impl ThinkingIndicator {
-    fn start() -> Self {
-        use std::io::{IsTerminal as _, Write as _};
-        if !std::io::stderr().is_terminal() {
-            return Self { handle: None };
-        }
-        let handle = tokio::spawn(async {
-            const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-            let mut idx = 0usize;
-            loop {
-                eprint!("\r{} Thinking...", FRAMES[idx % FRAMES.len()]);
-                let _ = std::io::stderr().flush();
-                idx = idx.wrapping_add(1);
-                tokio::time::sleep(std::time::Duration::from_millis(90)).await;
+    impl ThinkingIndicator {
+        fn start() -> Self {
+            use std::io::{IsTerminal as _, Write as _};
+            if !std::io::stderr().is_terminal() {
+                return Self { handle: None };
             }
-        });
-        Self {
-            handle: Some(handle),
+            let handle = tokio::spawn(async {
+                const FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+                let mut idx = 0usize;
+                loop {
+                    eprint!("\r{} Thinking...", FRAMES[idx % FRAMES.len()]);
+                    let _ = std::io::stderr().flush();
+                    idx = idx.wrapping_add(1);
+                    tokio::time::sleep(std::time::Duration::from_millis(90)).await;
+                }
+            });
+            Self {
+                handle: Some(handle),
+            }
+        }
+
+        fn clear(&mut self) {
+            use std::io::Write as _;
+            if let Some(handle) = self.handle.take() {
+                handle.abort();
+                eprint!("\r\x1b[2K");
+                let _ = std::io::stderr().flush();
+            }
         }
     }
 
-    fn clear(&mut self) {
-        use std::io::Write as _;
-        if let Some(handle) = self.handle.take() {
-            handle.abort();
-            eprint!("\r\x1b[2K");
-            let _ = std::io::stderr().flush();
+    impl Drop for ThinkingIndicator {
+        fn drop(&mut self) {
+            self.clear();
         }
     }
-}
-
-impl Drop for ThinkingIndicator {
-    fn drop(&mut self) {
-        self.clear();
-    }
-}
 
     if let Some(msg) = message {
         // Auto-save user message to memory (skip short/trivial messages)
