@@ -441,7 +441,15 @@ pub async fn handle_api_session(
         }
     };
     if let Some((id, revision)) = pin {
-        payload["skill_profile"] = serde_json::json!({"id": id, "catalog_revision": revision});
+        let name = crate::skills::profile::summaries()
+            .into_iter()
+            .find(|profile| profile.id == id)
+            .map(|profile| profile.name);
+        let mut metadata = serde_json::json!({"id": id, "catalog_revision": revision});
+        if let Some(name) = name {
+            metadata["name"] = serde_json::json!(name);
+        }
+        payload["skill_profile"] = metadata;
     }
     Ok(Json(payload))
 }
@@ -1033,7 +1041,7 @@ pub async fn list_skill_profiles(
     if let Err(response) = require_auth(&state, &headers, peer) {
         return response.into_response();
     }
-    Json(serde_json::json!({"profiles": [crate::skills::profile::OFFICE]})).into_response()
+    Json(serde_json::json!({"profiles": crate::skills::profile::summaries()})).into_response()
 }
 
 pub async fn get_skill_profile(
@@ -1045,7 +1053,7 @@ pub async fn get_skill_profile(
     if let Err(response) = require_auth(&state, &headers, peer) {
         return response.into_response();
     }
-    if profile_id != crate::skills::profile::OFFICE.id {
+    if !crate::skills::profile::exists(&profile_id) {
         return (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({"error": "Unknown skill profile"})),
@@ -1053,8 +1061,13 @@ pub async fn get_skill_profile(
             .into_response();
     }
     let workspace = state.config.lock().workspace_dir.clone();
-    match tokio::task::spawn_blocking(move || crate::skills::profile::preview(&workspace)).await {
-        Ok(preview) => Json(preview).into_response(),
+    match tokio::task::spawn_blocking(move || {
+        crate::skills::profile::inspect(&workspace, &profile_id)
+    })
+    .await
+    {
+        Ok(Some(preview)) => Json(preview).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
@@ -1069,7 +1082,7 @@ pub async fn start_profiled_conversation(
     if let Err(response) = require_auth(&state, &headers, peer) {
         return response.into_response();
     }
-    if profile_id != profile::OFFICE.id {
+    if !profile::exists(&profile_id) {
         return (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({"error": "Unknown skill profile"})),
@@ -1078,26 +1091,26 @@ pub async fn start_profiled_conversation(
     }
     let workspace = state.config.lock().workspace_dir.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let selection = profile::preview(&workspace);
+        let selection = profile::inspect(&workspace, &profile_id).ok_or(StatusCode::NOT_FOUND)?;
         if !selection.ready {
             return Err(StatusCode::CONFLICT);
         }
-        profile::load_reviewed(&workspace, &selection.catalog_revision)
+        profile::load(&workspace, &profile_id, &selection.catalog_revision)
             .map_err(|_| StatusCode::CONFLICT)?;
         SqliteTaskStore::new(&workspace)
             .and_then(|store| {
                 store.start_skill_profile_thread(&profile_id, &selection.catalog_revision)
             })
-            .map(|thread| (thread, selection.catalog_revision))
+            .map(|thread| (thread, profile_id, selection.catalog_revision))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
     })
     .await;
     match result {
-        Ok(Ok((thread_id, revision))) => (
+        Ok(Ok((thread_id, profile_id, revision))) => (
             StatusCode::CREATED,
             Json(serde_json::json!({
                 "thread_id": thread_id,
-                "profile_id": profile::OFFICE.id,
+                "profile_id": profile_id,
                 "catalog_revision": revision,
             })),
         )
@@ -1105,7 +1118,7 @@ pub async fn start_profiled_conversation(
         Ok(Err(StatusCode::CONFLICT)) => (
             StatusCode::CONFLICT,
             Json(serde_json::json!({
-                "error": "The reviewed office skill profile is unavailable on this daemon"
+                "error": "The reviewed skill profile is unavailable on this daemon"
             })),
         )
             .into_response(),
@@ -1128,10 +1141,7 @@ pub(super) async fn load_conversation_skills(
             .and_then(|store| store.skill_profile(&thread))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
             .ok_or(StatusCode::NOT_FOUND)?;
-        if pin.0 != profile::OFFICE.id {
-            return Err(StatusCode::CONFLICT);
-        }
-        profile::load_reviewed(&workspace, &pin.1)
+        profile::load(&workspace, &pin.0, &pin.1)
             .map(Some)
             .map_err(|_| StatusCode::CONFLICT)
     })

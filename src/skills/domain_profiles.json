@@ -1,0 +1,368 @@
+{
+  "source_revision": "8af464db1719d78007b18bb60079f805ab857739",
+  "profiles": [
+    {
+      "id": "strategy-operations",
+      "name": "Strategy & Operations",
+      "domains": [
+        "business-growth",
+        "business-operations",
+        "c-level-advisor"
+      ],
+      "example": "Our pilot vendor missed two delivery targets. Draft options, a recommendation, and a weekly recovery plan.",
+      "inventory_count": 58,
+      "skills": [
+        {
+          "id": "business-growth/competitive-teardown",
+          "source_path": "business-growth/competitive-teardown/SKILL.md",
+          "source_sha256": "ae7e0171765c15df592017de34db52141cbbaf8d487cb8ab4c45cfbba3b8f6ae",
+          "guidance": "Compare comparable offers in a table with audience, scope, price basis, evidence and gaps. Separate observations from hypotheses and end with a decision and what to verify."
+        },
+        {
+          "id": "business-growth/customer-success-manager",
+          "source_path": "business-growth/customer-success-manager/SKILL.md",
+          "source_sha256": "78f87eb6ac5f72f98befbbc68ba5a271cad25f5ef90bf76cf5b530aa292f57c1",
+          "guidance": "Summarize customer goals, adoption signals and unresolved risks. Propose actions with an owner, date and success measure. Draft communications for review."
+        },
+        {
+          "id": "business-operations/process-mapper",
+          "source_path": "business-operations/process-mapper/SKILL.md",
+          "source_sha256": "912d6cc7b2201afae27151b0191173fe3752afa431d8bd771837d732a01ff951",
+          "guidance": "Map the trigger, actors, handoffs, decisions, completion criteria and failure paths. Separate observed steps from proposals and name the owner of the next improvement."
+        },
+        {
+          "id": "business-operations/vendor-management",
+          "source_path": "business-operations/vendor-management/SKILL.md",
+          "source_sha256": "384454280faf9b87888f987b86b83e4cce43674316b68843b617b703b1e00fdd",
+          "guidance": "Create a vendor scorecard from the provided obligations and measurements. Show gaps, evidence, corrective deadlines and renewal questions. Avoid inferred contractual commitments."
+        },
+        {
+          "id": "c-level-advisor/decision-logger",
+          "source_path": "c-level-advisor/decision-logger/SKILL.md",
+          "source_sha256": "4ae91a6b14dc5e2c592cd4a3efadf12b75534bad0fb15ccceea51d3d934416ba",
+          "guidance": "Capture the decision, owner, alternatives, criteria, rationale, assumptions and review trigger. State whether the decision is proposed or approved."
+        },
+        {
+          "id": "c-level-advisor/board-meeting",
+          "source_path": "c-level-advisor/board-meeting/SKILL.md",
+          "source_sha256": "610c22f07e2cecb2b01c3c364f076aa4562778e32826e35c10132e2832733a60",
+          "guidance": "Summarize performance, risks and decisions requested. Prioritize exceptions, distinguish actuals from forecasts, and track decisions and action owners in a short appendix."
+        }
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "domains": [
+        "finance"
+      ],
+      "example": "Use the supplied six months of budget and actuals to report the biggest variances and check the recurring revenue bridge.",
+      "inventory_count": 4,
+      "skills": [
+        {
+          "id": "finance/financial-analyst",
+          "source_path": "finance/financial-analyst/SKILL.md",
+          "source_sha256": "916af2b05be9028624e31ebc5447f3706dc813080a09ad0108cf0d8a1fd71853",
+          "guidance": "Compare actuals to budget with consistent units, periods and sign conventions. Reconcile totals, explain likely drivers as hypotheses and identify missing inputs. Treat results as internal analysis, not investment advice."
+        },
+        {
+          "id": "finance/saas-metrics-coach",
+          "source_path": "finance/saas-metrics-coach/SKILL.md",
+          "source_sha256": "c2c79623cadb009dabd29940fb0edd5bd653f58bd0d3f744248c8d21511bf759",
+          "guidance": "Define MRR and retention before computing them. Reconcile opening, new, expansion, contraction and churn to closing MRR. Keep one-time fees separate and flag ambiguous cohorts."
+        }
+      ]
+    },
+    {
+      "id": "people-productivity",
+      "name": "People & Productivity",
+      "domains": [
+        "hr-operations",
+        "personal-productivity",
+        "workflow"
+      ],
+      "example": "Summarize our synthetic engagement survey and prepare a private handoff with action owners and deadlines.",
+      "inventory_count": 21,
+      "skills": [
+        {
+          "id": "hr-operations/people-analytics",
+          "source_path": "hr-operations/people-analytics/SKILL.md",
+          "source_sha256": "67fdbb9599652abc935e03433f7b3b53caa9634516b4811a3d8667bde054aa4f",
+          "guidance": "Summarize aggregate people metrics with sample sizes and denominator definitions. Suppress small groups, identify bias and avoid conclusions about named employees or employment decisions."
+        },
+        {
+          "id": "hr-operations/operations-manager",
+          "source_path": "hr-operations/operations-manager/SKILL.md",
+          "source_sha256": "9631013f71df263d66c41ad056f39f896625491e8ac2754a124f677c3b899381",
+          "guidance": "Translate a people-operations problem into a short plan with responsibilities, capacity assumptions, service targets and an escalation path. Keep individual records out of general reporting."
+        },
+        {
+          "id": "personal-productivity/meeting-insights",
+          "source_path": "personal-productivity/meeting-insights/SKILL.md",
+          "source_sha256": "d98fa57197c0a34ef5dceb0851425c09637c40c90108c7df1e996d4f81876ee3",
+          "guidance": "Extract decisions, owners, due dates and open questions from supplied meeting notes. Label missing dates and distinguish suggestions from assignments."
+        },
+        {
+          "id": "personal-productivity/weekly-review",
+          "source_path": "personal-productivity/weekly-review/SKILL.md",
+          "source_sha256": "a887b3a5bc4cb84b4c1056cb2aa0f949da16e05feaf865bfbce8c6c6974c477c",
+          "guidance": "Separate completed work, overdue commitments and upcoming deadlines. Choose three priorities and identify which items can be delegated, deferred or dropped."
+        },
+        {
+          "id": "workflow/handoff",
+          "source_path": "workflow/handoff/SKILL.md",
+          "source_sha256": "1fb545be1fa574dd65d67ac3660fbe1add69b5fc73621fdbcad8a9fdff98106f",
+          "guidance": "Produce a handoff with current state, verified work, open decisions, safe next actions and pointers to provided artifacts. Remove credentials from the handoff."
+        },
+        {
+          "id": "workflow/session-retro",
+          "source_path": "workflow/session-retro/SKILL.md",
+          "source_sha256": "73c7cadb05b6456c6280105d7cc4a0dc551d3a6c4f2d1d8603e152bf1a58282d",
+          "guidance": "Compare the planned outcome to the observed outcome. Identify one useful change to the workflow and record the evidence that would justify adopting it."
+        }
+      ]
+    },
+    {
+      "id": "product-delivery",
+      "name": "Product & Delivery",
+      "domains": [
+        "product-team",
+        "project-management"
+      ],
+      "example": "Turn these customer interviews into a prioritized product decision and a delivery status update.",
+      "inventory_count": 89,
+      "skills": [
+        {
+          "id": "product-team/product-manager-toolkit",
+          "source_path": "product-team/product-manager-toolkit/SKILL.md",
+          "source_sha256": "9930fd9c1665d867da79aea6062388a4040d4b3d54c172ee80b180abf2546d4a",
+          "guidance": "Frame the customer problem, intended outcome and assumptions. Compare a short list of options with explicit criteria, then name a validation step."
+        },
+        {
+          "id": "product-team/research-summarizer",
+          "source_path": "product-team/research-summarizer/SKILL.md",
+          "source_sha256": "593c6f42f1f4d41695438078f58114c520dbe6f80a0d8dc78d8d245c0fa92cc0",
+          "guidance": "Group customer observations into themes, distinguish quotes from interpretation, account for contradictory evidence and map themes to decisions."
+        },
+        {
+          "id": "project-management/status-update-generator",
+          "source_path": "project-management/execution/status-update-generator/SKILL.md",
+          "source_sha256": "aac23c78377168ae7bd9aed649030758970e0383c9d90d55bfcb82f02b7f020a",
+          "guidance": "Produce a dated status report covering the goal, recent changes, next milestones, risks, decisions needed and owners. Flag missing dates as unknown."
+        },
+        {
+          "id": "project-management/dependency-map",
+          "source_path": "project-management/execution/dependency-map/SKILL.md",
+          "source_sha256": "7f57f2f6bb5393f11fc1cb323cea9d02fec9b1710ff3c0be208f0ba96be4107b",
+          "guidance": "List work items, explicit predecessors, owners and blocking dates. Flag cycles or missing owners and state the next dependency to resolve."
+        }
+      ]
+    },
+    {
+      "id": "engineering-analytics",
+      "name": "Engineering & Analytics",
+      "domains": [
+        "engineering",
+        "data-analytics"
+      ],
+      "example": "Review this API change and turn its synthetic latency sample into a decision brief that states the measurement limitations.",
+      "inventory_count": 108,
+      "skills": [
+        {
+          "id": "engineering/api-design-reviewer",
+          "source_path": "engineering/api-design-reviewer/SKILL.md",
+          "source_sha256": "8d2253dea8f4e462e3f2d9d0f869e4e8fb76cf5840356a0aa97e4fa32e7840f1",
+          "guidance": "Review the supplied API contract for compatibility, authorization, errors, pagination and state changes. Give evidence and bounded fixes. Keep the review defensive and avoid exploit development."
+        },
+        {
+          "id": "engineering/code-reviewer",
+          "source_path": "engineering/code-reviewer/SKILL.md",
+          "source_sha256": "bf379b87a1f53a493df0071b83f1435fc5c9a5892e58ec02f6a1f032400a0dc0",
+          "guidance": "Identify observed correctness, maintainability and defensive security issues. Cite paths, prioritize findings by impact and suggest tests for the intended behavior."
+        },
+        {
+          "id": "data-analytics/data-analyst",
+          "source_path": "data-analytics/data-analyst/SKILL.md",
+          "source_sha256": "d517df43e44cd0b53e1a452aab5c93f453691bb3fe0bd441626c8689e61f1f2b",
+          "guidance": "Define the question, units and data quality checks. Report results with denominators and limitations, then explain what additional data would change the decision."
+        },
+        {
+          "id": "data-analytics/data-storytelling",
+          "source_path": "data-analytics/data-storytelling/SKILL.md",
+          "source_sha256": "e79281b788aebd8bf9330816d086a35d98104ddc67f6f001c3dd8f2bcc0a46e1",
+          "guidance": "Create a narrative around one decision. Choose a chart or table that fits the evidence, describe limitations and separate the finding from the recommended action."
+        }
+      ]
+    },
+    {
+      "id": "research-industry",
+      "name": "Research & Industry",
+      "domains": [
+        "research",
+        "research-ops",
+        "vertical-advisors"
+      ],
+      "example": "Compare the supplied evidence on digital learning products and outline a way to test the highest-uncertainty assumption.",
+      "inventory_count": 16,
+      "skills": [
+        {
+          "id": "research/litreview",
+          "source_path": "research/litreview/SKILL.md",
+          "source_sha256": "fecb8978ae91f8886ad7cd52bae4b2aceda9b3a13712bd84545ce7ace516189d",
+          "guidance": "Group supplied sources by question and method. Distinguish evidence strengths and disagreements, report gaps and cite only source material the user provided or the daemon can verify."
+        },
+        {
+          "id": "research/dossier",
+          "source_path": "research/dossier/SKILL.md",
+          "source_sha256": "35b518e56fb2fc52ad98036c756d9d9562135efb5d28c182cdcb05ef34d1490e",
+          "guidance": "Produce a research brief with the decision, evidence inventory, gaps, confidence and next verification steps. Distinguish source findings from interpretation."
+        },
+        {
+          "id": "research-ops/market-research",
+          "source_path": "research-ops/market-research/SKILL.md",
+          "source_sha256": "8d0e21946c72d5299b32114961ad249a3edb87a843f3e80be3c8598bf7a9e1fd",
+          "guidance": "Define the market question, scope and units. Compare sources, explain why estimates differ and state the assumptions and uncertainties."
+        },
+        {
+          "id": "research-ops/product-research",
+          "source_path": "research-ops/product-research/SKILL.md",
+          "source_sha256": "ff37b0dd280d9202ccd28ecaeaeddd5564bcf96b80a8e5392f492f15ef19d8eb",
+          "guidance": "Form a research question, recruitment criteria and an interview outline. Avoid leading questions and specify which evidence would distinguish competing explanations."
+        },
+        {
+          "id": "vertical-advisors/edtech-advisor",
+          "source_path": "vertical-advisors/edtech-advisor/SKILL.md",
+          "source_sha256": "72499f644e0f24ae2718c4a1d0c43158717fbf5e962637598e27b63f3262098e",
+          "guidance": "Compare learning workflow options using audience, learning outcome, participation barriers, evidence and deployment constraints. Exclude identifiable student data."
+        },
+        {
+          "id": "vertical-advisors/ecommerce-advisor",
+          "source_path": "vertical-advisors/ecommerce-advisor/SKILL.md",
+          "source_sha256": "9e80315586aca9a6f8d35a46b01d55cd7257ded2b1e3c76cd19ddf481f3a77ae",
+          "guidance": "Map the purchase and fulfillment workflow, identify friction from supplied evidence and propose a bounded experiment with a success measure."
+        }
+      ]
+    },
+    {
+      "id": "marketing-sales",
+      "name": "Marketing & Sales",
+      "domains": [
+        "marketing",
+        "sales-success",
+        "tools"
+      ],
+      "example": "Use these product notes to draft a campaign brief, a follow-up for a fictional prospect, and two LinkedIn post ideas.",
+      "inventory_count": 63,
+      "skills": [
+        {
+          "id": "marketing/marketing-context",
+          "source_path": "marketing/marketing-context/SKILL.md",
+          "source_sha256": "e37b8f225bc58aee5cb94cb2e484f664b897c1add95d0af29a2f85f138cc3444",
+          "guidance": "Capture audience, positioning, channels, brand voice, claims with evidence and approval needs as a reusable campaign brief."
+        },
+        {
+          "id": "marketing/copy-editing",
+          "source_path": "marketing/copy-editing/SKILL.md",
+          "source_sha256": "7964ddf8775cf55e18f11246c0d98f8c589ac9b4c73c55d8f22a241fce374892",
+          "guidance": "Improve clarity, consistency and factual support while preserving voice. Flag unsupported claims and keep the output as reviewable copy."
+        },
+        {
+          "id": "sales-success/account-executive",
+          "source_path": "sales-success/account-executive/SKILL.md",
+          "source_sha256": "7af971eab7dbcdcb26c3b48ca28143b70a8a7abbaef105ff82e8e6417e53f045",
+          "guidance": "Prepare a discovery and follow-up brief from supplied context. Capture buyer needs, open questions and agreed next steps. Draft correspondence for review."
+        },
+        {
+          "id": "sales-success/sales-operations",
+          "source_path": "sales-success/sales-operations/SKILL.md",
+          "source_sha256": "681e30fd050262f19514d2b530c59e3428f6aa43c2a09b54acccdf9bd52871bd",
+          "guidance": "Validate opportunity stages and missing fields, summarize pipeline gaps and propose actions with ownership. Do not imply that a CRM has been updated."
+        },
+        {
+          "id": "tools/linkedin-content-planner",
+          "source_path": "tools/linkedin/linkedin-content-planner/SKILL.md",
+          "source_sha256": "e6694a986d2af6d427fd87317fe788d51b0fcdcf014f3972421d6598d466a858",
+          "guidance": "Draft an editorial schedule for a defined audience with topics, formats and success measures. Keep it as a planning artifact for review."
+        },
+        {
+          "id": "tools/linkedin-post-writer",
+          "source_path": "tools/linkedin/linkedin-post-writer/SKILL.md",
+          "source_sha256": "afc55263320157726cf083786a76df5111b1ceae76399d2bdcb96cf6269b1d3c",
+          "guidance": "Give two draft angles with evidence, a clear takeaway and the requested voice. Flag unsupported claims and keep drafts unpublished."
+        }
+      ]
+    },
+    {
+      "id": "legal-quality",
+      "name": "Legal & Quality",
+      "domains": [
+        "legal",
+        "ra-qm-team"
+      ],
+      "example": "Summarize the supplied vendor agreement risks and prepare a structured corrective-action follow-up for review.",
+      "inventory_count": 44,
+      "skills": [
+        {
+          "id": "legal/contract-review",
+          "source_path": "legal/contract-review/SKILL.md",
+          "source_sha256": "ba65398db15298b88ec170d29f361bdea91dcfe6b063bf486f012f463d6e471f",
+          "guidance": "Extract obligations, dates, termination terms, liability and open issues from supplied clauses. Cite the relevant sections, distinguish questions from conclusions and prepare a checklist for qualified review."
+        },
+        {
+          "id": "legal/nda-triage",
+          "source_path": "legal/nda-triage/SKILL.md",
+          "source_sha256": "e0d735b6ec13e11886ff1bc4036ce1bf86eb8764d90169179e7fcb5ac8c572dd",
+          "guidance": "Identify confidentiality scope, carve-outs, term, return obligations and unusual provisions. Highlight missing clauses and draft questions for counsel."
+        },
+        {
+          "id": "ra-qm-team/capa-officer",
+          "source_path": "ra-qm-team/capa-officer/SKILL.md",
+          "source_sha256": "3ee2148d68eaa69cabb9ca662bbbebe0f777d8fdd4d3d9bc9ca51d270cb8814a",
+          "guidance": "Outline a corrective action record with the problem, containment, root cause hypotheses, owner, deadline and effectiveness check. Preserve the observed evidence and review trail."
+        },
+        {
+          "id": "ra-qm-team/quality-documentation-manager",
+          "source_path": "ra-qm-team/quality-documentation-manager/SKILL.md",
+          "source_sha256": "c5319a3644f195aaabf20a3ee130c760a0851dbd70d1e86353ccd1c26cef70fc",
+          "guidance": "Draft a controlled document checklist with owner, revision, approval history, change summary and distribution or training needs. Separate requirements from proposed edits."
+        }
+      ]
+    },
+    {
+      "id": "documents-presentation",
+      "name": "Documents & Presentation",
+      "domains": [
+        "documents",
+        "markdown-html"
+      ],
+      "example": "Turn these source notes into a Word-ready briefing and a three-slide outline with evidence and a decision slide.",
+      "inventory_count": 8,
+      "skills": [
+        {
+          "id": "documents/docx-toolkit",
+          "source_path": "documents/docx-toolkit/SKILL.md",
+          "source_sha256": "b04a0d045c1b8a5f6ade122e088c3ba4fa53812fc9c69aa63282fb5407420201",
+          "guidance": "Plan a Word document with heading hierarchy, clear decision, accessible tables and a review checklist. Define what must remain editable and check source claims before drafting."
+        },
+        {
+          "id": "documents/pptx-toolkit",
+          "source_path": "documents/pptx-toolkit/SKILL.md",
+          "source_sha256": "f2029fe0d7a28cbf42b2bb09bcebde7773442c9970d1c6c06e32296bcc19f2ef",
+          "guidance": "Create a presentation outline with one claim per slide, supporting evidence, speaker notes and a clear decision or next step. Identify missing data rather than inventing it."
+        },
+        {
+          "id": "markdown-html/md-document",
+          "source_path": "markdown-html/md-document/SKILL.md",
+          "source_sha256": "ec854a7dcbd1e873cbbbcf760119491e138eaadfe35ee4ad635ef988df338f5d",
+          "guidance": "Convert the supplied material into structured Markdown with meaningful headings, short tables and source links. Keep titles, code examples and references consistent."
+        },
+        {
+          "id": "markdown-html/md-slides",
+          "source_path": "markdown-html/md-slides/SKILL.md",
+          "source_sha256": "6ff8cf3227989cd0478ff0aba265f99238c8eca2e07df9f581296452af5baa89",
+          "guidance": "Draft a short deck with a decision-led opening, one point per slide and accessible visual notes. Include source or validation notes for any quantitative claim."
+        }
+      ]
+    }
+  ]
+}

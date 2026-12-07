@@ -1,5 +1,6 @@
 //! Reviewed macOS office skill catalog and workspace preview.
 
+use super::domain_profiles;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -116,6 +117,14 @@ pub(crate) struct Preview {
     host_supported: bool,
     pub(crate) ready: bool,
     skills: Vec<SkillPreview>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    domains: Option<&'static [String]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    example: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inventory_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_revision: Option<&'static str>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -133,6 +142,66 @@ struct SkillPreview {
     id: String,
     status: PackageStatus,
     optional: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    guidance: Option<&'static str>,
+}
+
+fn summary(profile: &'static domain_profiles::DomainProfile) -> Summary {
+    Summary {
+        id: &profile.id,
+        name: &profile.name,
+        platform: "any",
+    }
+}
+
+pub(crate) fn summaries() -> Vec<Summary> {
+    std::iter::once(OFFICE)
+        .chain(domain_profiles::profiles().iter().map(summary))
+        .collect()
+}
+
+pub(crate) fn exists(id: &str) -> bool {
+    id == OFFICE.id || domain_profiles::get(id).is_some()
+}
+
+pub(crate) fn inspect(workspace: &Path, id: &str) -> Option<Preview> {
+    if id == OFFICE.id {
+        return Some(preview(workspace));
+    }
+    let profile = domain_profiles::get(id)?;
+    Some(Preview {
+        profile: summary(profile),
+        catalog_revision: profile.revision(),
+        host_supported: true,
+        ready: true,
+        skills: profile
+            .skills
+            .iter()
+            .map(|skill| SkillPreview {
+                id: skill.id.clone(),
+                status: PackageStatus::Ready,
+                optional: false,
+                guidance: Some(&skill.guidance),
+            })
+            .collect(),
+        domains: Some(&profile.domains),
+        example: Some(&profile.example),
+        inventory_count: Some(profile.inventory_count),
+        source_revision: Some(profile.source_revision()),
+    })
+}
+
+pub(crate) fn load(
+    workspace: &Path,
+    id: &str,
+    revision: &str,
+) -> anyhow::Result<Vec<super::Skill>> {
+    if id == OFFICE.id {
+        return load_reviewed(workspace, revision);
+    }
+    domain_profiles::get(id)
+        .ok_or_else(|| anyhow::anyhow!("Unknown skill profile"))?
+        .load(revision)
 }
 
 pub(crate) fn preview(workspace: &Path) -> Preview {
@@ -153,6 +222,7 @@ fn preview_with_apps(workspace: &Path, apps: &[String]) -> Preview {
             id: format!("macos/{package}"),
             status: status_at(package, expected),
             optional: false,
+            guidance: None,
         })
         .collect();
     let host_supported = cfg!(target_os = "macos");
@@ -174,6 +244,7 @@ fn preview_with_apps(workspace: &Path, apps: &[String]) -> Preview {
             id: format!("macos/{package}"),
             status,
             optional: true,
+            guidance: None,
         });
     }
     Preview {
@@ -182,6 +253,10 @@ fn preview_with_apps(workspace: &Path, apps: &[String]) -> Preview {
         host_supported,
         ready,
         skills,
+        domains: None,
+        example: None,
+        inventory_count: None,
+        source_revision: None,
     }
 }
 

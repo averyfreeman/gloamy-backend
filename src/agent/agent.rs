@@ -559,6 +559,16 @@ impl Agent {
             .collect();
         let available_hints: Vec<String> = route_model_by_hint.keys().cloned().collect();
 
+        let skill_prompt_mode = if skill_scope.as_ref().is_some_and(|skills| {
+            skills
+                .iter()
+                .any(crate::skills::Skill::is_inline_profile_guidance)
+        }) {
+            crate::config::SkillsPromptInjectionMode::Full
+        } else {
+            config.skills.prompt_injection_mode
+        };
+
         let builder = Agent::builder()
             .provider(provider)
             .tools(tools)
@@ -581,7 +591,7 @@ impl Agent {
             .skills(skill_scope.unwrap_or_else(|| {
                 crate::skills::load_skills_with_runtime_context(&config.workspace_dir, config)
             }))
-            .skills_prompt_mode(config.skills.prompt_injection_mode)
+            .skills_prompt_mode(skill_prompt_mode)
             .auto_save(config.memory.auto_save)
             .autonomy_level(config.autonomy.level)
             .provider_name(provider_name.to_string())

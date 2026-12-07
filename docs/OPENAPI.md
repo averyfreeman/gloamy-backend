@@ -27,8 +27,19 @@ WebSocket upgrade metadata appears in OpenAPI. Bidirectional message behavior st
 
 `GET /api/settings/memory` and `PATCH /api/settings/memory` use the local gateway’s authentication. The PATCH accepts `backend` and the `revision` returned by GET. HTTP 409 requires a fresh read. Restart applies the stored backend, subject to storage overrides. Shared mode does not expose these operations.
 
-## Office skill profiles
+## Skill profiles
 
 The authenticated local gateway lists profile definitions at `GET /api/profiles` and reports package status at `GET /api/profiles/{profile_id}`. `POST /api/profiles/{profile_id}/conversations` allocates a new thread with an immutable catalog revision. Use the returned `thread_id` as `session_id` with `POST /api/chat`. The local session response includes the pinned profile for both empty and populated threads. If a reviewed package changes, profiled turns return 409 before calling the model.
 
 The `office-assistant` pilot requires macOS. Stage the complete Calendar, Notes, Reminders and shared macOS automation packages from `contrib/skills-macos` under the daemon workspace’s `skills/` directory. Numbers, Pages and Keynote are optional. A matching installed app and staged reviewed package add that skill to newly created conversations. Existing threads retain their exact package set. The daemon verifies package contents against the catalog. Profiles select skill instructions and preserve the daemon’s existing tool authorization. The local profile operations do not appear in the shared employee contract.
+
+The nine portable profiles group 21 Claude-Skills domains and include 42 reviewed inline guides. Their detail response includes source domains, a representative prompt, the pinned source commit and the candidate inventory count. Only the skills in the returned `skills` list are loaded for a new conversation. Start a profile with the CLI or Agent settings:
+
+```sh
+gloamy profile list
+gloamy profile show finance
+gloamy profile start finance
+gloamy agent --thread-id THREAD_ID --message 'Draft a budget variance brief from the supplied figures.'
+```
+
+Use `python3 scripts/validate-domain-profiles.py /path/to/Claude-Skills` to verify source provenance. Use the built daemon and `python3 scripts/domain-profiles-smoke.py` to check scope and continuation through all nine profiles with a local model fixture. Neither check judges a live model's answer quality.

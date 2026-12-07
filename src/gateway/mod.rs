@@ -1085,7 +1085,7 @@ async fn handle_api_chat(
             return (
                 status,
                 Json(serde_json::json!({
-                    "error": "The conversation’s pinned office skill profile is unavailable"
+                    "error": "The conversation’s pinned skill profile is unavailable"
                 })),
             );
         }

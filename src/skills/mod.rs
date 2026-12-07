@@ -7,6 +7,7 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 mod audit;
+mod domain_profiles;
 pub(crate) mod profile;
 mod router;
 
@@ -61,6 +62,14 @@ pub struct Skill {
     pub prompts: Vec<String>,
     #[serde(skip)]
     pub location: Option<PathBuf>,
+}
+
+const INLINE_PROFILE_GUIDANCE: &str = "gloamy:inline-profile-guidance";
+
+impl Skill {
+    pub(crate) fn is_inline_profile_guidance(&self) -> bool {
+        self.location.is_none() && self.tags.iter().any(|tag| tag == INLINE_PROFILE_GUIDANCE)
+    }
 }
 
 /// A tool defined by a skill (shell command, HTTP call, etc.)
@@ -843,12 +852,16 @@ pub fn skills_to_prompt_with_mode(
         let _ = writeln!(prompt, "  <skill>");
         write_xml_text_element(&mut prompt, 4, "name", &skill.name);
         write_xml_text_element(&mut prompt, 4, "description", &skill.description);
-        let location = render_skill_location(
-            skill,
-            workspace_dir,
-            matches!(mode, crate::config::SkillsPromptInjectionMode::Compact),
-        );
-        write_xml_text_element(&mut prompt, 4, "location", &location);
+        if !skill.is_inline_profile_guidance()
+            || mode == crate::config::SkillsPromptInjectionMode::Compact
+        {
+            let location = render_skill_location(
+                skill,
+                workspace_dir,
+                matches!(mode, crate::config::SkillsPromptInjectionMode::Compact),
+            );
+            write_xml_text_element(&mut prompt, 4, "location", &location);
+        }
 
         if matches!(mode, crate::config::SkillsPromptInjectionMode::Full) {
             if !skill.prompts.is_empty() {

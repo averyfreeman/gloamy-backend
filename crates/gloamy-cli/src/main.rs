@@ -869,7 +869,7 @@ async fn main() -> Result<()> {
             let response = authed(request, token.as_deref()).send().await?;
             if response.status() == reqwest::StatusCode::CONFLICT {
                 anyhow::bail!(
-                    "The reviewed office skill profile is unavailable. Run gloamy profile show office-assistant."
+                    "The reviewed skill profile is unavailable. Use gloamy profile show to inspect its requirements."
                 );
             }
             let value: serde_json::Value = response.error_for_status()?.json().await?;

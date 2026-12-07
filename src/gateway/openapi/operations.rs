@@ -122,11 +122,16 @@ pub(super) fn extend_document(document: &mut Value) {
                 "catalog_revision": {"type": "string"},
                 "host_supported": {"type": "boolean"},
                 "ready": {"type": "boolean"},
+                "domains": {"type": "array", "items": {"type": "string"}},
+                "example": {"type": "string"},
+                "inventory_count": {"type": "integer", "minimum": 0, "description": "Skills indexed in the source domains, including candidates awaiting review"},
+                "source_revision": {"type": "string", "description": "Pinned Claude-Skills source commit"},
                 "skills": {"type": "array", "items": {
                     "type": "object", "required": ["id", "status"], "properties": {
                         "id": {"type": "string"},
                         "status": {"enum": ["ready", "missing", "invalid", "changed", "app_missing"]},
-                        "optional": {"type": "boolean"}
+                        "optional": {"type": "boolean"},
+                        "guidance": {"type": "string", "description": "Inline reviewed guidance for a portable domain skill"}
                     }
                 }}
             }
@@ -145,7 +150,7 @@ pub(super) fn extend_document(document: &mut Value) {
     });
     paths["/api/profiles/{profile_id}"]["get"] = json!({
         "operationId": "getSkillProfile",
-        "summary": "Preview a profile and validate its staged packages",
+        "summary": "Preview a profile and its reviewed skill scope",
         "parameters": [path_parameter("profile_id")],
         "responses": {
             "200": json_response("Read-only skill scope and pinned catalog revision", preview),
@@ -245,6 +250,7 @@ pub(super) fn extend_document(document: &mut Value) {
         "type": "object", "required": ["id", "catalog_revision"],
         "properties": {
             "id": {"type": "string"},
+            "name": {"type": "string"},
             "catalog_revision": {"type": "string"}
         },
         "description": "Present on local conversations pinned to a reviewed skill profile"

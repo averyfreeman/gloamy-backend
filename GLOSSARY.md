@@ -1,6 +1,6 @@
 # Gloamy Domain Glossary
 
-This glossary defines terms used in provider and authentication documentation.
+This glossary defines terms used in provider, authentication and skill documentation.
 
 | Term | Meaning |
 |---|---|
@@ -13,3 +13,5 @@ This glossary defines terms used in provider and authentication documentation.
 | **Gateway session token** | A bounded-TTL, revocable token issued by `POST /api/auth/login` (and optionally set as an `HttpOnly` `gloamy_session` cookie) for CLI, web, and mobile clients. Distinct from upstream LLM provider OAuth credentials managed by `gloamy auth`. |
 | **Observability sink** | An optional external HTTP endpoint (`gateway.observability_sink_url`) to which `BroadcastObserver` forwards telemetry events when diverting observability away from client SSE streams. |
 | **Zero-vaporware rule** | Engineering contract (`ADR-0003`) prohibiting `ComingSoon` registry placeholders and `bail!`-only dead-end CLI subcommands. |
+| **Skill profile** | An operator-selected set of reviewed skill guidance for one conversation. It is independent of a provider auth profile and grants no tool permissions. |
+| **Profile revision** | The identity of the reviewed skill scope pinned when a conversation starts. |
