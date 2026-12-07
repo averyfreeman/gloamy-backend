@@ -564,7 +564,7 @@ async fn run_quick_setup_with_home(
     let codex_sign_in = canonical_provider == "openai-codex";
     anyhow::ensure!(
         !codex_sign_in || credential_override.is_none(),
-        "OpenAI Codex uses ChatGPT sign-in. Run gloamy auth login --provider openai-codex."
+        "OpenAI Codex uses ChatGPT sign-in. Run gloamy auth login openai-codex."
     );
 
     let (gloamy_dir, workspace_dir) = resolve_quick_setup_dirs_with_home(home);
@@ -2707,7 +2707,7 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
     if !login_now {
         print_bullet(&format!(
             "Before starting Gloamy, run: {}",
-            style("gloamy auth login --provider openai-codex").yellow()
+            style("gloamy auth login openai-codex").yellow()
         ));
         print_bullet("(Add --device-code if running on a headless/SSH server.)");
         return Ok(());
@@ -2753,7 +2753,7 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
                 println!(
                     "  {} Device-code flow unavailable ({e}). Run `{}` after onboarding.",
                     style("!").yellow().bold(),
-                    style("gloamy auth login --provider openai-codex --device-code").yellow()
+                    style("gloamy auth login openai-codex --device-code").yellow()
                 );
                 return Ok(());
             }
@@ -2791,7 +2791,7 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
             println!(
                 "  {} Callback capture failed ({e}). Run `{}` after onboarding.",
                 style("!").yellow().bold(),
-                style("gloamy auth login --provider openai-codex").yellow()
+                style("gloamy auth login openai-codex").yellow()
             );
         }
     }
@@ -5493,7 +5493,7 @@ fn print_summary(config: &Config) {
             );
             println!(
                 "       {}",
-                style("gloamy auth login --provider openai-codex --device-code").yellow()
+                style("gloamy auth login openai-codex --device-code").yellow()
             );
         } else if provider == "anthropic" {
             println!(

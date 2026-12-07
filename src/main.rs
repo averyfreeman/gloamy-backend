@@ -528,8 +528,19 @@ enum AuthCommands {
     /// Login with OAuth (OpenAI Codex, Codex App Server, or Gemini)
     Login {
         /// Provider (`openai-codex`, `codex-app-server`, or `gemini`)
-        #[arg(long)]
-        provider: String,
+        #[arg(
+            value_name = "PROVIDER",
+            required_unless_present = "provider_flag",
+            conflicts_with = "provider_flag"
+        )]
+        provider: Option<String>,
+        /// Provider using the legacy option form
+        #[arg(
+            long = "provider",
+            value_name = "PROVIDER",
+            conflicts_with = "provider"
+        )]
+        provider_flag: Option<String>,
         /// Profile name (default: default)
         #[arg(long, default_value = "default")]
         profile: String,
@@ -1551,9 +1562,13 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
     match auth_command {
         AuthCommands::Login {
             provider,
+            provider_flag,
             profile,
             device_code,
         } => {
+            let provider = provider
+                .or(provider_flag)
+                .ok_or_else(|| anyhow::anyhow!("provider is required for `auth login`"))?;
             let provider = auth::normalize_provider(&provider)?;
             let client = crate::config::build_runtime_proxy_client("provider.auth");
 
@@ -1763,7 +1778,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                 }
                 _ => {
                     bail!(
-                        "`auth login` supports --provider openai-codex, codex-app-server, or gemini, got: {provider}"
+                        "`auth login` supports a positional provider or --provider (openai-codex, codex-app-server, or gemini), got: {provider}"
                     );
                 }
             }
@@ -1780,7 +1795,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                 "openai-codex" => {
                     let pending = load_pending_oauth_login(config, "openai")?.ok_or_else(|| {
                         anyhow::anyhow!(
-                            "No pending OpenAI login found. Run `gloamy auth login --provider openai-codex` first."
+                            "No pending OpenAI login found. Run `gloamy auth login openai-codex` first."
                         )
                     })?;
 
@@ -1952,7 +1967,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                         }
                         None => {
                             bail!(
-                                "No OpenAI Codex auth profile found. Run `gloamy auth login --provider openai-codex`."
+                                "No OpenAI Codex auth profile found. Run `gloamy auth login openai-codex`."
                             )
                         }
                     }
@@ -2139,6 +2154,41 @@ mod tests {
             }
             other => panic!("expected onboard command, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn auth_login_accepts_positional_and_flag_provider_forms() {
+        for args in [
+            &["gloamy", "auth", "login", "openai-codex"][..],
+            &["gloamy", "auth", "login", "--provider", "openai-codex"][..],
+        ] {
+            let cli = Cli::try_parse_from(args)
+                .expect("auth login should accept a positional provider and the flag form");
+            match cli.command {
+                Commands::Auth {
+                    auth_command:
+                        AuthCommands::Login {
+                            provider,
+                            provider_flag,
+                            ..
+                        },
+                } => assert_eq!(provider.or(provider_flag).as_deref(), Some("openai-codex")),
+                other => panic!("expected auth login command, got {other:?}"),
+            }
+        }
+
+        assert!(Cli::try_parse_from(["gloamy", "auth", "login"]).is_err());
+        assert!(
+            Cli::try_parse_from([
+                "gloamy",
+                "auth",
+                "login",
+                "openai-codex",
+                "--provider",
+                "gemini",
+            ])
+            .is_err()
+        );
     }
 
     #[test]

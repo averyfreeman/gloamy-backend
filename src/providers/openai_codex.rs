@@ -554,7 +554,7 @@ impl OpenAiCodexProvider {
         } else {
             Some(oauth_access_token.ok_or_else(|| {
                 anyhow::anyhow!(
-                    "OpenAI Codex auth profile not found. Run `gloamy auth login --provider openai-codex`."
+                    "OpenAI Codex auth profile not found. Run `gloamy auth login openai-codex`."
                 )
             })?)
         };
@@ -563,7 +563,7 @@ impl OpenAiCodexProvider {
         } else {
             Some(account_id.ok_or_else(|| {
                 anyhow::anyhow!(
-                    "OpenAI Codex account id not found in auth profile/token. Run `gloamy auth login --provider openai-codex` again."
+                    "OpenAI Codex account id not found in auth profile/token. Run `gloamy auth login openai-codex` again."
                 )
             })?)
         };
