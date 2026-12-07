@@ -125,12 +125,28 @@ pub(super) fn load(workspace: &Path, mask: u16) -> anyhow::Result<Vec<Skill>> {
         cfg!(target_os = "macos") || mask == 0,
         "macOS computer-use skills require a macOS daemon"
     );
+    load_scope(workspace, mask, &installed_apps())
+}
+
+fn load_scope(workspace: &Path, mask: u16, apps: &[String]) -> anyhow::Result<Vec<Skill>> {
     let root = skills::skills_dir(workspace);
+    anyhow::ensure!(
+        super::directory_status(&root) == PackageStatus::Ready,
+        "The macOS skill directory is unavailable"
+    );
     let mut skills = Vec::new();
     for (index, package) in PACKAGES.iter().enumerate() {
         if mask & (1_u16 << index) == 0 {
             continue;
         }
+        anyhow::ensure!(
+            package.apps.is_empty()
+                || package
+                    .apps
+                    .iter()
+                    .any(|app| apps.iter().any(|installed| installed == app)),
+            "A pinned macOS app is no longer installed"
+        );
         let folder = root.join(&package.id);
         anyhow::ensure!(
             package_status(&folder, &package.sha256) == PackageStatus::Ready,
@@ -150,7 +166,7 @@ pub(super) fn load(workspace: &Path, mask: u16) -> anyhow::Result<Vec<Skill>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, path::PathBuf};
+    use std::{collections::BTreeSet, fs, path::PathBuf};
 
     fn copy_tree(from: &Path, to: &Path) {
         fs::create_dir_all(to).unwrap();
@@ -226,13 +242,53 @@ mod tests {
             );
         }
         let mask = 0b11;
-        assert_eq!(load(workspace.path(), mask).unwrap().len(), 2);
+        let app_ids: Vec<_> = PACKAGES
+            .iter()
+            .flat_map(|package| package.apps.iter().cloned())
+            .collect();
+        assert_eq!(
+            load_scope(workspace.path(), mask, &app_ids).unwrap().len(),
+            2
+        );
         fs::write(
             skills::skills_dir(workspace.path()).join("automating-chrome/SKILL.md"),
             "changed",
         )
         .unwrap();
-        assert!(load(workspace.path(), mask).is_err());
+        assert!(load_scope(workspace.path(), mask, &app_ids).is_err());
+    }
+
+    #[test]
+    fn public_loader_rejects_macos_skills_on_other_platforms() {
+        if !cfg!(target_os = "macos") {
+            assert!(load(Path::new("."), 1).is_err());
+        }
+    }
+
+    #[test]
+    fn pinned_scope_rechecks_root_and_installed_app_requirements() {
+        let workspace = tempfile::tempdir().unwrap();
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
+        for package in PACKAGES.iter().take(2) {
+            copy_tree(
+                &source.join(&package.id),
+                &skills::skills_dir(workspace.path()).join(&package.id),
+            );
+        }
+        let app_ids: Vec<_> = PACKAGES
+            .iter()
+            .flat_map(|package| package.apps.iter().cloned())
+            .collect();
+        let mask = 0b11;
+        assert!(load_scope(workspace.path(), mask, &app_ids).is_ok());
+        assert!(load_scope(workspace.path(), mask, &[]).is_err());
+
+        let root = skills::skills_dir(workspace.path());
+        let moved = workspace.path().join("skills-moved");
+        fs::rename(&root, &moved).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&moved, &root).unwrap();
+        assert!(load_scope(workspace.path(), mask, &app_ids).is_err());
     }
 
     #[test]
