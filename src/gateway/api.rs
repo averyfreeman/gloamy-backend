@@ -331,12 +331,15 @@ pub async fn handle_api_session(
         }
     };
 
-    let messages = clean_session_messages_from_record(record.clone());
+    Ok(Json(session_payload(record)))
+}
 
-    Ok(Json(serde_json::json!({
-        "thread_id": record.thread_id,
-        "messages": messages
-    })))
+pub(super) fn session_payload(record: crate::agent::TaskRecord) -> serde_json::Value {
+    let id = record.thread_id.clone();
+    serde_json::json!({
+        "thread_id": id,
+        "messages": clean_session_messages_from_record(record)
+    })
 }
 
 pub async fn handle_api_history(
@@ -367,6 +370,10 @@ pub async fn handle_api_history(
         }
     };
 
+    Ok(Json(history_payload(records)))
+}
+
+pub(super) fn history_payload(records: Vec<crate::agent::TaskRecord>) -> serde_json::Value {
     let entries: Vec<ApiHistoryEntry> = records
         .into_iter()
         .map(|rec| {
@@ -380,8 +387,8 @@ pub async fn handle_api_history(
                         words.truncate(3);
                     }
                     let mut joined = words.join(" ");
-                    if joined.len() > 30 {
-                        joined.truncate(27);
+                    if joined.chars().count() > 30 {
+                        joined = joined.chars().take(27).collect();
                         joined.push_str("...");
                     }
                     title = joined;
@@ -402,9 +409,7 @@ pub async fn handle_api_history(
         })
         .collect();
 
-    Ok(Json(serde_json::json!({
-        "history": entries
-    })))
+    serde_json::json!({ "history": entries })
 }
 
 fn bad_request(message: impl Into<String>) -> (StatusCode, Json<serde_json::Value>) {

@@ -52,6 +52,39 @@ pub fn openapi_document() -> Value {
                         "client": { "type": ["string", "null"] }
                     }
                 },
+                "ConversationMessage": {
+                    "type": "object",
+                    "required": ["role", "content"],
+                    "properties": {
+                        "role": { "type": "string", "enum": ["user", "assistant"] },
+                        "content": { "type": "string" }
+                    }
+                },
+                "ConversationThread": {
+                    "type": "object",
+                    "required": ["thread_id", "messages"],
+                    "properties": {
+                        "thread_id": { "type": "string" },
+                        "messages": { "type": "array", "items": { "$ref": "#/components/schemas/ConversationMessage" } }
+                    }
+                },
+                "ConversationHistory": {
+                    "type": "object",
+                    "required": ["history"],
+                    "properties": {
+                        "history": { "type": "array", "items": {
+                            "type": "object",
+                            "required": ["id", "title", "updated_at", "created_at", "message_count"],
+                            "properties": {
+                                "id": { "type": "string" },
+                                "title": { "type": "string" },
+                                "updated_at": { "type": "string", "format": "date-time" },
+                                "created_at": { "type": "string", "format": "date-time" },
+                                "message_count": { "type": "integer", "minimum": 0 }
+                            }
+                        }}
+                    }
+                },
                 "ChatRequest": {
                     "type": "object",
                     "required": ["message"],
@@ -63,9 +96,11 @@ pub fn openapi_document() -> Value {
                 },
                 "ChatResponse": {
                     "type": "object",
+                    "required": ["response", "model", "thread_id"],
                     "properties": {
                         "response": { "type": "string" },
-                        "model": { "type": "string" }
+                        "model": { "type": "string" },
+                        "thread_id": { "type": "string", "description": "Session identifier to resume in future turns" }
                     }
                 }
             }
@@ -118,7 +153,7 @@ pub fn openapi_document() -> Value {
                 "post": {
                     "summary": "Send a single-turn chat prompt to the agent",
                     "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatRequest" } } } },
-                    "responses": { "200": { "description": "Agent response", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatResponse" } } } } }
+                    "responses": { "200": { "description": "Agent response", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChatResponse" } } } }, "400": { "description": "Invalid chat request" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "description": "Session not found" } }
                 }
             },
             "/ws/chat": {
@@ -135,12 +170,12 @@ pub fn openapi_document() -> Value {
                     "responses": { "200": { "description": "text/event-stream" }, "204": { "description": "Observability stream disabled" } }
                 }
             },
-            "/api/history": { "get": { "summary": "List recent conversation threads", "responses": { "200": { "description": "History list" } } } },
+            "/api/history": { "get": { "summary": "List recent conversation threads", "responses": { "200": { "description": "History list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ConversationHistory" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } } } },
             "/api/session/{thread_id}": {
                 "get": {
                     "summary": "Fetch messages for a specific thread",
                     "parameters": [{ "name": "thread_id", "in": "path", "required": true, "schema": { "type": "string" } }],
-                    "responses": { "200": { "description": "Thread messages" } }
+                    "responses": { "200": { "description": "Thread messages", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ConversationThread" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "description": "Session not found" } }
                 }
             },
             "/api/memory": {

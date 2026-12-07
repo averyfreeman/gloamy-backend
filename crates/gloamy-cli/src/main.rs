@@ -10,7 +10,7 @@ use gloamy_protocol::{
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 
 #[derive(Parser, Debug)]
 #[command(name = "gloamy")]
@@ -60,14 +60,17 @@ enum Commands {
     Logout,
     /// Show remote daemon health and status
     Status,
-    /// Chat with the remote daemon (/ws/chat with POST /api/chat fallback)
+    /// Chat with the remote daemon over its HTTP API
     Agent {
         /// Single message to send (omit for interactive REPL)
         #[arg(short, long)]
         message: Option<String>,
-        /// Optional thread_id for HTTP fallback
+        /// Resume an existing conversation.
         #[arg(long)]
         thread_id: Option<String>,
+        /// Use the legacy local gateway's WebSocket stream instead.
+        #[arg(long, conflicts_with = "thread_id")]
+        stream: bool,
     },
     /// View remote conversation history
     History,
@@ -204,12 +207,16 @@ async fn run_ws_turn(base_url: &str, token: Option<&str>, prompt: &str) -> Resul
     } else {
         base_url.to_string()
     };
-    let url = match token {
-        Some(t) => format!("{ws_base}/ws/chat?token={t}"),
-        None => format!("{ws_base}/ws/chat"),
-    };
-
-    let (mut ws, _) = tokio_tungstenite::connect_async(&url)
+    let mut request = format!("{ws_base}/ws/chat").into_client_request()?;
+    if let Some(token) = token {
+        request.headers_mut().insert(
+            "Authorization",
+            format!("Bearer {token}")
+                .parse()
+                .context("invalid gateway bearer token")?,
+        );
+    }
+    let (mut ws, _) = tokio_tungstenite::connect_async(request)
         .await
         .context("websocket connect failed")?;
     let payload = serde_json::to_string(&WsClientFrame::Message {
@@ -233,12 +240,13 @@ async fn run_ws_turn(base_url: &str, token: Option<&str>, prompt: &str) -> Resul
                     streamed.push_str(&content);
                 }
                 WsServerFrame::Done { full_response } => {
-                    if streamed.is_empty() {
-                        if let Some(full) = full_response {
-                            println!("{full}");
-                            return Ok(full);
-                        }
-                    } else {
+                    if streamed.is_empty()
+                        && let Some(full) = full_response
+                    {
+                        println!("{full}");
+                        return Ok(full);
+                    }
+                    if !streamed.is_empty() {
                         println!();
                     }
                     return Ok(streamed);
@@ -248,7 +256,7 @@ async fn run_ws_turn(base_url: &str, token: Option<&str>, prompt: &str) -> Resul
             }
         }
     }
-    Ok(streamed)
+    bail!("WebSocket closed before the chat turn completed")
 }
 
 async fn send_chat(
@@ -257,10 +265,7 @@ async fn send_chat(
     token: Option<&str>,
     prompt: &str,
     thread_id: Option<String>,
-) -> Result<()> {
-    if thread_id.is_none() && run_ws_turn(base_url, token, prompt).await.is_ok() {
-        return Ok(());
-    }
+) -> Result<Option<String>> {
     let resp = authed(http.post(format!("{base_url}/api/chat")), token)
         .json(&ChatRequest {
             message: prompt.to_string(),
@@ -273,7 +278,7 @@ async fn send_chat(
         .await?;
     let text = resp.response.or(resp.reply).unwrap_or_default();
     println!("{text}");
-    Ok(())
+    Ok(resp.thread_id)
 }
 
 #[tokio::main]
@@ -386,9 +391,19 @@ async fn main() -> Result<()> {
                     .await?;
             println!("{}", serde_json::to_string_pretty(&val)?);
         }
-        Commands::Agent { message, thread_id } => {
+        Commands::Agent {
+            message,
+            mut thread_id,
+            stream,
+        } => {
             if let Some(msg) = message {
-                send_chat(&http, &base_url, token.as_deref(), &msg, thread_id).await?;
+                if stream {
+                    run_ws_turn(&base_url, token.as_deref(), &msg).await?;
+                } else if let Some(id) =
+                    send_chat(&http, &base_url, token.as_deref(), &msg, thread_id).await?
+                {
+                    eprintln!("Thread: {id}");
+                }
             } else {
                 println!("gloamy interactive mode ({base_url}). Type /quit to exit.");
                 let mut line = String::new();
@@ -406,14 +421,19 @@ async fn main() -> Result<()> {
                     if matches!(trimmed, "/quit" | "/exit") {
                         break;
                     }
-                    send_chat(
-                        &http,
-                        &base_url,
-                        token.as_deref(),
-                        trimmed,
-                        thread_id.clone(),
-                    )
-                    .await?;
+                    if stream {
+                        run_ws_turn(&base_url, token.as_deref(), trimmed).await?;
+                    } else {
+                        let returned = send_chat(
+                            &http,
+                            &base_url,
+                            token.as_deref(),
+                            trimmed,
+                            thread_id.clone(),
+                        )
+                        .await?;
+                        thread_id = returned.or(thread_id);
+                    }
                 }
             }
         }

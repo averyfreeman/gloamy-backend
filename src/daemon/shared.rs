@@ -1,4 +1,4 @@
-//! Earliest shared-daemon slice: host-approved employee enrollment and sessions.
+//! Shared daemon startup and owner control socket.
 
 use super::control::ControlServer;
 use crate::{config::Config, gateway, security::employee_sessions::EmployeeSessions};
@@ -32,8 +32,8 @@ pub async fn run(config: Config, host: String, port: u16) -> Result<()> {
     let control =
         ControlServer::start_shared(config_dir, sessions.clone(), gateway_rx, shutdown_tx).await?;
 
-    println!("Gloamy shared enrollment listening on http://{addr}");
-    let result = axum::serve(listener, gateway::shared::router(sessions))
+    println!("Gloamy shared gateway listening on http://{addr}");
+    let result = axum::serve(listener, gateway::shared::router(sessions, config))
         .with_graceful_shutdown(async move {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}

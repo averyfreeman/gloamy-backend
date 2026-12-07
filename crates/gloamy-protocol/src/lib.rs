@@ -90,7 +90,12 @@ pub struct PairResponse {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ChatRequest {
     pub message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "session_id",
+        alias = "thread_id",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub thread_id: Option<String>,
 }
 

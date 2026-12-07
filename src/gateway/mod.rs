@@ -1116,7 +1116,10 @@ async fn handle_api_chat(
             model: model_label.clone(),
         });
 
-    match run_gateway_api_chat(&state, message, chat_body.session_id).await {
+    let thread_id = chat_body
+        .session_id
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    match run_gateway_api_chat(&state, message, Some(thread_id.clone())).await {
         Ok(response) => {
             let duration = started_at.elapsed();
             state.observer.record_metric(
@@ -1135,6 +1138,7 @@ async fn handle_api_chat(
             let body = serde_json::json!({
                 "response": response,
                 "model": state.model,
+                "thread_id": thread_id,
             });
             (StatusCode::OK, Json(body))
         }

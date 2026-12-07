@@ -1,8 +1,7 @@
-//! Enrollment API for the shared daemon. Product routes require employee-aware
-//! authorization before they can be mounted here.
+//! Employee enrollment and text chat API for the shared daemon.
 
 use super::auth::{AuthLoginRequest, extract_request_token};
-use crate::security::employee_sessions::EmployeeSessions;
+use crate::{config::Config, security::employee_sessions::EmployeeSessions};
 use axum::{
     Json, Router,
     extract::{Request, State},
@@ -14,20 +13,39 @@ use axum::{
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+mod chat;
+
+#[derive(Clone)]
+struct SharedState {
+    sessions: Arc<EmployeeSessions>,
+    chat: Arc<chat::SharedChat>,
+}
+
 const HEALTH: &str = "/health";
 const OPENAPI: &str = "/api/openapi.json";
 const LOGIN: &str = "/api/auth/login";
 const SESSION: &str = "/api/auth/session";
 const STATUS: &str = "/api/status";
 const LOGOUT: &str = "/api/auth/logout";
+const CHAT: &str = "/api/chat";
+const HISTORY: &str = "/api/history";
+const THREAD: &str = "/api/session/{thread_id}";
 
-pub(crate) fn router(sessions: Arc<EmployeeSessions>) -> Router {
+pub(crate) fn router(sessions: Arc<EmployeeSessions>, config: Config) -> Router {
+    let workspaces = config
+        .config_path
+        .with_file_name("employee-sessions")
+        .join("workspaces");
+    let state = SharedState {
+        sessions,
+        chat: Arc::new(chat::SharedChat::new(config, workspaces)),
+    };
     Router::new()
         .route(
             HEALTH,
             get(|| async {
                 Json(json!({
-                    "status": "ok", "pairing_required": true, "mode": "shared-enrollment"
+                    "status": "ok", "pairing_required": true, "mode": "shared-chat"
                 }))
             }),
         )
@@ -36,8 +54,11 @@ pub(crate) fn router(sessions: Arc<EmployeeSessions>) -> Router {
         .route(SESSION, get(session))
         .route(STATUS, get(session))
         .route(LOGOUT, post(logout))
+        .route(CHAT, post(chat::send))
+        .route(HISTORY, get(chat::history))
+        .route(THREAD, get(chat::thread))
         .layer(middleware::from_fn(no_store))
-        .with_state(sessions)
+        .with_state(state)
 }
 
 async fn no_store(request: Request, next: Next) -> Response {
@@ -52,13 +73,25 @@ fn openapi() -> Value {
     let mut document = super::openapi::openapi_document();
     if let Some(paths) = document["paths"].as_object_mut() {
         paths.retain(|path, _| {
-            [HEALTH, OPENAPI, LOGIN, SESSION, STATUS, LOGOUT].contains(&path.as_str())
+            [
+                HEALTH, OPENAPI, LOGIN, SESSION, STATUS, LOGOUT, CHAT, HISTORY, THREAD,
+            ]
+            .contains(&path.as_str())
         });
         paths[LOGIN]["post"]["summary"] = json!("Redeem a host-issued employee invitation");
         paths[LOGIN]["post"]["security"] = json!([{ "pairingCode": [] }]);
-        paths[STATUS]["get"]["summary"] =
-            json!("Inspect authentication on the shared enrollment daemon");
+        paths[STATUS]["get"]["summary"] = json!("Inspect authentication on the shared gateway");
         paths[STATUS]["get"]["responses"] = paths[SESSION]["get"]["responses"].clone();
+        let chat = &mut paths[CHAT]["post"];
+        chat["summary"] = json!("Send a text-only turn in an employee-owned conversation");
+        chat["responses"]["409"] =
+            json!({ "description": "A turn is already running on this thread" });
+        chat["responses"]["429"] = json!({ "description": "Employee chat quota exceeded" });
+        chat["responses"]["502"] = json!({ "description": "Model request failed" });
+        chat["responses"]["503"] = json!({ "description": "Host's model provider is unavailable" });
+        chat["responses"]["504"] = json!({ "description": "Model request timed out" });
+        paths[HISTORY]["get"]["summary"] = json!("List the paired employee's conversations");
+        paths[THREAD]["get"]["summary"] = json!("Read a conversation owned by the paired employee");
     }
     let schemas = &mut document["components"]["schemas"];
     for name in ["LoginResponse", "SessionResponse"] {
@@ -70,7 +103,7 @@ fn openapi() -> Value {
 }
 
 async fn login(
-    State(sessions): State<Arc<EmployeeSessions>>,
+    State(SharedState { sessions, .. }): State<SharedState>,
     headers: HeaderMap,
     body: Option<Json<AuthLoginRequest>>,
 ) -> Response {
@@ -110,7 +143,10 @@ async fn login(
     }
 }
 
-async fn session(State(sessions): State<Arc<EmployeeSessions>>, headers: HeaderMap) -> Response {
+async fn session(
+    State(SharedState { sessions, .. }): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
     if let Some(token) = extract_request_token(&headers) {
         match sessions.inspect(token) {
             Ok(Some(session)) => {
@@ -134,7 +170,10 @@ async fn session(State(sessions): State<Arc<EmployeeSessions>>, headers: HeaderM
         .into_response()
 }
 
-async fn logout(State(sessions): State<Arc<EmployeeSessions>>, headers: HeaderMap) -> Response {
+async fn logout(
+    State(SharedState { sessions, .. }): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
     let revoked = match extract_request_token(&headers) {
         Some(token) => match sessions.logout(token) {
             Ok(revoked) => revoked,

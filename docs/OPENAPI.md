@@ -1,6 +1,6 @@
 # Gloamy Gateway OpenAPI contract
 
-`src/gateway/openapi.rs` builds the canonical OpenAPI 3.1 document. The local daemon publishes the same document at `GET /api/openapi.json`. The shared enrollment preview projects the supported enrollment operations from this document and requires explicit employee session authentication. The shared preview does not currently mount the full set of product routes.
+`src/gateway/openapi.rs` builds the canonical OpenAPI 3.1 document. The local daemon publishes the same document at `GET /api/openapi.json`. The shared gateway projects enrollment and text-chat operations from this document. It requires explicit employee session authentication and scopes chat and history to the paired employee.
 
 ```sh
 cargo run --locked -p gloamyd -- openapi > docs/openapi.json
@@ -11,10 +11,10 @@ The checked-in snapshot covers 46 explicit method and path pairs. Stable operati
 
 ## Client parity
 
-| Surface | Thin CLI | Web and desktop UI | Shared enrollment preview |
+| Surface | Thin CLI | Web and desktop UI | Shared gateway |
 | --- | --- | --- | --- |
-| Health and authentication | Bounded login, status and logout. Legacy pairing still available. | Web and desktop have existing pairing flows. Shared employee enrollment UI is pending. | Host-issued employee invitation, durable device sessions, status and revocation. |
-| Chat and conversations | WebSocket with HTTP fallback for new turns. HTTP for an explicit conversation ID. | Cowork uses HTTP and restores session history. Its progress uses gateway observability SSE. | Employee-owned chat and event delivery are pending. |
+| Health and authentication | Bounded login, status and logout. Legacy pairing remains available. | Web accepts shared invitations. The desktop package pin is pending. | Host-issued employee invitation, durable device sessions, status and revocation. |
+| Chat and conversations | HTTP starts and resumes threads. Legacy local WebSocket streaming is opt-in with `--stream`. | Chat uses HTTP and can restore a selected thread across reloads. | Employee-owned text turns and history. Concurrent turns in the same thread return `409`. |
 | Config | Read the sanitized wrapper and replace complete TOML with `config set --file FILE` or `--file -`. | Read the same wrapper and send TOML on save. Typed revisioned fields are pending. | Admin config routes are outside the enrollment preview. |
 | Models and integrations | Product setup bindings still pending. | Codex OAuth setup and model selection are available in the local UI. | Provider operations are pending. |
 | Operations | Thin CLI covers selected costs, memory and schedule commands. | The web UI also shows diagnostics, logs, skills and tools. | These routes require scope-aware authorization before enablement. |
