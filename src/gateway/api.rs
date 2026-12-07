@@ -407,34 +407,50 @@ pub async fn handle_api_session(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     require_auth(&state, &headers, peer_addr)?;
 
-    let config = state.config.lock().clone();
-    let store = match crate::agent::create_task_store(&config.workspace_dir) {
-        Ok(s) => s,
-        Err(e) => {
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": format!("Failed to open task store: {e}") })),
-            ));
-        }
-    };
+    use crate::agent::{TaskStore, task_store::SqliteTaskStore};
+    let workspace = state.config.lock().workspace_dir.clone();
+    let store = std::sync::Arc::new(SqliteTaskStore::new(&workspace).map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"error": "Failed to open task store"})),
+        )
+    })?);
 
-    let record = match store.load_by_thread_id(&thread_id).await {
-        Ok(Some(r)) => r,
-        Ok(None) => {
+    let pin = if thread_id.starts_with("profiled-") {
+        let store = store.clone();
+        let id = thread_id.clone();
+        tokio::task::spawn_blocking(move || store.skill_profile(&id))
+            .await
+            .map_err(|_| profile_storage_error())?
+            .map_err(|_| profile_storage_error())?
+    } else {
+        None
+    };
+    let record = store
+        .load_by_thread_id(&thread_id)
+        .await
+        .map_err(|_| profile_storage_error())?;
+    let mut payload = match record {
+        Some(record) => session_payload(record),
+        None if pin.is_some() => serde_json::json!({"thread_id": thread_id, "messages": []}),
+        None => {
             return Err((
                 StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "Session not found" })),
-            ));
-        }
-        Err(e) => {
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": format!("Failed to load session: {e}") })),
+                Json(serde_json::json!({"error": "Session not found"})),
             ));
         }
     };
+    if let Some((id, revision)) = pin {
+        payload["skill_profile"] = serde_json::json!({"id": id, "catalog_revision": revision});
+    }
+    Ok(Json(payload))
+}
 
-    Ok(Json(session_payload(record)))
+fn profile_storage_error() -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(serde_json::json!({"error": "Failed to load session"})),
+    )
 }
 
 pub(super) fn session_payload(record: crate::agent::TaskRecord) -> serde_json::Value {
@@ -1007,6 +1023,114 @@ pub async fn handle_api_integrations(
         .collect();
 
     Json(serde_json::json!({"integrations": integrations})).into_response()
+}
+
+pub async fn list_skill_profiles(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer) {
+        return response.into_response();
+    }
+    Json(serde_json::json!({"profiles": [crate::skills::profile::OFFICE]})).into_response()
+}
+
+pub async fn get_skill_profile(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Path(profile_id): Path<String>,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer) {
+        return response.into_response();
+    }
+    if profile_id != crate::skills::profile::OFFICE.id {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({"error": "Unknown skill profile"})),
+        )
+            .into_response();
+    }
+    let workspace = state.config.lock().workspace_dir.clone();
+    match tokio::task::spawn_blocking(move || crate::skills::profile::preview(&workspace)).await {
+        Ok(preview) => Json(preview).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub async fn start_profiled_conversation(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Path(profile_id): Path<String>,
+) -> Response {
+    use crate::{agent::task_store::SqliteTaskStore, skills::profile};
+    if let Err(response) = require_auth(&state, &headers, peer) {
+        return response.into_response();
+    }
+    if profile_id != profile::OFFICE.id {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({"error": "Unknown skill profile"})),
+        )
+            .into_response();
+    }
+    let workspace = state.config.lock().workspace_dir.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        profile::load_reviewed(&workspace).map_err(|_| StatusCode::CONFLICT)?;
+        SqliteTaskStore::new(&workspace)
+            .and_then(|store| {
+                store.start_skill_profile_thread(&profile_id, profile::CATALOG_REVISION)
+            })
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    })
+    .await;
+    match result {
+        Ok(Ok(thread_id)) => (
+            StatusCode::CREATED,
+            Json(serde_json::json!({
+                "thread_id": thread_id,
+                "profile_id": profile::OFFICE.id,
+                "catalog_revision": profile::CATALOG_REVISION,
+            })),
+        )
+            .into_response(),
+        Ok(Err(StatusCode::CONFLICT)) => (
+            StatusCode::CONFLICT,
+            Json(serde_json::json!({
+                "error": "The reviewed office skill profile is unavailable on this daemon"
+            })),
+        )
+            .into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+pub(super) async fn load_conversation_skills(
+    state: &AppState,
+    thread: &str,
+) -> Result<Option<Vec<crate::skills::Skill>>, StatusCode> {
+    use crate::{agent::task_store::SqliteTaskStore, skills::profile};
+    if !thread.starts_with("profiled-") {
+        return Ok(None);
+    }
+    let workspace = state.config.lock().workspace_dir.clone();
+    let thread = thread.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let pin = SqliteTaskStore::new(&workspace)
+            .and_then(|store| store.skill_profile(&thread))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .ok_or(StatusCode::NOT_FOUND)?;
+        if pin.0 != profile::OFFICE.id || pin.1 != profile::CATALOG_REVISION {
+            return Err(StatusCode::CONFLICT);
+        }
+        profile::load_reviewed(&workspace)
+            .map(Some)
+            .map_err(|_| StatusCode::CONFLICT)
+    })
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
 }
 
 /// GET /api/skills — list installed skills for desktop catalog views

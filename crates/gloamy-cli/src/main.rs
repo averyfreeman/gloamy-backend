@@ -91,6 +91,11 @@ enum Commands {
     Session { thread_id: String },
     /// Show remote cost summary
     Cost,
+    /// Inspect the daemon’s reviewed skill profiles.
+    Profile {
+        #[command(subcommand)]
+        action: ProfileAction,
+    },
     /// Manage remote memory entries
     Memory {
         #[command(subcommand)]
@@ -106,6 +111,16 @@ enum Commands {
         #[command(subcommand)]
         action: ConfigAction,
     },
+}
+
+#[derive(Subcommand, Debug)]
+enum ProfileAction {
+    /// List skill profiles.
+    List,
+    /// Preview the staged scope of a skill profile.
+    Show { profile_id: String },
+    /// Start a new conversation pinned to a reviewed skill profile.
+    Start { profile_id: String },
 }
 
 #[derive(Subcommand, Debug)]
@@ -826,6 +841,39 @@ async fn main() -> Result<()> {
                     }
                 }
             }
+        }
+        Commands::Profile { action } => {
+            let mut url = reqwest::Url::parse(&format!("{base_url}/api/profiles"))?;
+            let (profile_id, start) = match action {
+                ProfileAction::List => (None, false),
+                ProfileAction::Show { profile_id } => (Some(profile_id), false),
+                ProfileAction::Start { profile_id } => (Some(profile_id), true),
+            };
+            if let Some(profile_id) = profile_id {
+                anyhow::ensure!(
+                    !profile_id.is_empty()
+                        && profile_id
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'),
+                    "invalid skill profile ID"
+                );
+                let mut segments = url
+                    .path_segments_mut()
+                    .map_err(|()| anyhow::anyhow!("invalid gateway URL"))?;
+                segments.push(&profile_id);
+                if start {
+                    segments.push("conversations");
+                }
+            }
+            let request = if start { http.post(url) } else { http.get(url) };
+            let response = authed(request, token.as_deref()).send().await?;
+            if response.status() == reqwest::StatusCode::CONFLICT {
+                anyhow::bail!(
+                    "The reviewed office skill profile is unavailable. Run gloamy profile show office-assistant."
+                );
+            }
+            let value: serde_json::Value = response.error_for_status()?.json().await?;
+            println!("{}", serde_json::to_string_pretty(&value)?);
         }
         Commands::History => {
             let val: serde_json::Value = authed(

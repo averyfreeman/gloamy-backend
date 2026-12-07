@@ -222,6 +222,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn publishes_the_read_only_office_profile() {
+        let doc = openapi_document();
+        assert_eq!(
+            doc["paths"]["/api/profiles"]["get"]["operationId"],
+            "listSkillProfiles"
+        );
+        assert_eq!(
+            doc["paths"]["/api/profiles/{profile_id}"]["get"]["operationId"],
+            "getSkillProfile"
+        );
+    }
+
+    #[test]
     fn publishes_revisioned_memory_settings() {
         let doc = openapi_document();
         let path = &doc["paths"]["/api/settings/memory"];

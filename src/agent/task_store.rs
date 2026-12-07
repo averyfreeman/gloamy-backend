@@ -388,9 +388,42 @@ impl SqliteTaskStore {
                 FOREIGN KEY(task_id) REFERENCES task_records(task_id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS idx_task_checkpoints_task_step
-                ON task_checkpoints(task_id, step_index);",
+                ON task_checkpoints(task_id, step_index);
+            CREATE TABLE IF NOT EXISTS task_skill_profiles (
+                thread_id TEXT PRIMARY KEY,
+                profile_id TEXT NOT NULL,
+                catalog_revision TEXT NOT NULL
+            );",
         )?;
         Ok(())
+    }
+
+    pub(crate) fn start_skill_profile_thread(
+        &self,
+        profile_id: &str,
+        revision: &str,
+    ) -> anyhow::Result<String> {
+        let thread = format!("profiled-{}", uuid::Uuid::new_v4());
+        self.conn.lock().execute(
+            "INSERT INTO task_skill_profiles (thread_id, profile_id, catalog_revision) VALUES (?1, ?2, ?3)",
+            params![thread, profile_id, revision],
+        )?;
+        Ok(thread)
+    }
+
+    pub(crate) fn skill_profile(
+        &self,
+        thread_id: &str,
+    ) -> anyhow::Result<Option<(String, String)>> {
+        Ok(self
+            .conn
+            .lock()
+            .query_row(
+                "SELECT profile_id, catalog_revision FROM task_skill_profiles WHERE thread_id = ?1",
+                params![thread_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
     }
 
     fn now_rfc3339() -> String {
@@ -730,6 +763,10 @@ impl TaskStore for SqliteTaskStore {
                 "DELETE FROM task_records WHERE thread_id = ?1",
                 params![thread_id],
             )?;
+            tx.execute(
+                "DELETE FROM task_skill_profiles WHERE thread_id = ?1",
+                params![thread_id],
+            )?;
             tx.commit()?;
             Ok(())
         })
@@ -801,6 +838,29 @@ pub fn create_task_store(workspace_dir: &Path) -> anyhow::Result<Box<dyn TaskSto
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[tokio::test]
+    async fn skill_profile_pins_are_distinct_durable_and_deleted_with_the_thread() {
+        let dir = TempDir::new().unwrap();
+        let store = SqliteTaskStore::new(dir.path()).unwrap();
+        let first = store
+            .start_skill_profile_thread("office-assistant", "version-a")
+            .unwrap();
+        let second = store
+            .start_skill_profile_thread("office-assistant", "version-b")
+            .unwrap();
+        assert_ne!(first, second);
+        drop(store);
+        let store = SqliteTaskStore::new(dir.path()).unwrap();
+        assert_eq!(store.skill_profile(&first).unwrap().unwrap().1, "version-a");
+        assert_eq!(
+            store.skill_profile(&second).unwrap().unwrap().1,
+            "version-b"
+        );
+        store.delete_by_thread_id(&first).await.unwrap();
+        assert!(store.skill_profile(&first).unwrap().is_none());
+        assert!(store.skill_profile(&second).unwrap().is_some());
+    }
 
     fn sample_message(role: &str, content: &str) -> ChatMessage {
         ChatMessage {

@@ -109,6 +109,74 @@ pub(super) fn extend_document(document: &mut Value) {
     extend_codex_operations(paths);
     extend_channel_operations(paths);
 
+    let summary = json!({
+        "type": "object",
+        "required": ["id", "name", "platform"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "platform": {"type": "string"}}
+    });
+    let preview = json!({
+        "allOf": [summary.clone(), {
+            "type": "object",
+            "required": ["catalog_revision", "host_supported", "ready", "skills"],
+            "properties": {
+                "catalog_revision": {"type": "string"},
+                "host_supported": {"type": "boolean"},
+                "ready": {"type": "boolean"},
+                "skills": {"type": "array", "items": {
+                    "type": "object", "required": ["id", "status"], "properties": {
+                        "id": {"type": "string"},
+                        "status": {"enum": ["ready", "missing", "invalid", "changed"]}
+                    }
+                }}
+            }
+        }]
+    });
+    paths["/api/profiles"]["get"] = json!({
+        "operationId": "listSkillProfiles",
+        "summary": "List reviewed skill profiles on the local daemon",
+        "responses": {
+            "200": json_response("Skill profile catalog", json!({
+                "type": "object", "required": ["profiles"],
+                "properties": {"profiles": {"type": "array", "items": summary}}
+            })),
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
+    paths["/api/profiles/{profile_id}"]["get"] = json!({
+        "operationId": "getSkillProfile",
+        "summary": "Preview a profile and validate its staged packages",
+        "parameters": [path_parameter("profile_id")],
+        "responses": {
+            "200": json_response("Read-only skill scope and pinned catalog revision", preview),
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "404": {"description": "Unknown profile"},
+            "500": {"description": "Profile preview failed"}
+        }
+    });
+
+    paths["/api/profiles/{profile_id}/conversations"]["post"] = json!({
+        "operationId": "startSkillProfileConversation",
+        "summary": "Reserve a new local conversation pinned to the reviewed profile revision",
+        "parameters": [path_parameter("profile_id")],
+        "responses": {
+            "201": json_response("New thread ID and profile revision", json!({
+                "type": "object", "required": ["thread_id", "profile_id", "catalog_revision"],
+                "properties": {
+                    "thread_id": {"type": "string"},
+                    "profile_id": {"type": "string"},
+                    "catalog_revision": {"type": "string"}
+                }
+            })),
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "404": {"description": "Unknown profile"},
+            "409": {"description": "The reviewed packages are missing, changed, or unavailable on this platform"},
+            "500": {"description": "Unable to persist the conversation pin"}
+        }
+    });
+    paths["/api/chat"]["post"]["responses"]["409"] = json!({
+        "description": "The conversation’s pinned skill catalog is unavailable"
+    });
+
     let memory_settings = json!({
         "type": "object",
         "required": ["configured_backend", "running_backend", "backend_options", "revision", "restart_required"],
@@ -172,6 +240,14 @@ pub(super) fn extend_document(document: &mut Value) {
     document["components"]["responses"]["Unauthorized"] =
         json!({"description": "Authentication required"});
     let schemas = &mut document["components"]["schemas"];
+    schemas["ConversationThread"]["properties"]["skill_profile"] = json!({
+        "type": "object", "required": ["id", "catalog_revision"],
+        "properties": {
+            "id": {"type": "string"},
+            "catalog_revision": {"type": "string"}
+        },
+        "description": "Present on local conversations pinned to a reviewed skill profile"
+    });
     for schema in ["LoginResponse", "SessionResponse"] {
         schemas[schema]["properties"]["employee_id"] = json!({
             "type": "string", "format": "uuid", "description": "Present for a shared employee session"

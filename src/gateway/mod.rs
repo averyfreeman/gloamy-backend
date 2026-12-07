@@ -789,6 +789,12 @@ async fn run_gateway_inner(
             post(codex::apply_model),
         )
         .route("/api/skills", get(api::handle_api_skills))
+        .route("/api/profiles", get(api::list_skill_profiles))
+        .route("/api/profiles/{profile_id}", get(api::get_skill_profile))
+        .route(
+            "/api/profiles/{profile_id}/conversations",
+            post(api::start_profiled_conversation),
+        )
         .route("/api/history", get(api::handle_api_history))
         .route("/api/session/{thread_id}", get(api::handle_api_session))
         .route(
@@ -982,6 +988,7 @@ async fn run_gateway_api_chat(
     state: &AppState,
     message: &str,
     session_id: Option<String>,
+    skills: Option<Vec<crate::skills::Skill>>,
 ) -> anyhow::Result<String> {
     use std::time::Instant;
 
@@ -996,7 +1003,8 @@ async fn run_gateway_api_chat(
     config.default_model = Some(state.model.clone());
     let t_config = t_start.elapsed();
 
-    let mut agent = Agent::from_config_with_observer(&config, Some(Arc::clone(&state.observer)))?;
+    let mut agent =
+        Agent::from_config_with_skill_scope(&config, Some(Arc::clone(&state.observer)), skills)?;
     if let Some(sid) = session_id {
         agent.set_task_session_id(Some(sid));
     }
@@ -1138,7 +1146,18 @@ async fn handle_api_chat(
     let thread_id = chat_body
         .session_id
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    match run_gateway_api_chat(&state, message, Some(thread_id.clone())).await {
+    let skills = match api::load_conversation_skills(&state, &thread_id).await {
+        Ok(skills) => skills,
+        Err(status) => {
+            return (
+                status,
+                Json(serde_json::json!({
+                    "error": "The conversation’s pinned office skill profile is unavailable"
+                })),
+            );
+        }
+    };
+    match run_gateway_api_chat(&state, message, Some(thread_id.clone()), skills).await {
         Ok(response) => {
             let duration = started_at.elapsed();
             state.observer.record_metric(

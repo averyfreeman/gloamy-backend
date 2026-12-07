@@ -451,6 +451,14 @@ impl Agent {
         config: &Config,
         observer_override: Option<Arc<dyn Observer>>,
     ) -> Result<Self> {
+        Self::from_config_with_skill_scope(config, observer_override, None)
+    }
+
+    pub(crate) fn from_config_with_skill_scope(
+        config: &Config,
+        observer_override: Option<Arc<dyn Observer>>,
+        skill_scope: Option<Vec<crate::skills::Skill>>,
+    ) -> Result<Self> {
         let observer: Arc<dyn Observer> = observer_override
             .unwrap_or_else(|| Arc::from(observability::create_observer(&config.observability)));
         let runtime: Arc<dyn runtime::RuntimeAdapter> =
@@ -570,10 +578,9 @@ impl Agent {
             .available_hints(available_hints)
             .route_model_by_hint(route_model_by_hint)
             .identity_config(config.identity.clone())
-            .skills(crate::skills::load_skills_with_runtime_context(
-                &config.workspace_dir,
-                config,
-            ))
+            .skills(skill_scope.unwrap_or_else(|| {
+                crate::skills::load_skills_with_runtime_context(&config.workspace_dir, config)
+            }))
             .skills_prompt_mode(config.skills.prompt_injection_mode)
             .auto_save(config.memory.auto_save)
             .autonomy_level(config.autonomy.level)

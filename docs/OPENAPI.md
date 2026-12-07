@@ -26,3 +26,9 @@ WebSocket upgrade metadata appears in OpenAPI. Bidirectional message behavior st
 ## Memory settings
 
 `GET /api/settings/memory` and `PATCH /api/settings/memory` use the local gateway’s authentication. The PATCH accepts `backend` and the `revision` returned by GET. HTTP 409 requires a fresh read. Restart applies the stored backend, subject to storage overrides. Shared mode does not expose these operations.
+
+## Office skill profiles
+
+The authenticated local gateway lists profile definitions at `GET /api/profiles` and reports package status at `GET /api/profiles/{profile_id}`. `POST /api/profiles/{profile_id}/conversations` allocates a new thread with an immutable catalog revision. Use the returned `thread_id` as `session_id` with `POST /api/chat`. The local session response includes the pinned profile for both empty and populated threads. If a reviewed package changes, profiled turns return 409 before calling the model.
+
+The `office-assistant` pilot requires macOS. Stage the complete Calendar, Notes, Reminders and shared macOS automation packages from `contrib/skills-macos` under the daemon workspace’s `skills/` directory. The daemon verifies their content against the catalog. Profiles select skill instructions and preserve the daemon’s existing tool authorization. The local profile operations do not appear in the shared employee contract.
