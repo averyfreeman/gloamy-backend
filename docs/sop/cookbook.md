@@ -2,6 +2,8 @@
 
 Practical SOP templates in the runtime-supported `SOP.toml` + `SOP.md` format.
 
+The former MQTT IoT example is retained in the [deprecated integration archive](../../deprecated/mqtt-listener/docs/sop/cookbook-iot-alert-handler.md); the current daemon has no MQTT event listener.
+
 ## 1. Human-in-the-Loop Deployment
 
 `SOP.toml`:
@@ -32,37 +34,7 @@ type = "manual"
    - requires_confirmation: true
 ```
 
-## 2. IoT Alert Handler (MQTT)
-
-`SOP.toml`:
-
-```toml
-[sop]
-name = "high-temp-alert"
-description = "Handle high temperature telemetry alerts"
-version = "1.0.0"
-priority = "critical"
-execution_mode = "priority_based"
-
-[[triggers]]
-type = "mqtt"
-topic = "sensors/temp/alert"
-condition = "$.temperature_c >= 85"
-```
-
-`SOP.md`:
-
-```md
-## Steps
-
-1. **Analyze** — Read the `Payload:` section in this SOP context and determine severity.
-   - tools: memory_recall
-
-2. **Notify** — Send an alert with site/device/severity summary.
-   - tools: pushover
-```
-
-## 3. Daily Digest (Cron)
+## 2. Daily Digest (Cron)
 
 `SOP.toml`:
 

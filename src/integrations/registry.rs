@@ -608,7 +608,6 @@ pub fn all_integrations() -> Vec<IntegrationEntry> {
         },
         // ── Productivity ────────────────────────────────────────
         // ── Music & Audio ───────────────────────────────────────
-        // ── Smart Home ──────────────────────────────────────────
         // ── Tools & Automation ──────────────────────────────────
         IntegrationEntry {
             id: "browser",

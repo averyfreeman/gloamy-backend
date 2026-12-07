@@ -66,7 +66,7 @@ Parser behavior:
 |---|---|---|
 | `manual` | none | Triggered by tool `sop_execute` (not a `gloamy sop run` CLI command). |
 | `webhook` | `path` | Exact match against request path (`/sop/...` or `/webhook`). |
-| `mqtt` | `topic`, optional `condition` | MQTT topic supports `+` and `#` wildcards. |
+| `mqtt` | `topic`, optional `condition` | Parsed for compatibility; no MQTT event listener is available in this release. |
 | `cron` | `expression` | Supports 5, 6, or 7 fields (5-field gets seconds prepended internally). |
 
 ## 5. Condition Syntax
