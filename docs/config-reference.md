@@ -37,7 +37,7 @@ gloamyd migrate-provider --to openai
 gloamyd migrate-provider --to openai-codex
 ```
 
-The command displays a redacted change summary and prompts for confirmation; `--yes` accepts the displayed plan for scripted use. It creates a uniquely named `config.toml.pre-provider-migration-<timestamp>.bak` before writing. It clears the provider-specific `default_model` when changing providers. When the old default provider is unsupported, its generic `api_key` is removed from the active config and remains only in the backup; a separate `openai_api_key` is preserved. Unrelated TOML settings are retained. Declining the prompt leaves the original file unchanged.
+The command displays a redacted change summary and prompts for confirmation; `--yes` accepts the displayed plan for scripted use. It creates a uniquely named `config.toml.pre-provider-migration-<timestamp>.bak` before writing. It clears the provider-specific `default_model` and previous provider’s `api_url` when switching providers. Check `GLOAMY_PROVIDER` if an environment override still selects an unsupported provider after migration. When the old default provider is unsupported, its generic `api_key` is removed from the active config and remains only in the backup; a separate `openai_api_key` is preserved. Unrelated TOML settings are retained. Declining the prompt leaves the original file unchanged.
 
 ## Codex OAuth Selection from Integrations
 

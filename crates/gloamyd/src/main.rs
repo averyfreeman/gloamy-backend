@@ -214,7 +214,7 @@ fn validate_startup_provider(config: &Config) -> Result<()> {
     let provider = config.default_provider.as_deref().unwrap_or("openai");
     anyhow::ensure!(
         gloamy::config::provider_migration::is_supported_provider(provider),
-        "Configured default provider '{provider}' is outside this release's supported choices. The original config was not changed. Run `gloamyd migrate-provider --to openai` or `gloamyd migrate-provider --to openai-codex` to review a backed-up migration."
+        "The configured default provider is outside this release's supported choices. The original config was not changed. Run `gloamyd migrate-provider --to openai` or `gloamyd migrate-provider --to openai-codex` to review a backed-up migration."
     );
     Ok(())
 }

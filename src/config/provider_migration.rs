@@ -58,7 +58,8 @@ impl MigrationPlan {
         let mut changes = Vec::new();
         if invalid_provider_value || from_provider != target.provider_id() {
             changes.push(format!(
-                "default_provider: {from_provider:?} → {:?}",
+                "default_provider: {:?} → {:?}",
+                provider_label(&from_provider),
                 target.provider_id()
             ));
             table.insert(
@@ -69,6 +70,15 @@ impl MigrationPlan {
             if table.remove("default_model").is_some() {
                 changes.push(
                     "default_model: clear provider-specific selection; choose a model after migration"
+                        .to_owned(),
+                );
+            }
+
+            if crate::providers::canonical_provider_name(&from_provider) != target.provider_id()
+                && table.remove("api_url").is_some()
+            {
+                changes.push(
+                    "api_url: remove the previous provider endpoint; original remains in the backup"
                         .to_owned(),
                 );
             }
@@ -95,7 +105,7 @@ impl MigrationPlan {
 
         Ok(Self {
             path,
-            from_provider,
+            from_provider: provider_label(&from_provider).to_owned(),
             target,
             changes,
             original,
@@ -160,6 +170,14 @@ impl MigrationPlan {
             );
         }
         Ok(backup_path)
+    }
+}
+
+fn provider_label(provider: &str) -> &str {
+    if provider.starts_with("custom:") || provider.contains("://") {
+        "<custom endpoint>"
+    } else {
+        provider
     }
 }
 
@@ -231,6 +249,7 @@ mod tests {
 default_provider = "anthropic"
 default_model = "claude-fixture-model"
 api_key = "fixture-anthropic-secret"
+api_url = "https://old-provider.invalid/v1"
 openai_api_key = "fixture-openai-secret"
 
 [gateway]
@@ -257,6 +276,8 @@ keep_me = "preserved"
         assert!(plan.updated.contains("default_provider = \"openai\""));
         assert!(!plan.updated.contains("claude-fixture-model"));
         assert!(!plan.updated.contains("fixture-anthropic-secret"));
+        assert!(!plan.updated.contains("old-provider.invalid"));
+        assert!(!plan.changes.join(" ").contains("old-provider.invalid"));
         assert!(plan.updated.contains("fixture-openai-secret"));
         assert!(plan.updated.contains("keep_me = \"preserved\""));
         assert_eq!(tokio::fs::read_to_string(path).await.unwrap(), original);
