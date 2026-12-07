@@ -1,0 +1,278 @@
+use serde_json::{Value, json};
+
+type ExistingOperation = (&'static str, &'static str, &'static str);
+
+const EXISTING: &[ExistingOperation] = &[
+    ("/health", "get", "getGatewayHealth"),
+    ("/pair", "post", "pairLegacyDevice"),
+    ("/api/auth/login", "post", "loginGatewaySession"),
+    ("/api/auth/session", "get", "getGatewaySession"),
+    ("/api/auth/logout", "post", "logoutGatewaySession"),
+    ("/api/openapi.json", "get", "getGatewayOpenApi"),
+    ("/api/status", "get", "getGatewayStatus"),
+    ("/api/chat", "post", "sendChatMessage"),
+    ("/ws/chat", "get", "connectChatStream"),
+    ("/api/events", "get", "subscribeGatewayEvents"),
+    ("/api/history", "get", "listConversationHistory"),
+    ("/api/session/{thread_id}", "get", "getConversationThread"),
+    ("/api/memory", "get", "listMemoryEntries"),
+    ("/api/memory", "post", "storeMemoryEntry"),
+    ("/api/memory/{key}", "delete", "deleteMemoryEntry"),
+    ("/api/cron", "get", "listScheduledJobs"),
+    ("/api/cron", "post", "createScheduledJob"),
+    ("/api/cron/{id}", "delete", "deleteScheduledJob"),
+    ("/api/cost", "get", "getCostSummary"),
+    ("/api/cost/timeline", "get", "getCostTimeline"),
+    ("/api/config", "get", "getRuntimeConfiguration"),
+    ("/api/config", "put", "replaceRuntimeConfiguration"),
+];
+
+pub(super) fn extend_document(document: &mut Value) {
+    let paths = &mut document["paths"];
+    for &(path, method, id) in EXISTING {
+        paths[path][method]["operationId"] = json!(id);
+    }
+
+    paths["/metrics"]["get"] = json!({
+        "operationId": "getPrometheusMetrics",
+        "summary": "Fetch Prometheus metrics",
+        "security": [],
+        "responses": { "200": text_response("Prometheus exposition") }
+    });
+    paths["/_app/{path}"]["get"] = json!({
+        "operationId": "getRetiredUiAsset",
+        "summary": "Report that the gateway no longer serves embedded UI assets",
+        "deprecated": true,
+        "security": [],
+        "parameters": [path_parameter("path")],
+        "responses": { "404": text_response("Embedded UI asset is unavailable") }
+    });
+
+    for (path, id, summary) in [
+        (
+            "/api/models/pricing",
+            "getModelPricing",
+            "Get model and override price data",
+        ),
+        (
+            "/api/tools",
+            "listAgentTools",
+            "List tool names and parameter schemas",
+        ),
+        (
+            "/api/integrations",
+            "listIntegrations",
+            "List integration types, status and setup capabilities",
+        ),
+        (
+            "/api/skills",
+            "listSkills",
+            "List skills discoverable in the current runtime workspace",
+        ),
+        ("/api/logs", "getDaemonLogs", "Read recent daemon logs"),
+        (
+            "/api/cli-tools",
+            "listCliTools",
+            "List discovered CLI executables",
+        ),
+        (
+            "/api/health",
+            "getComponentHealth",
+            "Get the runtime component health snapshot",
+        ),
+    ] {
+        paths[path]["get"] = json!({
+            "operationId": id, "summary": summary,
+            "responses": { "200": { "description": summary }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        });
+    }
+    paths["/api/logs"]["get"]["parameters"] = json!([{
+        "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "minimum": 1, "maximum": 1000 }
+    }]);
+    for (method, id) in [("get", "inspectDiagnostics"), ("post", "runDiagnostics")] {
+        paths["/api/doctor"][method] = json!({
+            "operationId": id, "summary": "Run daemon diagnostics and report findings",
+            "responses": { "200": { "description": "Diagnostic results and summary" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+        });
+    }
+    paths["/api/models/catalog/reload"]["post"] = json!({
+        "operationId": "reloadModelCatalog", "summary": "Reload the daemon model catalog",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+            "200": { "description": "Catalog reloaded" },
+            "400": { "description": "Invalid catalog; previous data retained" },
+            "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+    });
+    extend_codex_operations(paths);
+    extend_channel_operations(paths);
+
+    paths["/api/config"]["get"]["responses"]["200"] = json_response(
+        "Sanitized TOML wrapped in JSON",
+        json!({ "type": "object", "required": ["format", "content"], "properties": {
+            "format": { "type": "string", "const": "toml" },
+            "content": { "type": "string" }
+        }}),
+    );
+    paths["/api/config"]["put"]["requestBody"] = json!({
+        "required": true,
+        "content": {"text/plain": {"schema": {"type": "string", "description": "Complete TOML configuration"}}}
+    });
+    paths["/api/config"]["put"]["responses"] = json!({
+        "200": json_response("Config saved", json!({
+            "type": "object", "required": ["status", "restart_required"],
+            "properties": { "status": { "type": "string", "const": "ok" }, "restart_required": { "type": "boolean" } }
+        })),
+        "400": {"description": "Invalid TOML or configuration"},
+        "401": {"$ref": "#/components/responses/Unauthorized"}
+    });
+
+    document["components"]["responses"]["Unauthorized"] =
+        json!({"description": "Authentication required"});
+    let schemas = &mut document["components"]["schemas"];
+    for schema in ["LoginResponse", "SessionResponse"] {
+        schemas[schema]["properties"]["employee_id"] = json!({
+            "type": "string", "format": "uuid", "description": "Present for a shared employee session"
+        });
+    }
+    schemas["CodexAuthorizationFlow"] = json!({
+        "type": "object",
+        "required": ["id", "status"],
+        "properties": {
+            "id": { "type": "string" },
+            "status": { "type": "string", "enum": ["pending", "success", "error", "expired", "cancelled"] },
+            "verification_uri": { "type": "string", "format": "uri" },
+            "user_code": { "type": "string" },
+            "expires_at": { "type": "string", "format": "date-time" },
+            "error": { "type": "string" }
+        }
+    });
+}
+
+fn extend_codex_operations(paths: &mut Value) {
+    let flow_schema = json!({"$ref": "#/components/schemas/CodexAuthorizationFlow"});
+    let start = "/api/integrations/openai-codex/oauth";
+    let flow = "/api/integrations/openai-codex/oauth/{id}";
+    paths[start]["post"] = json!({
+        "operationId": "startCodexAuthorization", "summary": "Start Codex device authorization",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+            "200": json_response("Authorization details", flow_schema.clone()),
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "404": {"description": "Authorization setup unavailable"},
+            "502": {"description": "Provider authorization endpoint failed"}
+        }
+    });
+    for (method, id, summary) in [
+        (
+            "get",
+            "getCodexAuthorization",
+            "Inspect Codex authorization",
+        ),
+        (
+            "delete",
+            "cancelCodexAuthorization",
+            "Cancel Codex authorization",
+        ),
+    ] {
+        paths[flow][method] = json!({
+            "operationId": id, "summary": summary,
+            "security": [{"bearerAuth": []}],
+            "parameters": [path_parameter("id")],
+            "responses": {
+                "200": json_response("Authorization progress", flow_schema.clone()),
+                "401": {"$ref": "#/components/responses/Unauthorized"},
+                "404": {"description": "Authorization unavailable"}
+            }
+        });
+    }
+    paths["/api/integrations/openai-codex/models"]["get"] = json!({
+        "operationId": "listCodexModels", "summary": "List available Codex models and recommendation source",
+        "security": [{"bearerAuth": []}],
+        "responses": { "200": {"description": "Models and selection state"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
+    });
+    paths["/api/integrations/openai-codex/model"]["post"] = json!({
+        "operationId": "selectCodexModel", "summary": "Apply an authorized Codex model selection",
+        "security": [{"bearerAuth": []}],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+            "type": "object", "required": ["model"], "additionalProperties": false, "properties": {
+                "model": {"type": "string"}, "use_as_default": {"type": "boolean", "default": false}
+            }
+        }}}},
+        "responses": { "200": {"description": "Model selection saved"}, "400": {"description": "Invalid selection"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
+    });
+}
+
+fn extend_channel_operations(paths: &mut Value) {
+    paths["/webhook"]["post"] = json!({
+        "operationId": "sendWebhookMessage", "summary": "Send a gateway webhook message",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+            "type": "object", "required": ["message"], "properties": {"message": {"type": "string"}}
+        }}}},
+        "responses": {"200": {"description": "Webhook response"}, "401": {"$ref": "#/components/responses/Unauthorized"}}
+    });
+    for (path, id, summary) in [
+        (
+            "/whatsapp",
+            "handleWhatsAppMessage",
+            "Receive a Meta WhatsApp webhook",
+        ),
+        ("/linq", "handleLinqMessage", "Receive a Linq webhook"),
+        ("/wati", "handleWatiMessage", "Receive a WATI webhook"),
+        (
+            "/nextcloud-talk",
+            "handleNextcloudTalkMessage",
+            "Receive a Nextcloud Talk webhook",
+        ),
+    ] {
+        paths[path]["post"] = json!({
+            "operationId": id, "summary": summary,
+            "description": "Uses the configured channel's webhook authentication.",
+            "security": [],
+            "responses": {
+                "200": {"description": "Webhook acknowledged"},
+                "404": {"description": "Channel not configured"}
+            }
+        });
+    }
+    for (path, id, parameters) in [
+        (
+            "/whatsapp",
+            "verifyWhatsAppWebhook",
+            vec![
+                query_string("hub.mode"),
+                query_string("hub.verify_token"),
+                query_string("hub.challenge"),
+            ],
+        ),
+        (
+            "/wati",
+            "verifyWatiWebhook",
+            vec![query_string("hub.challenge")],
+        ),
+    ] {
+        paths[path]["get"] = json!({
+            "operationId": id, "summary": "Verify channel webhook registration",
+            "security": [],
+            "parameters": parameters,
+            "responses": { "200": text_response("Channel verification challenge"), "404": {"description": "Channel not configured"} }
+        });
+    }
+}
+
+fn text_response(description: &str) -> Value {
+    json!({"description": description, "content": {"text/plain": {"schema": {"type": "string"}}}})
+}
+
+fn json_response(description: &str, schema: Value) -> Value {
+    json!({"description": description, "content": {"application/json": {"schema": schema}}})
+}
+
+fn path_parameter(name: &str) -> Value {
+    json!({"name": name, "in": "path", "required": true, "schema": {"type": "string"}})
+}
+
+fn query_string(name: &str) -> Value {
+    json!({"name": name, "in": "query", "schema": {"type": "string"}})
+}

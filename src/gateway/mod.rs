@@ -13,6 +13,7 @@ mod codex;
 #[cfg(test)]
 mod codex_tests;
 pub mod openapi;
+pub(crate) mod shared;
 pub mod sse;
 pub mod static_files;
 pub mod ws;
@@ -1027,6 +1028,7 @@ pub struct WebhookBody {
 #[derive(serde::Deserialize)]
 pub struct ApiChatBody {
     pub message: String,
+    #[serde(alias = "thread_id")]
     pub session_id: Option<String>,
 }
 
@@ -1829,6 +1831,15 @@ async fn handle_nextcloud_talk_webhook(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn api_chat_accepts_the_cli_thread_id_as_a_session_alias() {
+        let request: super::ApiChatBody = serde_json::from_value(
+            serde_json::json!({"message": "hello", "thread_id": "fixture-thread"}),
+        )
+        .unwrap();
+        assert_eq!(request.session_id.as_deref(), Some("fixture-thread"));
+    }
+
     use super::*;
     use crate::channels::traits::ChannelMessage;
     use crate::memory::{Memory, MemoryCategory, MemoryEntry};

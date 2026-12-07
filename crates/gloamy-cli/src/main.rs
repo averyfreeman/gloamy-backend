@@ -7,11 +7,13 @@ use gloamy_protocol::{
     ChatRequest, ChatResponse, ClientConfig, CronAddRequest, DEFAULT_GATEWAY_URL, LoginRequest,
     LoginResponse, MemoryStoreRequest, PairResponse, WsClientFrame, WsServerFrame,
 };
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+use std::path::PathBuf;
+use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
 
 #[derive(Parser, Debug)]
-#[command(name = "gloamy-cli")]
+#[command(name = "gloamy")]
 #[command(version)]
 #[command(about = "Thin remote CLI controller for gloamyd (no local daemon required).")]
 struct Cli {
@@ -22,6 +24,10 @@ struct Cli {
     /// Bearer token for authenticating with gloamyd (overrides ~/.gloamy/client.toml & GLOAMY_TOKEN)
     #[arg(long, env = "GLOAMY_TOKEN", global = true)]
     token: Option<String>,
+
+    /// Client connection profile (defaults to ~/.gloamy/client.toml).
+    #[arg(long, global = true)]
+    client_config: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Commands,
@@ -41,6 +47,17 @@ enum Commands {
         #[arg(long)]
         ttl_secs: Option<u64>,
     },
+    /// Exchange a pairing code for a bounded gateway session.
+    Login {
+        #[arg(short, long, env = "GLOAMY_PAIRING_CODE", hide_env_values = true)]
+        code: String,
+        #[arg(long, default_value = "cli")]
+        client: String,
+        #[arg(long)]
+        ttl_secs: Option<u64>,
+    },
+    /// Revoke the current gateway session and clear the saved client token.
+    Logout,
     /// Show remote daemon health and status
     Status,
     /// Chat with the remote daemon (/ws/chat with POST /api/chat fallback)
@@ -68,7 +85,7 @@ enum Commands {
         #[command(subcommand)]
         action: CronAction,
     },
-    /// Inspect or update remote config JSON
+    /// Inspect or replace the daemon's configuration
     Config {
         #[command(subcommand)]
         action: ConfigAction,
@@ -113,22 +130,62 @@ enum CronAction {
 #[derive(Subcommand, Debug)]
 enum ConfigAction {
     Get,
-    Set { json: String },
+    /// Replace configuration with TOML from a file, or from stdin when FILE is '-'.
+    Set {
+        #[arg(long, value_name = "FILE")]
+        file: PathBuf,
+    },
 }
 
-fn resolve_connection(cli: &Cli) -> Result<(String, Option<String>)> {
-    let cfg = match ClientConfig::default_path() {
-        Some(p) => ClientConfig::load_from(&p).unwrap_or_default(),
-        None => ClientConfig::default(),
+fn resolve_connection(cli: &Cli, config: &ClientConfig) -> (String, Option<String>) {
+    let configured_url = config.base_url.trim_end_matches('/');
+    let configured_url = if configured_url.is_empty() {
+        DEFAULT_GATEWAY_URL
+    } else {
+        configured_url
     };
     let base_url = cli
         .url
-        .clone()
-        .unwrap_or(cfg.base_url)
-        .trim_end_matches('/')
-        .to_string();
-    let token = cli.token.clone().or(cfg.token);
-    Ok((if base_url.is_empty() { DEFAULT_GATEWAY_URL.to_string() } else { base_url }, token))
+        .as_deref()
+        .unwrap_or(configured_url)
+        .trim_end_matches('/');
+    let base_url = if base_url.is_empty() {
+        DEFAULT_GATEWAY_URL
+    } else {
+        base_url
+    };
+    let token = cli.token.clone().or_else(|| {
+        if base_url == configured_url {
+            config.token.clone()
+        } else {
+            None
+        }
+    });
+    (base_url.to_owned(), token)
+}
+
+async fn login_with_code(
+    http: &reqwest::Client,
+    base_url: &str,
+    code: &str,
+    client: &str,
+    ttl_secs: Option<u64>,
+) -> Result<LoginResponse> {
+    http.post(format!("{base_url}/api/auth/login"))
+        .timeout(Duration::from_secs(15))
+        .header("X-Pairing-Code", code.trim())
+        .json(&LoginRequest {
+            client: Some(client.to_owned()),
+            ttl_secs,
+        })
+        .send()
+        .await
+        .context("could not reach the gateway for login")?
+        .error_for_status()
+        .context("gateway login failed")?
+        .json()
+        .await
+        .context("invalid gateway login response")
 }
 
 fn authed(req: reqwest::RequestBuilder, token: Option<&str>) -> reqwest::RequestBuilder {
@@ -222,8 +279,18 @@ async fn send_chat(
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    let (base_url, token) = resolve_connection(&cli)?;
-    let http = reqwest::Client::new();
+    let config_path = cli
+        .client_config
+        .clone()
+        .or_else(ClientConfig::default_path);
+    let mut config = match &config_path {
+        Some(path) => ClientConfig::load_from(path).map_err(anyhow::Error::msg)?,
+        None => ClientConfig::default(),
+    };
+    let (base_url, token) = resolve_connection(&cli, &config);
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .build()?;
 
     match cli.command {
         Commands::Pair {
@@ -232,19 +299,9 @@ async fn main() -> Result<()> {
             ttl_secs,
         } => {
             let saved_token = if ttl_secs.is_some() {
-                let res = http
-                    .post(format!("{base_url}/api/auth/login"))
-                    .header("X-Pairing-Code", code.trim())
-                    .json(&LoginRequest {
-                        client: Some(client.clone()),
-                        ttl_secs,
-                    })
-                    .send()
+                login_with_code(&http, &base_url, &code, &client, ttl_secs)
                     .await?
-                    .error_for_status()?
-                    .json::<LoginResponse>()
-                    .await?;
-                res.token
+                    .token
             } else {
                 let res = http
                     .post(format!("{base_url}/pair"))
@@ -257,33 +314,83 @@ async fn main() -> Result<()> {
                 res.token.context("server did not return a pairing token")?
             };
 
-            if let Some(path) = ClientConfig::default_path() {
+            if let Some(path) = &config_path {
                 ClientConfig {
                     base_url: base_url.clone(),
                     token: Some(saved_token),
                     client_name: Some(client),
                 }
-                .save_to(&path)
+                .save_to(path)
                 .map_err(anyhow::Error::msg)?;
-                println!("Paired with {base_url} and saved credentials to {}", path.display());
+                println!(
+                    "Paired with {base_url} and saved credentials to {}",
+                    path.display()
+                );
             } else {
                 println!("Paired with {base_url}");
             }
         }
-        Commands::Status => {
-            let val: serde_json::Value = authed(http.get(format!("{base_url}/api/status")), token.as_deref())
+        Commands::Login {
+            code,
+            client,
+            ttl_secs,
+        } => {
+            let path = config_path
+                .as_deref()
+                .context("no client configuration path available")?;
+            let session = login_with_code(&http, &base_url, &code, &client, ttl_secs).await?;
+            config = ClientConfig {
+                base_url: base_url.clone(),
+                token: Some(session.token),
+                client_name: Some(client),
+            };
+            config.save_to(path).map_err(anyhow::Error::msg)?;
+            println!("Logged in to {base_url}");
+        }
+        Commands::Logout => {
+            let token = token
+                .as_deref()
+                .context("no gateway session is configured")?;
+            let response: serde_json::Value = http
+                .post(format!("{base_url}/api/auth/logout"))
+                .timeout(Duration::from_secs(15))
+                .bearer_auth(token)
                 .send()
-                .await?
-                .error_for_status()?
+                .await
+                .context("could not reach the gateway for logout")?
+                .error_for_status()
+                .context("gateway logout failed")?
                 .json()
-                .await?;
+                .await
+                .context("invalid gateway logout response")?;
+            anyhow::ensure!(
+                response["logged_out"] == true,
+                "gateway did not confirm logout"
+            );
+            if let Some(path) = config_path.as_deref().filter(|_| {
+                config.base_url.trim_end_matches('/') == base_url
+                    && config.token.as_deref() == Some(token)
+            }) {
+                config.token = None;
+                config.save_to(path).map_err(anyhow::Error::msg)?;
+            }
+            println!("Logged out of {base_url}");
+        }
+        Commands::Status => {
+            let val: serde_json::Value =
+                authed(http.get(format!("{base_url}/api/status")), token.as_deref())
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json()
+                    .await?;
             println!("{}", serde_json::to_string_pretty(&val)?);
         }
         Commands::Agent { message, thread_id } => {
             if let Some(msg) = message {
                 send_chat(&http, &base_url, token.as_deref(), &msg, thread_id).await?;
             } else {
-                println!("gloamy-cli interactive mode ({base_url}). Type /quit to exit.");
+                println!("gloamy interactive mode ({base_url}). Type /quit to exit.");
                 let mut line = String::new();
                 loop {
                     print!("> ");
@@ -299,36 +406,49 @@ async fn main() -> Result<()> {
                     if matches!(trimmed, "/quit" | "/exit") {
                         break;
                     }
-                    send_chat(&http, &base_url, token.as_deref(), trimmed, thread_id.clone()).await?;
+                    send_chat(
+                        &http,
+                        &base_url,
+                        token.as_deref(),
+                        trimmed,
+                        thread_id.clone(),
+                    )
+                    .await?;
                 }
             }
         }
         Commands::History => {
-            let val: serde_json::Value = authed(http.get(format!("{base_url}/api/history")), token.as_deref())
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
+            let val: serde_json::Value = authed(
+                http.get(format!("{base_url}/api/history")),
+                token.as_deref(),
+            )
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
             println!("{}", serde_json::to_string_pretty(&val)?);
         }
         Commands::Session { thread_id } => {
+            let val: serde_json::Value = authed(
+                http.get(format!("{base_url}/api/session/{thread_id}")),
+                token.as_deref(),
+            )
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+            println!("{}", serde_json::to_string_pretty(&val)?);
+        }
+        Commands::Cost => {
             let val: serde_json::Value =
-                authed(http.get(format!("{base_url}/api/session/{thread_id}")), token.as_deref())
+                authed(http.get(format!("{base_url}/api/cost")), token.as_deref())
                     .send()
                     .await?
                     .error_for_status()?
                     .json()
                     .await?;
-            println!("{}", serde_json::to_string_pretty(&val)?);
-        }
-        Commands::Cost => {
-            let val: serde_json::Value = authed(http.get(format!("{base_url}/api/cost")), token.as_deref())
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
             println!("{}", serde_json::to_string_pretty(&val)?);
         }
         Commands::Memory { action } => match action {
@@ -348,35 +468,42 @@ async fn main() -> Result<()> {
                 content,
                 category,
             } => {
-                let val: serde_json::Value = authed(http.post(format!("{base_url}/api/memory")), token.as_deref())
-                    .json(&MemoryStoreRequest {
-                        key,
-                        content,
-                        category,
-                    })
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+                let val: serde_json::Value = authed(
+                    http.post(format!("{base_url}/api/memory")),
+                    token.as_deref(),
+                )
+                .json(&MemoryStoreRequest {
+                    key,
+                    content,
+                    category,
+                })
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
             }
             MemoryAction::Delete { key } => {
-                authed(http.delete(format!("{base_url}/api/memory/{key}")), token.as_deref())
-                    .send()
-                    .await?
-                    .error_for_status()?;
+                authed(
+                    http.delete(format!("{base_url}/api/memory/{key}")),
+                    token.as_deref(),
+                )
+                .send()
+                .await?
+                .error_for_status()?;
                 println!("Deleted memory key: {key}");
             }
         },
         Commands::Cron { action } => match action {
             CronAction::List => {
-                let val: serde_json::Value = authed(http.get(format!("{base_url}/api/cron")), token.as_deref())
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+                let val: serde_json::Value =
+                    authed(http.get(format!("{base_url}/api/cron")), token.as_deref())
+                        .send()
+                        .await?
+                        .error_for_status()?
+                        .json()
+                        .await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
             }
             CronAction::Add {
@@ -385,51 +512,88 @@ async fn main() -> Result<()> {
                 name,
                 tz,
             } => {
-                let val: serde_json::Value = authed(http.post(format!("{base_url}/api/cron")), token.as_deref())
-                    .json(&CronAddRequest {
-                        name,
-                        schedule,
-                        command,
-                        tz,
-                    })
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+                let val: serde_json::Value =
+                    authed(http.post(format!("{base_url}/api/cron")), token.as_deref())
+                        .json(&CronAddRequest {
+                            name,
+                            schedule,
+                            command,
+                            tz,
+                        })
+                        .send()
+                        .await?
+                        .error_for_status()?
+                        .json()
+                        .await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
             }
             CronAction::Delete { id } => {
-                authed(http.delete(format!("{base_url}/api/cron/{id}")), token.as_deref())
-                    .send()
-                    .await?
-                    .error_for_status()?;
+                authed(
+                    http.delete(format!("{base_url}/api/cron/{id}")),
+                    token.as_deref(),
+                )
+                .send()
+                .await?
+                .error_for_status()?;
                 println!("Deleted cron job: {id}");
             }
         },
         Commands::Config { action } => match action {
             ConfigAction::Get => {
-                let val: serde_json::Value = authed(http.get(format!("{base_url}/api/config")), token.as_deref())
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+                let val: serde_json::Value =
+                    authed(http.get(format!("{base_url}/api/config")), token.as_deref())
+                        .send()
+                        .await?
+                        .error_for_status()?
+                        .json()
+                        .await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
             }
-            ConfigAction::Set { json } => {
-                let body: serde_json::Value = serde_json::from_str(&json)?;
-                let val: serde_json::Value = authed(http.put(format!("{base_url}/api/config")), token.as_deref())
-                    .json(&body)
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .json()
-                    .await?;
+            ConfigAction::Set { file } => {
+                let body = if file.as_os_str() == "-" {
+                    let mut content = String::new();
+                    io::stdin()
+                        .read_to_string(&mut content)
+                        .context("read TOML from stdin")?;
+                    content
+                } else {
+                    std::fs::read_to_string(&file)
+                        .with_context(|| format!("read TOML from {}", file.display()))?
+                };
+                let val: serde_json::Value = authed(
+                    http.put(format!("{base_url}/api/config"))
+                        .header(reqwest::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+                        .body(body),
+                    token.as_deref(),
+                )
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
             }
         },
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_set_accepts_a_toml_file() {
+        Cli::try_parse_from(["gloamy", "config", "set", "--file", "fixture.toml"])
+            .expect("replacement TOML must come from an explicit file or stdin");
+    }
+
+    #[test]
+    fn exposes_bounded_gateway_login_and_logout() {
+        Cli::try_parse_from(["gloamy", "login", "--code", "123456"])
+            .expect("login must use the bounded gateway session handshake");
+        Cli::try_parse_from(["gloamy", "logout"])
+            .expect("logout must revoke the active gateway session");
+    }
 }

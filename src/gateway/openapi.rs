@@ -3,9 +3,11 @@
 use axum::{Json, response::IntoResponse};
 use serde_json::{Value, json};
 
+mod operations;
+
 /// Build the canonical OpenAPI 3.1.0 document for the Gloamy Gateway.
 pub fn openapi_document() -> Value {
-    json!({
+    let mut doc = json!({
         "openapi": "3.1.0",
         "info": {
             "title": "Gloamy Gateway API",
@@ -55,8 +57,8 @@ pub fn openapi_document() -> Value {
                     "required": ["message"],
                     "properties": {
                         "message": { "type": "string" },
-                        "thread_id": { "type": ["string", "null"] },
-                        "model": { "type": ["string", "null"] }
+                        "session_id": { "type": ["string", "null"], "description": "Resume a conversation session" },
+                        "thread_id": { "type": ["string", "null"], "deprecated": true, "description": "Alias for session_id" }
                     }
                 },
                 "ChatResponse": {
@@ -170,7 +172,9 @@ pub fn openapi_document() -> Value {
                 "put": { "summary": "Update runtime config", "responses": { "200": { "description": "Updated" } } }
             }
         }
-    })
+    });
+    operations::extend_document(&mut doc);
+    doc
 }
 
 /// `GET /api/openapi.json` — Serve the OpenAPI 3.1 specification.
@@ -203,5 +207,59 @@ mod tests {
                 "missing OpenAPI path {required}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod route_contract_tests {
+    use super::*;
+    use std::collections::{BTreeSet, HashSet};
+
+    #[test]
+    fn published_operations_track_the_gateway_router() {
+        let router = include_str!("mod.rs");
+        let methods = "get|post|put|patch|delete|head|options";
+        let declaration = regex::Regex::new(&format!(
+            r#"\.route\(\s*"([^"]+)"\s*,\s*({methods})\([^()]*\)((?:\.(?:{methods})\([^()]*\))*)"#
+        ))
+        .unwrap();
+        let chained = regex::Regex::new(&format!(r"\.({methods})\(")).unwrap();
+        let mounted = declaration
+            .captures_iter(router)
+            .flat_map(|route| {
+                let path = route[1].replace("{*", "{");
+                let mut operations = vec![(path.clone(), route[2].to_owned())];
+                operations.extend(
+                    chained
+                        .captures_iter(&route[3])
+                        .map(|method| (path.clone(), method[1].to_owned())),
+                );
+                operations
+            })
+            .collect::<BTreeSet<_>>();
+
+        let doc = openapi_document();
+        let mut published = BTreeSet::new();
+        let mut operation_ids = HashSet::new();
+        for (path, operations) in doc["paths"].as_object().unwrap() {
+            for (method, operation) in operations.as_object().unwrap() {
+                if !methods.split('|').any(|value| value == method) {
+                    continue;
+                }
+                published.insert((path.clone(), method.clone()));
+                let id = operation["operationId"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("missing operationId for {method} {path}"));
+                assert!(operation_ids.insert(id), "duplicate operationId {id}");
+            }
+        }
+        assert!(
+            !mounted.is_empty(),
+            "no gateway route registrations detected"
+        );
+        assert_eq!(
+            published, mounted,
+            "the gateway router and the OpenAPI contract disagree"
+        );
     }
 }

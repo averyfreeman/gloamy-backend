@@ -2,7 +2,10 @@
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use gloamy::{ChannelCommands, Config, CronCommands, ServiceCommands};
+use gloamy::{
+    ChannelCommands, Config, CronCommands, ServiceCommands, daemon::control::ControlRequest,
+    environment,
+};
 use tracing_subscriber::{EnvFilter, fmt};
 
 #[derive(Parser, Debug)]
@@ -24,18 +27,31 @@ struct DaemonCli {
 enum DaemonCommands {
     /// Start the HTTP/WebSocket gateway server
     Gateway {
-        #[arg(short, long, default_value = "127.0.0.1")]
-        host: String,
-        #[arg(short, long, default_value_t = 42617)]
-        port: u16,
+        #[arg(long)]
+        host: Option<String>,
+        #[arg(short, long)]
+        port: Option<u16>,
     },
     /// Start the full autonomous runtime (gateway + channels + heartbeat + scheduler)
     Daemon {
-        #[arg(short, long, default_value = "127.0.0.1")]
-        host: String,
-        #[arg(short, long, default_value_t = 42617)]
-        port: u16,
+        #[arg(long)]
+        host: Option<String>,
+        #[arg(short, long)]
+        port: Option<u16>,
+        /// Allow the desktop host to manage this daemon's lifecycle.
+        #[arg(long, conflicts_with = "shared")]
+        desktop_managed: bool,
+        /// Start the shared employee enrollment API behind a TLS reverse proxy.
+        #[arg(long)]
+        shared: bool,
     },
+    /// Issue a host-approved invitation for a new employee or another device.
+    Invite {
+        #[arg(long)]
+        employee_id: Option<String>,
+    },
+    /// Revoke an employee and all their device sessions.
+    RevokeEmployee { employee_id: String },
     /// Manage channels (Telegram, Discord, Slack, etc.)
     Channel {
         #[command(subcommand)]
@@ -86,10 +102,9 @@ async fn main() -> Result<()> {
     let _ = tracing::subscriber::set_global_default(subscriber);
 
     if let Some(dir) = &cli.config_dir {
-        // SAFETY: invoked once at startup before spawning worker threads that mutate env.
-        unsafe {
-            std::env::set_var("GLOAMY_CONFIG_DIR", dir);
-        }
+        let dir = dir.trim();
+        anyhow::ensure!(!dir.is_empty(), "--config-dir cannot be empty");
+        environment::set_config_dir_override(Some(std::ffi::OsStr::new(dir)));
     }
 
     if matches!(cli.command, DaemonCommands::Openapi) {
@@ -104,9 +119,30 @@ async fn main() -> Result<()> {
 
     match cli.command {
         DaemonCommands::Gateway { host, port } => {
+            let host = host.unwrap_or_else(|| config.gateway.host.clone());
+            let port = port.unwrap_or(config.gateway.port);
             gloamy::gateway::run_gateway(&host, port, config).await
         }
-        DaemonCommands::Daemon { host, port } => gloamy::daemon::run(config, host, port, false).await,
+        DaemonCommands::Daemon {
+            host,
+            port,
+            desktop_managed,
+            shared,
+        } => {
+            let host = host.unwrap_or_else(|| config.gateway.host.clone());
+            let port = port.unwrap_or(config.gateway.port);
+            if shared {
+                gloamy::daemon::shared::run(config, host, port).await
+            } else {
+                gloamy::daemon::run(config, host, port, desktop_managed).await
+            }
+        }
+        DaemonCommands::Invite { employee_id } => {
+            employee_control(&config, ControlRequest::CreateInvitation { employee_id }).await
+        }
+        DaemonCommands::RevokeEmployee { employee_id } => {
+            employee_control(&config, ControlRequest::RevokeEmployee { employee_id }).await
+        }
         DaemonCommands::Channel { channel_command } => {
             gloamy::channels::handle_command(channel_command, &config).await
         }
@@ -130,5 +166,45 @@ async fn main() -> Result<()> {
             Ok(())
         }
         DaemonCommands::Openapi => unreachable!(),
+    }
+}
+
+async fn employee_control(config: &Config, request: ControlRequest) -> Result<()> {
+    use anyhow::Context as _;
+    let directory = config
+        .config_path
+        .parent()
+        .context("missing shared gateway config directory")?;
+    let response = gloamy::daemon::control::request_shared(directory, request).await?;
+    if !response.ok {
+        anyhow::bail!(
+            "{}",
+            response
+                .error
+                .as_deref()
+                .unwrap_or("employee control request failed")
+        );
+    }
+    println!("{}", serde_json::to_string(&response)?);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_launcher_can_start_the_daemon_with_its_existing_arguments() {
+        let cli = DaemonCli::try_parse_from(["gloamyd", "daemon", "--desktop-managed"])
+            .expect("the packaged desktop launcher uses --desktop-managed");
+        assert!(matches!(
+            cli.command,
+            DaemonCommands::Daemon {
+                host: None,
+                port: None,
+                desktop_managed: true,
+                shared: false
+            },
+        ));
     }
 }

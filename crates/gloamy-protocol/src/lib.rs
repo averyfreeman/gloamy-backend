@@ -1,6 +1,7 @@
 //! Shared HTTP/WebSocket protocol DTOs and remote client config for `gloamyd` and `gloamy-cli`.
 
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 pub const DEFAULT_GATEWAY_URL: &str = "http://127.0.0.1:42617";
@@ -34,22 +35,26 @@ impl ClientConfig {
         if !path.is_file() {
             return Ok(Self::default());
         }
-        let raw = std::fs::read_to_string(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
         toml::from_str(&raw).map_err(|e| format!("invalid {}: {e}", path.display()))
     }
 
     pub fn save_to(&self, path: &Path) -> Result<(), String> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("failed to create {}: {e}", parent.display()))?;
-        }
+        let directory = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        std::fs::create_dir_all(directory)
+            .map_err(|e| format!("failed to create {}: {e}", directory.display()))?;
         let encoded = toml::to_string_pretty(self).map_err(|e| format!("serialize error: {e}"))?;
-        std::fs::write(path, encoded).map_err(|e| format!("failed to write {}: {e}", path.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
-        }
+        let mut file = tempfile::NamedTempFile::new_in(directory)
+            .map_err(|e| format!("failed to stage {}: {e}", path.display()))?;
+        file.write_all(encoded.as_bytes())
+            .and_then(|()| file.as_file().sync_all())
+            .map_err(|e| format!("failed to write {}: {e}", path.display()))?;
+        file.persist(path)
+            .map_err(|e| format!("failed to replace {}: {e}", path.display()))?;
         Ok(())
     }
 }
@@ -182,5 +187,34 @@ mod tests {
         let chunk: WsServerFrame =
             serde_json::from_str(r#"{"type":"chunk","content":"Hi!"}"#).unwrap();
         assert!(matches!(chunk, WsServerFrame::Chunk { content } if content == "Hi!"));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod credential_file_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn replacing_client_credentials_uses_a_new_private_file() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("client.toml");
+        let prior = root.path().join("previous.toml");
+        std::fs::write(&path, "previous").unwrap();
+        std::fs::hard_link(&path, &prior).unwrap();
+
+        let config = ClientConfig {
+            token: Some("fixture-token".to_owned()),
+            ..ClientConfig::default()
+        };
+        let result = config.save_to(&path);
+        let previous_contents = std::fs::read_to_string(&prior).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        let saved = ClientConfig::load_from(&path);
+
+        result.unwrap();
+        assert_eq!(previous_contents, "previous");
+        assert_eq!(mode, 0o600);
+        assert_eq!(saved.unwrap(), config);
     }
 }

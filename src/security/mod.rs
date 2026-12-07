@@ -26,6 +26,7 @@ pub mod docker;
 
 // Prompt injection defense (contributed from RustyClaw, MIT licensed)
 pub mod domain_matcher;
+pub(crate) mod employee_sessions;
 pub mod estop;
 #[cfg(target_os = "linux")]
 pub mod firejail;

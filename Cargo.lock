@@ -2171,6 +2171,7 @@ version = "0.3.4"
 dependencies = [
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
 ]
 
@@ -2181,7 +2182,6 @@ dependencies = [
  "anyhow",
  "clap",
  "gloamy",
- "gloamy-protocol",
  "serde_json",
  "tokio",
  "tracing",

@@ -1,4 +1,4 @@
-use crate::security::pairing::PairingGuard;
+use crate::security::{employee_sessions::EmployeeSessions, pairing::PairingGuard};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -20,6 +20,8 @@ const MAX_CONTROL_REQUEST_BYTES: usize = 4096;
 pub enum ControlRequest {
     Status,
     RequestPairingCode,
+    CreateInvitation { employee_id: Option<String> },
+    RevokeEmployee { employee_id: String },
     Shutdown,
 }
 
@@ -37,6 +39,10 @@ pub struct ControlResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub employee_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
 
@@ -49,6 +55,8 @@ impl ControlResponse {
             desktop_managed: Some(desktop_managed),
             gateway_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
             code: None,
+            employee_id: None,
+            expires_at: None,
             error: None,
         }
     }
@@ -61,6 +69,8 @@ impl ControlResponse {
             desktop_managed: None,
             gateway_version: None,
             code: Some(code),
+            employee_id: None,
+            expires_at: None,
             error: None,
         }
     }
@@ -73,6 +83,8 @@ impl ControlResponse {
             desktop_managed: None,
             gateway_version: None,
             code: None,
+            employee_id: None,
+            expires_at: None,
             error: None,
         }
     }
@@ -85,9 +97,16 @@ impl ControlResponse {
             desktop_managed: None,
             gateway_version: None,
             code: None,
+            employee_id: None,
+            expires_at: None,
             error: Some(message.into()),
         }
     }
+}
+
+enum Enrollment {
+    Local(Arc<PairingGuard>),
+    Shared(Arc<EmployeeSessions>),
 }
 
 pub struct ControlServer {
@@ -119,14 +138,53 @@ impl ControlServer {
         gateway_addr: watch::Receiver<Option<SocketAddr>>,
         shutdown: watch::Sender<bool>,
     ) -> Result<Self> {
+        Self::start_with(
+            temp_root,
+            Enrollment::Local(pairing),
+            desktop_managed,
+            gateway_addr,
+            shutdown,
+        )
+        .await
+    }
+
+    pub(crate) async fn start_shared(
+        config_dir: &Path,
+        sessions: Arc<EmployeeSessions>,
+        gateway_addr: watch::Receiver<Option<SocketAddr>>,
+        shutdown: watch::Sender<bool>,
+    ) -> Result<Self> {
+        Self::start_with(
+            config_dir,
+            Enrollment::Shared(sessions),
+            false,
+            gateway_addr,
+            shutdown,
+        )
+        .await
+    }
+
+    async fn start_with(
+        temp_root: &Path,
+        enrollment: Enrollment,
+        desktop_managed: bool,
+        gateway_addr: watch::Receiver<Option<SocketAddr>>,
+        shutdown: watch::Sender<bool>,
+    ) -> Result<Self> {
         let directory = ensure_control_directory(temp_root)?;
         let socket_path = directory.join("control.sock");
         let listener = bind_control_socket(&socket_path).await?;
         let cleanup_path = socket_path.clone();
         let task = tokio::spawn(async move {
             let _cleanup = SocketCleanup(cleanup_path);
-            serve_control_requests(listener, pairing, desktop_managed, gateway_addr, shutdown)
-                .await;
+            serve_control_requests(
+                listener,
+                enrollment,
+                desktop_managed,
+                gateway_addr,
+                shutdown,
+            )
+            .await;
         });
 
         Ok(Self { socket_path, task })
@@ -256,7 +314,7 @@ fn effective_uid() -> u32 {
 
 async fn serve_control_requests(
     listener: UnixListener,
-    pairing: Arc<PairingGuard>,
+    enrollment: Enrollment,
     desktop_managed: bool,
     gateway_addr: watch::Receiver<Option<SocketAddr>>,
     shutdown: watch::Sender<bool>,
@@ -275,7 +333,7 @@ async fn serve_control_requests(
                 };
                 let response = handle_request(
                     stream,
-                    &pairing,
+                    &enrollment,
                     desktop_managed,
                     &gateway_addr,
                     &shutdown,
@@ -290,11 +348,19 @@ async fn serve_control_requests(
 
 async fn handle_request(
     mut stream: UnixStream,
-    pairing: &PairingGuard,
+    enrollment: &Enrollment,
     desktop_managed: bool,
     gateway_addr: &watch::Receiver<Option<SocketAddr>>,
     shutdown: &watch::Sender<bool>,
 ) -> Result<()> {
+    anyhow::ensure!(
+        stream
+            .peer_cred()
+            .context("inspect daemon control peer credentials")?
+            .uid()
+            == effective_uid(),
+        "daemon control peer is not the originating account"
+    );
     let Some(request) = read_control_request(&mut stream).await? else {
         write_response(
             &mut stream,
@@ -316,13 +382,56 @@ async fn handle_request(
                 false,
             )
         }
-        ControlRequest::RequestPairingCode => match pairing.request_pairing_code() {
-            Some(code) => (ControlResponse::pairing_code(code), false),
-            None => (
-                ControlResponse::error("pairing is disabled for this daemon"),
-                false,
-            ),
-        },
+        ControlRequest::RequestPairingCode => {
+            let response = match enrollment {
+                Enrollment::Local(pairing) => match pairing.request_pairing_code() {
+                    Some(code) => ControlResponse::pairing_code(code),
+                    None => ControlResponse::error("pairing is disabled for this daemon"),
+                },
+                Enrollment::Shared(_) => {
+                    ControlResponse::error("shared enrollment requires an employee invitation")
+                }
+            };
+            (response, false)
+        }
+        ControlRequest::CreateInvitation { employee_id } => {
+            let response = match enrollment {
+                Enrollment::Shared(sessions) => match sessions.invite(employee_id.as_deref()) {
+                    Ok(Some(invite)) => ControlResponse {
+                        employee_id: Some(invite.employee_id),
+                        expires_at: Some(invite.expires_at),
+                        ..ControlResponse::pairing_code(invite.code)
+                    },
+                    Ok(None) => ControlResponse::error("employee does not exist or is revoked"),
+                    Err(error) => {
+                        tracing::error!(%error, "failed to create employee invitation");
+                        ControlResponse::error("failed to create employee invitation")
+                    }
+                },
+                Enrollment::Local(_) => {
+                    ControlResponse::error("employee enrollment is disabled for this daemon")
+                }
+            };
+            (response, false)
+        }
+        ControlRequest::RevokeEmployee { employee_id } => {
+            let response = match enrollment {
+                Enrollment::Shared(sessions) => match sessions.revoke(&employee_id) {
+                    Ok(true) => ControlResponse::acknowledged(),
+                    Ok(false) => {
+                        ControlResponse::error("employee does not exist or is already revoked")
+                    }
+                    Err(error) => {
+                        tracing::error!(%error, "failed to revoke employee");
+                        ControlResponse::error("failed to revoke employee")
+                    }
+                },
+                Enrollment::Local(_) => {
+                    ControlResponse::error("employee enrollment is disabled for this daemon")
+                }
+            };
+            (response, false)
+        }
         ControlRequest::Shutdown => (ControlResponse::acknowledged(), true),
     };
 
@@ -377,7 +486,15 @@ fn api_base_url(address: SocketAddr) -> String {
     format!("http://{host}:{}", address.port())
 }
 
-#[cfg(test)]
+/// Send a request to the originating user's shared-daemon control socket.
+pub async fn request_shared(config_dir: &Path, control: ControlRequest) -> Result<ControlResponse> {
+    let path = ensure_control_directory(config_dir)?.join("control.sock");
+    verify_owned_socket(&path).context("shared gloamyd control socket unavailable")?;
+    tokio::time::timeout(std::time::Duration::from_secs(5), request(&path, control))
+        .await
+        .context("shared gloamyd did not respond")?
+}
+
 async fn request(path: &Path, request: ControlRequest) -> Result<ControlResponse> {
     let mut stream = UnixStream::connect(path).await?;
     let mut bytes = serde_json::to_vec(&request)?;

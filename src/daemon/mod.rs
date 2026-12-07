@@ -10,6 +10,7 @@ use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
 
 pub mod control;
+pub mod shared;
 
 const STATUS_FLUSH_SECONDS: u64 = 5;
 

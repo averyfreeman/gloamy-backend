@@ -1,80 +1,24 @@
-# Gloamy Backend — Reference OpenAPI Specification (`docs/openapi.json`)
+# Gloamy Gateway OpenAPI contract
 
-- **Baseline Spec:** [`docs/openapi.json`](./openapi.json) (OpenAPI `3.1.0`, API v`0.2.2`)
-- **Coverage:** 19 paths / 22 operations
-- **Regenerate Spec:** `gloamy openapi > docs/openapi.json`
+`src/gateway/openapi.rs` builds the canonical OpenAPI 3.1 document. The local daemon publishes the same document at `GET /api/openapi.json`. The shared enrollment preview projects the supported enrollment operations from this document and requires explicit employee session authentication. The shared preview does not currently mount the full set of product routes.
 
-## Architecture & Consumer Parity Diagram
-
-Solid arrows (`-->`) denote implemented endpoints/consumers; dashed arrows (`-.->`) denote planned or unimplemented consumers.
-
-```mermaid
-flowchart LR
-    D["gloamy-backend Daemon\n(Axum Gateway :42617)"]
-    EP_AUTH["Auth & Pairing\n/pair, /api/auth/*"]
-    EP_CHAT["Chat & Stream\n/api/chat, /ws/chat, /api/history, /api/session/&#123;id&#125;"]
-    EP_OBS["Status, Cost & Events\n/health, /api/status, /api/cost*, /api/events"]
-    EP_CFG["Config, Memory & Cron\n/api/config, /api/memory*, /api/cron*"]
-    EP_SPEC["Schema Discovery\n/api/openapi.json"]
-
-    W["gloamy-frontend-web\n(Vue 3 SPA)"]
-    DT["gloamy-frontend-desktop\n(Tauri 2 + 4 IPC cmds)"]
-    M["gloamy-mobile-client\n(Android + iOS)"]
-    CLI["gloamy-cli\n(Planned Remote Client)"]
-
-    D --> EP_AUTH
-    D --> EP_CHAT
-    D --> EP_OBS
-    D --> EP_CFG
-    D --> EP_SPEC
-
-    EP_AUTH -->|"/pair"| W
-    EP_AUTH -.->|"/api/auth/* missing"| W
-    EP_CHAT -->|"/api/chat, /api/history, /api/session"| W
-    EP_CHAT -.->|"/ws/chat missing"| W
-    EP_OBS --> W
-    EP_CFG --> W
-    EP_SPEC -.->|"missing"| W
-
-    EP_AUTH --> DT
-    EP_CHAT --> DT
-    EP_OBS --> DT
-    EP_CFG --> DT
-
-    EP_AUTH -.->|"M1 planned"| M
-    EP_CHAT -.->|"M2-M3 planned"| M
-    EP_OBS -.->|"M4 planned"| M
-    EP_CFG -.->|"M5 planned"| M
-
-    EP_AUTH -.->|"planned"| CLI
-    EP_CHAT -.->|"planned"| CLI
-    EP_OBS -.->|"planned"| CLI
-    EP_CFG -.->|"planned"| CLI
+```sh
+cargo run --locked -p gloamyd -- openapi > docs/openapi.json
+cargo test --locked --lib gateway::openapi --quiet
 ```
 
-## Endpoint Parity Matrix
+The checked-in snapshot covers 46 explicit method and path pairs. Stable operation IDs identify operations in client bindings and the parity matrix. The route contract test compares explicit Axum declarations against the generated method/path inventory, including multi-method registrations. Root catch-all responses and the private Unix owner-control socket are outside the published HTTP contract.
 
-| Endpoint | Summary | Web UI | Desktop UI | Mobile (Android/iOS) | Remote CLI (`gloamy-cli`) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `POST /api/auth/login` | Handshake login via X-Pairing-Code or Bearer token; returns scoped session token and Set-Cookie | missing | missing | planned (M1) | planned (`gloamy-cli`) |
-| `POST /api/auth/logout` | Revoke active session token and clear session cookie | missing | missing | planned (M1) | planned (`gloamy-cli`) |
-| `GET /api/auth/session` | Inspect current authenticated session | missing | missing | planned (M1) | planned (`gloamy-cli`) |
-| `POST /api/chat` | Send a single-turn chat prompt to the agent | implemented | via embedded web UI | planned (M2) | planned (`gloamy-cli`) |
-| `GET /api/config` | Get sanitized runtime config | implemented | via embedded web UI | planned (M5) | planned (`gloamy-cli`) |
-| `PUT /api/config` | Update runtime config | implemented | via embedded web UI | planned (M5) | planned (`gloamy-cli`) |
-| `GET /api/cost` | Usage & cost summary | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `GET /api/cost/timeline` | Cost timeline series | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `GET /api/cron` | List scheduled jobs | implemented | via embedded web UI | planned (M5) | planned (`gloamy-cli`) |
-| `POST /api/cron` | Create a scheduled job | implemented | via embedded web UI | planned (M5) | planned (`gloamy-cli`) |
-| `DELETE /api/cron/{id}` | Delete a scheduled job | implemented | via embedded web UI | planned (M5) | planned (`gloamy-cli`) |
-| `GET /api/events` | Opt-in SSE observability stream (pass ?observability=off to suppress) | implemented | via embedded web UI | planned (M2-diag) | planned (`gloamy-cli`) |
-| `GET /api/history` | List recent conversation threads | implemented | via embedded web UI | planned (M3) | planned (`gloamy-cli`) |
-| `GET /api/memory` | List memory entries | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `POST /api/memory` | Store a memory entry | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `DELETE /api/memory/{key}` | Delete a memory entry by key | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `GET /api/openapi.json` | OpenAPI 3.1 specification document | missing | missing | planned (tooling) | planned (`gloamy-cli`) |
-| `GET /api/session/{thread_id}` | Fetch messages for a specific thread | implemented | via embedded web UI | planned (M3) | planned (`gloamy-cli`) |
-| `GET /api/status` | Runtime & provider status | implemented | via embedded web UI | planned (M4) | planned (`gloamy-cli`) |
-| `GET /health` | Liveness & pairing status | implemented | via embedded web UI | planned (M1) | planned (`gloamy-cli`) |
-| `POST /pair` | Exchange one-time 6-digit pairing code for a persistent bearer token | implemented | via embedded web UI | planned (M1) | planned (`gloamy-cli`) |
-| `GET /ws/chat` | WebSocket bidirectional chat stream (auth via ?token=, Bearer header, or session cookie) | missing | missing | planned (M2) | planned (`gloamy-cli`) |
+## Client parity
+
+| Surface | Thin CLI | Web and desktop UI | Shared enrollment preview |
+| --- | --- | --- | --- |
+| Health and authentication | Bounded login, status and logout. Legacy pairing still available. | Web and desktop have existing pairing flows. Shared employee enrollment UI is pending. | Host-issued employee invitation, durable device sessions, status and revocation. |
+| Chat and conversations | WebSocket with HTTP fallback for new turns. HTTP for an explicit conversation ID. | Cowork uses HTTP and restores session history. Its progress uses gateway observability SSE. | Employee-owned chat and event delivery are pending. |
+| Config | Read the sanitized wrapper and replace complete TOML with `config set --file FILE` or `--file -`. | Read the same wrapper and send TOML on save. Typed revisioned fields are pending. | Admin config routes are outside the enrollment preview. |
+| Models and integrations | Product setup bindings still pending. | Codex OAuth setup and model selection are available in the local UI. | Provider operations are pending. |
+| Operations | Thin CLI covers selected costs, memory and schedule commands. | The web UI also shows diagnostics, logs, skills and tools. | These routes require scope-aware authorization before enablement. |
+
+The chat request accepts canonical `session_id` and the legacy `thread_id` alias. Use a single field per request. Continue to check contracts and operation coverage against pinned web, desktop, and mobile clients before release. Mobile currently has contract snapshots and a roadmap.
+
+WebSocket upgrade metadata appears in OpenAPI. Bidirectional message behavior still needs a transport-specific frame contract. SSE observability is distinct from the employee-scoped chat stream. Incoming channel webhooks use their adapter's configured authentication and are part of the local gateway inventory.
