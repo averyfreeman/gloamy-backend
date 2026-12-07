@@ -2068,7 +2068,7 @@ dependencies = [
 
 [[package]]
 name = "gloamy"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "async-imap",
@@ -2154,7 +2154,7 @@ dependencies = [
 
 [[package]]
 name = "gloamy-cli"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2170,7 +2170,7 @@ dependencies = [
 
 [[package]]
 name = "gloamy-protocol"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2180,7 +2180,7 @@ dependencies = [
 
 [[package]]
 name = "gloamyd"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",

@@ -9,7 +9,7 @@ resolver = "2"
 
 [package]
 name = "gloamy"
-version = "0.3.4"
+version = "0.4.0"
 edition = "2024"
 authors = ["iBz-04", "averyfreeman"]
 license = "MIT OR Apache-2.0"
