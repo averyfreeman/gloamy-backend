@@ -68,7 +68,6 @@ Operational notes:
 
 - Marker parsing applies to user-role messages before provider calls.
 - Provider capability is enforced at runtime: if the selected provider does not support vision, the request fails with a structured capability error (`capability=vision`).
-- Linq webhook `media` parts with `image/*` MIME type are automatically converted to this marker format.
 
 ## Channel Matrix
 
@@ -113,7 +112,6 @@ If `[channels_config.matrix]`, `[channels_config.lark]`, or `[channels_config.fe
 | Feishu | websocket (default) or webhook | Webhook mode only |
 | DingTalk | stream mode | No |
 | QQ | bot gateway | No |
-| Linq | webhook (`/linq`) | Yes (public HTTPS callback) |
 | iMessage | local integration | No |
 | Nostr | relay websocket (NIP-04 / NIP-17) | No |
 
@@ -132,7 +130,7 @@ Field names differ by channel:
 - `allowed_users` (Telegram/Discord/Slack/Mattermost/Matrix/IRC/Lark/Feishu/DingTalk/QQ/Nextcloud Talk)
 - `allowed_from` (Signal)
 - `allowed_numbers` (WhatsApp)
-- `allowed_senders` (Email/Linq)
+- `allowed_senders` (Email)
 - `allowed_contacts` (iMessage)
 - `allowed_pubkeys` (Nostr)
 
@@ -415,50 +413,9 @@ Notes:
 - `GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides config secret.
 - See [nextcloud-talk-setup.md](./nextcloud-talk-setup.md) for a full runbook.
 
-### 4.16 Linq
+### Retired adapters
 
-```toml
-[channels_config.linq]
-api_token = "linq-partner-api-token"
-from_phone = "+15551234567"
-signing_secret = "optional-webhook-signing-secret"  # optional but recommended
-allowed_senders = ["*"]
-```
-
-Notes:
-
-- Linq uses the Partner V3 API for iMessage, RCS, and SMS.
-- Inbound webhook endpoint: `POST /linq`.
-- Signature verification uses `X-Webhook-Signature` (HMAC-SHA256) and `X-Webhook-Timestamp`.
-- If `signing_secret` is set, invalid or stale (>300s) signatures are rejected.
-- `GLOAMY_LINQ_SIGNING_SECRET` overrides config secret.
-- `allowed_senders` uses E.164 phone number format (e.g. `+1234567890`).
-
-### 4.18 WATI (WhatsApp Team Inbox)
-
-```toml
-[channels_config.wati]
-api_token = "wati-api-token"
-api_url = "https://live-mt-server.wati.io"  # Or your WATI server URL
-tenant_id = "optional-tenant-id"            # For multi-tenant setups
-allowed_numbers = ["*"]
-```
-
-**Configuration:**
-
-| Key | Required | Description |
-|-----|----------|-------------|
-| `api_token` | Yes | WATI API authentication token |
-| `api_url` | Yes | WATI API base URL |
-| `tenant_id` | No | Tenant identifier for multi-tenant accounts |
-| `allowed_numbers` | Recommended | Allowed sender phone numbers (`[]` = deny all, `"*"` = allow all) |
-
-Notes:
-
-- WATI provides a WhatsApp Business API with team collaboration features.
-- Similar to WhatsApp Cloud API but WATI-specific endpoints and features.
-- Webhook endpoint: `POST /wati`.
-- Phone numbers should be in E.164 format (e.g., `+1234567890`).
+The daemon preserves former Linq and WATI tables for config compatibility and logs a notice when it finds them. Those adapters no longer start or receive webhooks. See the [Linq archive](../deprecated/linq/README.md) and [WATI archive](../deprecated/wati/README.md). The direct Meta Cloud API and WhatsApp Web configurations are still supported.
 
 ### 4.19 ClawdTalk
 

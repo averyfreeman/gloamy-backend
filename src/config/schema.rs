@@ -2586,9 +2586,9 @@ pub struct ChannelsConfig {
     pub signal: Option<SignalConfig>,
     /// WhatsApp channel configuration (Cloud API or Web mode).
     pub whatsapp: Option<WhatsAppConfig>,
-    /// Linq Partner API channel configuration.
+    /// Retired Linq configuration. Preserved for reading and editing older files.
     pub linq: Option<LinqConfig>,
-    /// WATI WhatsApp Business API channel configuration.
+    /// Retired WATI configuration. Preserved for reading and editing older files.
     pub wati: Option<WatiConfig>,
     /// Nextcloud Talk bot channel configuration.
     pub nextcloud_talk: Option<NextcloudTalkConfig>,
@@ -2652,14 +2652,6 @@ impl ChannelsConfig {
             (
                 Box::new(ConfigWrapper::new(&self.whatsapp)),
                 self.whatsapp.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.linq)),
-                self.linq.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.wati)),
-                self.wati.is_some(),
             ),
             (
                 Box::new(ConfigWrapper::new(&self.nextcloud_talk)),
@@ -4124,6 +4116,16 @@ impl Config {
             }
             // Set computed paths that are skipped during serialization
             config.config_path = config_path.clone();
+            if config.channels_config.linq.is_some() {
+                tracing::warn!(
+                    "[channels_config.linq] is retired and will not start. See deprecated/linq/README.md."
+                );
+            }
+            if config.channels_config.wati.is_some() {
+                tracing::warn!(
+                    "[channels_config.wati] is retired and will not start. See deprecated/wati/README.md."
+                );
+            }
             config.workspace_dir = workspace_dir;
             let store = crate::security::SecretStore::new(&gloamy_dir, config.secrets.encrypt);
             decrypt_optional_secret(&store, &mut config.api_key, "config.api_key")?;

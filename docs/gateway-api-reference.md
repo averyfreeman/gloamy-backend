@@ -366,9 +366,7 @@ Channel webhooks receive events at:
 | Discord | `POST /discord` |
 | Slack | `POST /slack` |
 | WhatsApp | `POST /whatsapp` |
-| Linq | `POST /linq` |
 | Nextcloud Talk | `POST /nextcloud-talk` |
-| WATI | `POST /wati` |
 
 ---
 

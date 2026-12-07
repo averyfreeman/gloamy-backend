@@ -222,6 +222,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn retired_channel_webhooks_are_absent_from_the_product_contract() {
+        let spec = openapi_document();
+        for path in ["/linq", "/wati"] {
+            assert!(
+                spec["paths"].get(path).is_none(),
+                "{path} remains in the contract"
+            );
+        }
+    }
+
+    #[test]
     fn publishes_the_read_only_office_profile() {
         let doc = openapi_document();
         assert_eq!(

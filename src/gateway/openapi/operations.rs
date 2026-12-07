@@ -454,8 +454,6 @@ fn extend_channel_operations(paths: &mut Value) {
             "handleWhatsAppMessage",
             "Receive a Meta WhatsApp webhook",
         ),
-        ("/linq", "handleLinqMessage", "Receive a Linq webhook"),
-        ("/wati", "handleWatiMessage", "Receive a WATI webhook"),
         (
             "/nextcloud-talk",
             "handleNextcloudTalkMessage",
@@ -472,22 +470,15 @@ fn extend_channel_operations(paths: &mut Value) {
             }
         });
     }
-    for (path, id, parameters) in [
-        (
-            "/whatsapp",
-            "verifyWhatsAppWebhook",
-            vec![
-                query_string("hub.mode"),
-                query_string("hub.verify_token"),
-                query_string("hub.challenge"),
-            ],
-        ),
-        (
-            "/wati",
-            "verifyWatiWebhook",
-            vec![query_string("hub.challenge")],
-        ),
-    ] {
+    for (path, id, parameters) in [(
+        "/whatsapp",
+        "verifyWhatsAppWebhook",
+        vec![
+            query_string("hub.mode"),
+            query_string("hub.verify_token"),
+            query_string("hub.challenge"),
+        ],
+    )] {
         paths[path]["get"] = json!({
             "operationId": id, "summary": "Verify channel webhook registration",
             "security": [],
