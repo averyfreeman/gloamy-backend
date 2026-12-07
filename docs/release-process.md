@@ -32,7 +32,7 @@ Release automation currently lives in:
 - Guardrails enforced by workflow:
   - input must be semver `X.Y.Z`
   - `Cargo.toml` version must exactly match input version
-  - stable tag `vX.Y.Z` must not already exist on origin
+  - normal promotion requires a new tag and builds from the validated commit on main
   - `docker_only: true` is allowed only for an existing stable tag and release
 - Output:
   - stable GitHub release (`vX.Y.Z`) with build artifacts and `SHA256SUMS`
@@ -71,7 +71,8 @@ If stable promotion fails:
 
 1. Fix the issue on `main`.
 2. Re-run `Promote Release` with the same target version if no tag was created.
-3. If the stable GitHub Release was published but Docker publication failed, dispatch `Promote Release` with the same version and `docker_only: true`. This validates the existing stable release and retries only the Docker image job.
+3. If a stable tag exists and the GitHub Release is missing, dispatch `Promote Release` with `version=X.Y.Z` and `assets_only: true`. It builds from the existing tag, publishes all three checksummed archives, and leaves Docker tags alone. If a draft remains from a failed upload, inspect it before retrying.
+4. If the stable GitHub Release was published but Docker publication failed, dispatch `Promote Release` with the same version and `docker_only: true`. This validates the existing stable release and retries only the Docker image job.
 
 ## Operational Notes
 

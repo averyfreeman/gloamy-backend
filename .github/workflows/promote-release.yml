@@ -7,6 +7,11 @@ on:
         description: "Stable version to release (e.g. 0.2.0)"
         required: true
         type: string
+      assets_only:
+        description: "Publish missing binaries from an existing stable tag"
+        required: false
+        default: false
+        type: boolean
       docker_only:
         description: "Retry Docker publication for an existing stable release"
         required: false
@@ -32,52 +37,61 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      source_sha: ${{ steps.check.outputs.source_sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validate semver and Cargo.toml match
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve and validate source commit
         id: check
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          ASSETS_ONLY: ${{ inputs.assets_only }}
+          DOCKER_ONLY: ${{ inputs.docker_only }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          input_version="${{ inputs.version }}"
-          docker_only="${{ inputs.docker_only }}"
-          cargo_version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
-
-          if [[ ! "$input_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must be semver (X.Y.Z). Got: ${input_version}"
+          if [[ ! "$INPUT_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a stable SemVer version (X.Y.Z)."
             exit 1
           fi
-
-          if [[ "$cargo_version" != "$input_version" ]]; then
-            echo "::error::Cargo.toml version (${cargo_version}) does not match input (${input_version}). Bump Cargo.toml first."
+          if [[ "$ASSETS_ONLY" == true && "$DOCKER_ONLY" == true ]]; then
+            echo "::error::Choose assets-only or Docker-only, not both."
             exit 1
           fi
-
-          tag="v${input_version}"
-          tag_exists=false
-          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            tag_exists=true
+          tag="v$INPUT_VERSION"
+          tag_ref="refs/tags/$tag"
+          source_sha="$GITHUB_SHA"
+          if [[ "$ASSETS_ONLY" == true || "$DOCKER_ONLY" == true ]]; then
+            source_sha=$(git rev-parse --verify "$tag_ref^{commit}") || {
+              echo "::error::Recovery requires the existing $tag tag."
+              exit 1
+            }
+          elif git show-ref --verify --quiet "$tag_ref"; then
+            echo "::error::$tag already exists. Use the appropriate recovery mode."
+            exit 1
           fi
-
-          if [[ "${docker_only}" == "true" ]]; then
-            if [[ "${tag_exists}" != "true" ]]; then
-              echo "::error::Docker-only retry requires an existing stable tag (${tag})."
+          if ! git merge-base --is-ancestor "$source_sha" origin/main; then
+            echo "::error::The release source must be merged to main."
+            exit 1
+          fi
+          cargo_version=$(git show "$source_sha:Cargo.toml" | sed -n 's/^version = "\([^"]*\)"/\1/p')
+          if [[ "$cargo_version" != "$INPUT_VERSION" ]]; then
+            echo "::error::Source Cargo.toml version ($cargo_version) differs from $INPUT_VERSION."
+            exit 1
+          fi
+          if [[ "$DOCKER_ONLY" == true ]]; then
+            release=$(gh release view "$tag" --json isPrerelease,isDraft --jq '.isPrerelease or .isDraft')
+            if [[ "$release" != false ]]; then
+              echo "::error::Docker-only retry requires a published stable release."
               exit 1
             fi
-
-            is_prerelease=$(gh release view "${tag}" --json isPrerelease --jq '.isPrerelease')
-            if [[ "${is_prerelease}" != "false" ]]; then
-              echo "::error::Docker-only retry requires a published stable release (${tag})."
-              exit 1
-            fi
-          elif [[ "${tag_exists}" == "true" ]]; then
-            echo "::error::Tag ${tag} already exists."
-            exit 1
           fi
-
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "Building $tag from $source_sha"
 
   build:
     name: Build ${{ matrix.target }}
@@ -91,50 +105,42 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact: gloamy
-            ext: tar.gz
-          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            artifact: gloamy
-            ext: tar.gz
-            cross_compiler: gcc-aarch64-linux-gnu
-            linker_env: CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER
-            linker: aarch64-linux-gnu-gcc
-          - os: macos-15-intel
+          - os: macos-15
             target: aarch64-apple-darwin
-            artifact: gloamy
-            ext: tar.gz
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.source_sha }}
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.99.1
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
 
-      - name: Install cross compiler
-        if: matrix.cross_compiler
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ${{ matrix.cross_compiler }}
-
-      - name: Build release
+      - name: Build, verify, and package release
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
         run: |
-          if [ -n "${{ matrix.linker_env || '' }}" ] && [ -n "${{ matrix.linker || '' }}" ]; then
-            export "${{ matrix.linker_env }}=${{ matrix.linker }}"
-          fi
-          cargo build --release --locked --target ${{ matrix.target }} --features whatsapp-web
-
-      - name: Package release artifact
-        run: |
-          cd target/${{ matrix.target }}/release
-          tar czf ../../../gloamy-${{ matrix.target }}.${{ matrix.ext }} ${{ matrix.artifact }}
+          set -euo pipefail
+          cargo build --release --locked --target "$TARGET" \
+            -p gloamy -p gloamyd -p gloamy-cli --features gloamy/whatsapp-web
+          bin_dir="target/$TARGET/release"
+          for bin in gloamy gloamyd gloamy-cli; do
+            version=$("$bin_dir/$bin" --version)
+            [[ "${version##* }" == "$RELEASE_VERSION" ]]
+          done
+          "$bin_dir/gloamyd" openapi | python3 -c 'import json, sys; assert json.load(sys.stdin) == json.load(open("docs/openapi.json"))'
+          tar -czf "gloamy-$TARGET.tar.gz" -C "$bin_dir" gloamy gloamyd gloamy-cli
 
       - uses: actions/upload-artifact@v4
         with:
           name: gloamy-${{ matrix.target }}
-          path: gloamy-${{ matrix.target }}.${{ matrix.ext }}
+          path: gloamy-${{ matrix.target }}.tar.gz
           retention-days: 14
 
   publish:
@@ -143,40 +149,49 @@ jobs:
     needs: [validate, build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: gloamy-*
+          merge-multiple: true
 
-      - name: Generate checksums
-        run: |
-          cd artifacts
-          find . -type f -name '*.tar.gz' -exec sha256sum {} + | sed 's|  \./[^/]*/|  |' > SHA256SUMS
-          cat SHA256SUMS
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.validate.outputs.tag }}
-          name: ${{ needs.validate.outputs.tag }}
-          prerelease: false
-          generate_release_notes: true
-          files: |
-            artifacts/**/*
+      - name: Verify archives and publish stable release
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          SOURCE_SHA: ${{ needs.validate.outputs.source_sha }}
+          ASSETS_ONLY: ${{ inputs.assets_only }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          archives=(
+            gloamy-aarch64-apple-darwin.tar.gz
+            gloamy-aarch64-unknown-linux-gnu.tar.gz
+            gloamy-x86_64-unknown-linux-gnu.tar.gz
+          )
+          sha256sum "${archives[@]}" > SHA256SUMS
+          flags=(--target "$SOURCE_SHA")
+          if [[ "$ASSETS_ONLY" == true ]]; then
+            remote_sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            [[ "$remote_sha" == "$SOURCE_SHA" ]]
+            flags=(--verify-tag)
+          fi
+          gh release create "$TAG" "${archives[@]}" SHA256SUMS "${flags[@]}" \
+            --title "$TAG" --generate-notes --draft
+          gh release edit "$TAG" --draft=false
 
   docker:
     name: Push Docker Image
-    needs: [validate, build]
-    if: ${{ always() && needs.validate.result == 'success' && (inputs.docker_only || needs.build.result == 'success') }}
+    needs: [validate, publish]
+    if: ${{ always() && !inputs.assets_only && needs.validate.result == 'success' && (inputs.docker_only || needs.publish.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.validate.outputs.source_sha }}
 
       - uses: docker/setup-buildx-action@v3
 
