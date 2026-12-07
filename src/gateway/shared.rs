@@ -1,7 +1,11 @@
 //! Employee enrollment and text chat API for the shared daemon.
 
 use super::auth::{AuthLoginRequest, extract_request_token};
-use crate::{config::Config, security::employee_sessions::EmployeeSessions};
+use crate::{
+    auth::codex_setup::CodexOAuthSetup,
+    config::Config,
+    security::{employee_sessions::EmployeeSessions, owner_access::OwnerAccess},
+};
 use axum::{
     Json, Router,
     extract::{Request, State},
@@ -14,10 +18,17 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 mod chat;
+mod codex;
+mod openai_api;
+mod owner;
 
 #[derive(Clone)]
 struct SharedState {
     sessions: Arc<EmployeeSessions>,
+    owner_access: Arc<OwnerAccess>,
+    config: Arc<parking_lot::Mutex<Config>>,
+    config_update_lock: Arc<tokio::sync::Mutex<()>>,
+    codex_setup: Arc<CodexOAuthSetup>,
     chat: Arc<chat::SharedChat>,
 }
 
@@ -27,18 +38,37 @@ const LOGIN: &str = "/api/auth/login";
 const SESSION: &str = "/api/auth/session";
 const STATUS: &str = "/api/status";
 const LOGOUT: &str = "/api/auth/logout";
+const OWNER_EXCHANGE: &str = "/api/auth/owner/exchange";
+const OWNER_SESSION: &str = "/api/auth/owner/session";
+const OWNER_LOGOUT: &str = "/api/auth/owner/logout";
+const INTEGRATIONS: &str = "/api/integrations";
+const OPENAI_API_CREDENTIAL: &str = "/api/integrations/openai-api/credential";
+const CODEX_OAUTH: &str = "/api/integrations/openai-codex/oauth";
+const CODEX_FLOW: &str = "/api/integrations/openai-codex/oauth/{id}";
+const CODEX_MODELS: &str = "/api/integrations/openai-codex/models";
+const CODEX_MODEL: &str = "/api/integrations/openai-codex/model";
 const CHAT: &str = "/api/chat";
 const HISTORY: &str = "/api/history";
 const THREAD: &str = "/api/session/{thread_id}";
 
-pub(crate) fn router(sessions: Arc<EmployeeSessions>, config: Config) -> Router {
+pub(crate) fn router(
+    sessions: Arc<EmployeeSessions>,
+    owner_access: Arc<OwnerAccess>,
+    config: Config,
+) -> Router {
+    let config = Arc::new(parking_lot::Mutex::new(config));
     let workspaces = config
+        .lock()
         .config_path
         .with_file_name("employee-sessions")
         .join("workspaces");
     let state = SharedState {
         sessions,
-        chat: Arc::new(chat::SharedChat::new(config, workspaces)),
+        owner_access,
+        chat: Arc::new(chat::SharedChat::new(config.clone(), workspaces)),
+        config,
+        config_update_lock: Arc::new(tokio::sync::Mutex::new(())),
+        codex_setup: Arc::new(CodexOAuthSetup::new()),
     };
     Router::new()
         .route(
@@ -54,6 +84,20 @@ pub(crate) fn router(sessions: Arc<EmployeeSessions>, config: Config) -> Router 
         .route(SESSION, get(session))
         .route(STATUS, get(session))
         .route(LOGOUT, post(logout))
+        .route(OWNER_EXCHANGE, post(owner::exchange))
+        .route(OWNER_SESSION, get(owner::session))
+        .route(OWNER_LOGOUT, post(owner::logout))
+        .route(INTEGRATIONS, get(owner::integrations))
+        .route(
+            OPENAI_API_CREDENTIAL,
+            get(openai_api::get)
+                .put(openai_api::put)
+                .delete(openai_api::delete),
+        )
+        .route(CODEX_OAUTH, post(codex::start))
+        .route(CODEX_FLOW, get(codex::inspect).delete(codex::cancel))
+        .route(CODEX_MODELS, get(codex::models))
+        .route(CODEX_MODEL, post(codex::apply_model))
         .route(CHAT, post(chat::send))
         .route(HISTORY, get(chat::history))
         .route(THREAD, get(chat::thread))
@@ -74,7 +118,24 @@ fn openapi() -> Value {
     if let Some(paths) = document["paths"].as_object_mut() {
         paths.retain(|path, _| {
             [
-                HEALTH, OPENAPI, LOGIN, SESSION, STATUS, LOGOUT, CHAT, HISTORY, THREAD,
+                HEALTH,
+                OPENAPI,
+                LOGIN,
+                SESSION,
+                STATUS,
+                LOGOUT,
+                OWNER_EXCHANGE,
+                OWNER_SESSION,
+                OWNER_LOGOUT,
+                INTEGRATIONS,
+                OPENAI_API_CREDENTIAL,
+                CODEX_OAUTH,
+                CODEX_FLOW,
+                CODEX_MODELS,
+                CODEX_MODEL,
+                CHAT,
+                HISTORY,
+                THREAD,
             ]
             .contains(&path.as_str())
         });
@@ -92,6 +153,20 @@ fn openapi() -> Value {
         chat["responses"]["504"] = json!({ "description": "Model request timed out" });
         paths[HISTORY]["get"]["summary"] = json!("List the paired employee's conversations");
         paths[THREAD]["get"]["summary"] = json!("Read a conversation owned by the paired employee");
+        for (path, method) in [
+            (OPENAI_API_CREDENTIAL, "get"),
+            (OPENAI_API_CREDENTIAL, "put"),
+            (OPENAI_API_CREDENTIAL, "delete"),
+            (CODEX_OAUTH, "post"),
+            (CODEX_FLOW, "get"),
+            (CODEX_FLOW, "delete"),
+            (CODEX_MODELS, "get"),
+            (CODEX_MODEL, "post"),
+            (OWNER_SESSION, "get"),
+            (OWNER_LOGOUT, "post"),
+        ] {
+            paths[path][method]["security"] = json!([{ "ownerBearerAuth": [] }]);
+        }
     }
     let schemas = &mut document["components"]["schemas"];
     for name in ["LoginResponse", "SessionResponse"] {
@@ -206,4 +281,40 @@ fn storage_error(error: anyhow::Error) -> Response {
         Json(json!({ "error": "employee session store unavailable" })),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_openapi_publishes_owner_scoped_codex_routes_only() {
+        let document = openapi();
+        let paths = document["paths"].as_object().unwrap();
+        let owner_security = json!([{ "ownerBearerAuth": [] }]);
+
+        assert!(paths.contains_key(OWNER_EXCHANGE));
+        assert_eq!(paths[OWNER_EXCHANGE]["post"]["security"], json!([]));
+        assert_eq!(paths[OWNER_SESSION]["get"]["security"], owner_security);
+        assert_eq!(paths[OWNER_LOGOUT]["post"]["security"], owner_security);
+        assert_eq!(
+            paths[OPENAI_API_CREDENTIAL]["get"]["security"],
+            owner_security
+        );
+        assert_eq!(
+            paths[OPENAI_API_CREDENTIAL]["put"]["security"],
+            owner_security
+        );
+        assert_eq!(
+            paths[OPENAI_API_CREDENTIAL]["delete"]["security"],
+            owner_security
+        );
+        assert_eq!(paths[CODEX_OAUTH]["post"]["security"], owner_security);
+        assert_eq!(paths[CODEX_FLOW]["get"]["security"], owner_security);
+        assert_eq!(paths[CODEX_FLOW]["delete"]["security"], owner_security);
+        assert_eq!(paths[CODEX_MODELS]["get"]["security"], owner_security);
+        assert_eq!(paths[CODEX_MODEL]["post"]["security"], owner_security);
+        assert!(!paths.contains_key("/api/config"));
+        assert!(!paths.contains_key("/api/integrations/openai-codex/oauth/legacy"));
+    }
 }

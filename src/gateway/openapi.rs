@@ -248,18 +248,19 @@ mod tests {
 #[cfg(test)]
 mod route_contract_tests {
     use super::*;
-    use std::collections::{BTreeSet, HashSet};
+    use std::collections::{BTreeMap, BTreeSet, HashSet};
 
     #[test]
     fn published_operations_track_the_gateway_router() {
         let router = include_str!("mod.rs");
+        let shared_router = include_str!("shared.rs");
         let methods = "get|post|put|patch|delete|head|options";
         let declaration = regex::Regex::new(&format!(
-            r#"\.route\(\s*"([^"]+)"\s*,\s*({methods})\([^()]*\)((?:\.(?:{methods})\([^()]*\))*)"#
+            r#"\.route\(\s*"([^"]+)"\s*,\s*({methods})\([^()]*\)((?:\s*\.(?:{methods})\([^()]*\))*)"#
         ))
         .unwrap();
         let chained = regex::Regex::new(&format!(r"\.({methods})\(")).unwrap();
-        let mounted = declaration
+        let mut mounted = declaration
             .captures_iter(router)
             .flat_map(|route| {
                 let path = route[1].replace("{*", "{");
@@ -272,6 +273,28 @@ mod route_contract_tests {
                 operations
             })
             .collect::<BTreeSet<_>>();
+
+        let constants = regex::Regex::new(r#"const ([A-Z_]+): &str = "([^"]+)";"#)
+            .unwrap()
+            .captures_iter(shared_router)
+            .map(|capture| (capture[1].to_owned(), capture[2].to_owned()))
+            .collect::<BTreeMap<_, _>>();
+        let shared_declaration =
+            regex::Regex::new(&format!(r#"\.route\(\s*([A-Z_]+)\s*,\s*({methods})\("#)).unwrap();
+        let shared_chained = regex::Regex::new(&format!(r"\)\s*\.({methods})\(")).unwrap();
+        for route in shared_declaration.captures_iter(shared_router) {
+            let path = constants
+                .get(&route[1])
+                .unwrap_or_else(|| panic!("missing path constant {}", &route[1]));
+            mounted.insert((path.clone(), route[2].to_owned()));
+            let line = shared_router[route.get(0).unwrap().end()..]
+                .lines()
+                .next()
+                .unwrap_or_default();
+            for method in shared_chained.captures_iter(line) {
+                mounted.insert((path.clone(), method[1].to_owned()));
+            }
+        }
 
         let doc = openapi_document();
         let mut published = BTreeSet::new();

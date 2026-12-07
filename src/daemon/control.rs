@@ -1,4 +1,6 @@
-use crate::security::{employee_sessions::EmployeeSessions, pairing::PairingGuard};
+use crate::security::{
+    employee_sessions::EmployeeSessions, owner_access::OwnerAccess, pairing::PairingGuard,
+};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -22,6 +24,7 @@ pub enum ControlRequest {
     RequestPairingCode,
     CreateInvitation { employee_id: Option<String> },
     RevokeEmployee { employee_id: String },
+    IssueOwnerCode,
     Shutdown,
 }
 
@@ -106,7 +109,7 @@ impl ControlResponse {
 
 enum Enrollment {
     Local(Arc<PairingGuard>),
-    Shared(Arc<EmployeeSessions>),
+    Shared(Arc<EmployeeSessions>, Arc<OwnerAccess>),
 }
 
 pub struct ControlServer {
@@ -151,12 +154,13 @@ impl ControlServer {
     pub(crate) async fn start_shared(
         config_dir: &Path,
         sessions: Arc<EmployeeSessions>,
+        owner_access: Arc<OwnerAccess>,
         gateway_addr: watch::Receiver<Option<SocketAddr>>,
         shutdown: watch::Sender<bool>,
     ) -> Result<Self> {
         Self::start_with(
             config_dir,
-            Enrollment::Shared(sessions),
+            Enrollment::Shared(sessions, owner_access),
             false,
             gateway_addr,
             shutdown,
@@ -388,7 +392,7 @@ async fn handle_request(
                     Some(code) => ControlResponse::pairing_code(code),
                     None => ControlResponse::error("pairing is disabled for this daemon"),
                 },
-                Enrollment::Shared(_) => {
+                Enrollment::Shared(_, _) => {
                     ControlResponse::error("shared enrollment requires an employee invitation")
                 }
             };
@@ -396,7 +400,7 @@ async fn handle_request(
         }
         ControlRequest::CreateInvitation { employee_id } => {
             let response = match enrollment {
-                Enrollment::Shared(sessions) => match sessions.invite(employee_id.as_deref()) {
+                Enrollment::Shared(sessions, _) => match sessions.invite(employee_id.as_deref()) {
                     Ok(Some(invite)) => ControlResponse {
                         employee_id: Some(invite.employee_id),
                         expires_at: Some(invite.expires_at),
@@ -416,7 +420,7 @@ async fn handle_request(
         }
         ControlRequest::RevokeEmployee { employee_id } => {
             let response = match enrollment {
-                Enrollment::Shared(sessions) => match sessions.revoke(&employee_id) {
+                Enrollment::Shared(sessions, _) => match sessions.revoke(&employee_id) {
                     Ok(true) => ControlResponse::acknowledged(),
                     Ok(false) => {
                         ControlResponse::error("employee does not exist or is already revoked")
@@ -428,6 +432,22 @@ async fn handle_request(
                 },
                 Enrollment::Local(_) => {
                     ControlResponse::error("employee enrollment is disabled for this daemon")
+                }
+            };
+            (response, false)
+        }
+        ControlRequest::IssueOwnerCode => {
+            let response = match enrollment {
+                Enrollment::Shared(_, owner_access) => {
+                    let grant = owner_access.issue_code();
+                    ControlResponse {
+                        code: Some(grant.code),
+                        expires_at: Some(grant.expires_at.to_rfc3339()),
+                        ..ControlResponse::acknowledged()
+                    }
+                }
+                Enrollment::Local(_) => {
+                    ControlResponse::error("owner settings are available only on the shared daemon")
                 }
             };
             (response, false)
@@ -553,6 +573,35 @@ mod tests {
             .unwrap();
         shutdown_rx.changed().await.unwrap();
         assert!(*shutdown_rx.borrow());
+    }
+
+    #[tokio::test]
+    async fn shared_owner_code_is_issued_only_through_the_owner_control_socket() {
+        let temp = tempdir().unwrap();
+        let sessions = Arc::new(EmployeeSessions::open(temp.path()).unwrap());
+        let owner_access = Arc::new(OwnerAccess::new());
+        let (_gateway_tx, gateway_rx) = watch::channel(None::<SocketAddr>);
+        let (shutdown_tx, _shutdown_rx) = watch::channel(false);
+        let server = ControlServer::start_shared(
+            temp.path(),
+            sessions,
+            owner_access.clone(),
+            gateway_rx,
+            shutdown_tx,
+        )
+        .await
+        .unwrap();
+
+        let issued = request(&server.socket_path, ControlRequest::IssueOwnerCode)
+            .await
+            .unwrap();
+        assert!(issued.ok);
+        let code = issued.code.unwrap();
+        assert!(issued.expires_at.is_some());
+        assert!(owner_access.exchange(&code).is_some());
+        assert!(owner_access.exchange(&code).is_none());
+
+        server.stop().await;
     }
 
     #[tokio::test]

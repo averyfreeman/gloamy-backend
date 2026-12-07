@@ -52,6 +52,8 @@ enum DaemonCommands {
     },
     /// Revoke an employee and all their device sessions.
     RevokeEmployee { employee_id: String },
+    /// Issue a short-lived owner code for provider settings in a shared daemon.
+    OwnerCode,
     /// Manage channels (Telegram, Discord, Slack, etc.)
     Channel {
         #[command(subcommand)]
@@ -143,6 +145,7 @@ async fn main() -> Result<()> {
         DaemonCommands::RevokeEmployee { employee_id } => {
             employee_control(&config, ControlRequest::RevokeEmployee { employee_id }).await
         }
+        DaemonCommands::OwnerCode => owner_code(&config).await,
         DaemonCommands::Channel { channel_command } => {
             gloamy::channels::handle_command(channel_command, &config).await
         }
@@ -189,6 +192,32 @@ async fn employee_control(config: &Config, request: ControlRequest) -> Result<()
     Ok(())
 }
 
+async fn owner_code(config: &Config) -> Result<()> {
+    use anyhow::Context as _;
+    let directory = config
+        .config_path
+        .parent()
+        .context("missing shared gateway config directory")?;
+    let response =
+        gloamy::daemon::control::request_shared(directory, ControlRequest::IssueOwnerCode).await?;
+    if !response.ok {
+        anyhow::bail!(
+            "{}",
+            response
+                .error
+                .unwrap_or_else(|| "failed to issue owner code".to_owned())
+        );
+    }
+    let code = response
+        .code
+        .context("daemon did not return an owner code")?;
+    let expires_at = response.expires_at.unwrap_or_else(|| "soon".to_owned());
+    println!(
+        "Owner code: {code}\nExpires at: {expires_at}\nPaste this code into the Gloamy OpenAI settings screen."
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +235,11 @@ mod tests {
                 shared: false
             },
         ));
+    }
+
+    #[test]
+    fn host_owner_code_command_is_available_for_shared_settings() {
+        let cli = DaemonCli::try_parse_from(["gloamyd", "owner-code"]).unwrap();
+        assert!(matches!(cli.command, DaemonCommands::OwnerCode));
     }
 }

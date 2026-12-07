@@ -4,9 +4,9 @@
 
 use super::AppState;
 use axum::{
-    extract::{ConnectInfo, Path, Query, State},
+    extract::{ConnectInfo, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode, header},
-    response::{IntoResponse, Json},
+    response::{IntoResponse, Json, Response},
 };
 use chrono::Utc;
 use serde::Deserialize;
@@ -15,6 +15,92 @@ use std::net::SocketAddr;
 use std::path::{Path as FsPath, PathBuf};
 
 const MASKED_SECRET: &str = "***MASKED***";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenAiApiCredentialRequest {
+    api_key: String,
+}
+
+/// GET /api/integrations/openai-api/credential — inspect credential source without returning it.
+pub async fn handle_openai_api_credential_get(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer_addr) {
+        return response.into_response();
+    }
+    let config = state.config.lock().clone();
+    Json(super::openai_api::status(&config)).into_response()
+}
+
+/// PUT /api/integrations/openai-api/credential — save an API key without changing provider choice.
+pub async fn handle_openai_api_credential_put(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<OpenAiApiCredentialRequest>, JsonRejection>,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer_addr) {
+        return response.into_response();
+    }
+    let Json(request) = match body {
+        Ok(request) if !request.api_key.trim().is_empty() => request,
+        _ => return credential_error(StatusCode::BAD_REQUEST, "A non-empty API key is required"),
+    };
+    match super::openai_api::set_key(
+        &state.config,
+        &state.config_update_lock,
+        Some(request.api_key),
+    )
+    .await
+    {
+        Ok((status, changed)) => Json(serde_json::json!({
+            "configured": status.configured,
+            "source": status.source,
+            "restart_required": changed,
+        }))
+        .into_response(),
+        Err(error) => {
+            tracing::error!(%error, "failed to save OpenAI API credential");
+            credential_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Unable to save OpenAI API credential",
+            )
+        }
+    }
+}
+
+/// DELETE /api/integrations/openai-api/credential — remove the key stored in Gloamy config.
+pub async fn handle_openai_api_credential_delete(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer_addr) {
+        return response.into_response();
+    }
+    match super::openai_api::set_key(&state.config, &state.config_update_lock, None).await {
+        Ok((status, changed)) => Json(serde_json::json!({
+            "configured": status.configured,
+            "source": status.source,
+            "restart_required": changed,
+        }))
+        .into_response(),
+        Err(error) => {
+            tracing::error!(%error, "failed to remove OpenAI API credential");
+            credential_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Unable to remove OpenAI API credential",
+            )
+        }
+    }
+}
+
+fn credential_error(status: StatusCode, message: &str) -> Response {
+    (status, Json(serde_json::json!({ "error": message }))).into_response()
+}
 
 // ── Bearer token auth extractor ─────────────────────────────────
 
@@ -866,6 +952,9 @@ pub async fn handle_api_integrations(
         .iter()
         .map(|entry| {
             let is_codex = entry.id == "openai-codex";
+            let is_openai_api = entry.id == "openai-api";
+            let api_key_configured =
+                is_openai_api && crate::providers::has_openai_api_key(config.api_key.as_deref());
             let status = if is_codex && connected {
                 crate::integrations::IntegrationStatus::Active
             } else {
@@ -890,6 +979,9 @@ pub async fn handle_api_integrations(
             }
             if is_codex {
                 value["connected"] = serde_json::json!(connected);
+            }
+            if is_openai_api {
+                value["connected"] = serde_json::json!(api_key_configured);
             }
             value
         })

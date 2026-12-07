@@ -12,6 +12,7 @@ mod auth;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
+mod openai_api;
 pub mod openapi;
 pub(crate) mod shared;
 pub mod sse;
@@ -760,6 +761,12 @@ async fn run_gateway_inner(
         .route("/api/cron", post(api::handle_api_cron_add))
         .route("/api/cron/{id}", delete(api::handle_api_cron_delete))
         .route("/api/integrations", get(api::handle_api_integrations))
+        .route(
+            "/api/integrations/openai-api/credential",
+            get(api::handle_openai_api_credential_get)
+                .put(api::handle_openai_api_credential_put)
+                .delete(api::handle_openai_api_credential_delete),
+        )
         .route("/api/integrations/openai-codex/oauth", post(codex::start))
         .route(
             "/api/integrations/openai-codex/oauth/{id}",

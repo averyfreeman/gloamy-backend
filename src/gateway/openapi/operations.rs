@@ -28,6 +28,7 @@ const EXISTING: &[ExistingOperation] = &[
 ];
 
 pub(super) fn extend_document(document: &mut Value) {
+    extend_owner_operations(document);
     let paths = &mut document["paths"];
     for &(path, method, id) in EXISTING {
         paths[path][method]["operationId"] = json!(id);
@@ -104,6 +105,7 @@ pub(super) fn extend_document(document: &mut Value) {
             "401": { "$ref": "#/components/responses/Unauthorized" }
         }
     });
+    extend_openai_api_credential_operations(paths);
     extend_codex_operations(paths);
     extend_channel_operations(paths);
 
@@ -147,6 +149,58 @@ pub(super) fn extend_document(document: &mut Value) {
             "error": { "type": "string" }
         }
     });
+    schemas["OpenAiApiCredentialRequest"] = json!({
+        "type": "object",
+        "required": ["api_key"],
+        "additionalProperties": false,
+        "properties": {
+            "api_key": { "type": "string", "minLength": 1, "writeOnly": true }
+        }
+    });
+    schemas["OpenAiApiCredentialStatus"] = json!({
+        "type": "object",
+        "required": ["configured", "source"],
+        "properties": {
+            "configured": { "type": "boolean" },
+            "source": { "type": "string", "enum": ["none", "config", "environment"] },
+            "restart_required": { "type": "boolean" }
+        }
+    });
+}
+
+fn extend_openai_api_credential_operations(paths: &mut Value) {
+    let path = "/api/integrations/openai-api/credential";
+    let security = || json!([{ "bearerAuth": [] }, { "ownerBearerAuth": [] }]);
+    let status = json!({ "$ref": "#/components/schemas/OpenAiApiCredentialStatus" });
+    paths[path]["get"] = json!({
+        "operationId": "getOpenAiApiCredentialStatus",
+        "summary": "Read OpenAI API credential source without returning the key",
+        "security": security(),
+        "responses": {
+            "200": json_response("Credential presence and source", status.clone()),
+            "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+    });
+    paths[path]["put"] = json!({
+        "operationId": "saveOpenAiApiCredential",
+        "summary": "Save an OpenAI API key without changing provider selection",
+        "security": security(),
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OpenAiApiCredentialRequest" } } } },
+        "responses": {
+            "200": json_response("Credential saved; the key is never returned", status.clone()),
+            "400": { "description": "An API key is required" },
+            "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+    });
+    paths[path]["delete"] = json!({
+        "operationId": "deleteOpenAiApiCredential",
+        "summary": "Remove the OpenAI API key stored in Gloamy configuration",
+        "security": security(),
+        "responses": {
+            "200": json_response("Stored credential removed; environment credentials may remain", status),
+            "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+    });
 }
 
 fn extend_codex_operations(paths: &mut Value) {
@@ -155,7 +209,7 @@ fn extend_codex_operations(paths: &mut Value) {
     let flow = "/api/integrations/openai-codex/oauth/{id}";
     paths[start]["post"] = json!({
         "operationId": "startCodexAuthorization", "summary": "Start Codex device authorization",
-        "security": [{"bearerAuth": []}],
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "responses": {
             "200": json_response("Authorization details", flow_schema.clone()),
             "401": {"$ref": "#/components/responses/Unauthorized"},
@@ -177,7 +231,7 @@ fn extend_codex_operations(paths: &mut Value) {
     ] {
         paths[flow][method] = json!({
             "operationId": id, "summary": summary,
-            "security": [{"bearerAuth": []}],
+            "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
             "parameters": [path_parameter("id")],
             "responses": {
                 "200": json_response("Authorization progress", flow_schema.clone()),
@@ -188,18 +242,64 @@ fn extend_codex_operations(paths: &mut Value) {
     }
     paths["/api/integrations/openai-codex/models"]["get"] = json!({
         "operationId": "listCodexModels", "summary": "List available Codex models and recommendation source",
-        "security": [{"bearerAuth": []}],
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "responses": { "200": {"description": "Models and selection state"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
     });
     paths["/api/integrations/openai-codex/model"]["post"] = json!({
         "operationId": "selectCodexModel", "summary": "Apply an authorized Codex model selection",
-        "security": [{"bearerAuth": []}],
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "requestBody": { "required": true, "content": { "application/json": { "schema": {
             "type": "object", "required": ["model"], "additionalProperties": false, "properties": {
                 "model": {"type": "string"}, "use_as_default": {"type": "boolean", "default": false}
             }
         }}}},
         "responses": { "200": {"description": "Model selection saved"}, "400": {"description": "Invalid selection"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
+    });
+}
+
+fn extend_owner_operations(document: &mut Value) {
+    let components = &mut document["components"];
+    components["securitySchemes"]["ownerBearerAuth"] = json!({
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Short-lived host-owner settings token issued through local gloamyd control."
+    });
+    components["schemas"]["OwnerCodeExchangeRequest"] = json!({
+        "type": "object",
+        "required": ["code"],
+        "additionalProperties": false,
+        "properties": { "code": { "type": "string", "minLength": 1, "maxLength": 64 } }
+    });
+    components["schemas"]["OwnerSessionResponse"] = json!({
+        "type": "object",
+        "required": ["access_token", "expires_at"],
+        "properties": {
+            "access_token": { "type": "string" },
+            "expires_at": { "type": "string", "format": "date-time" }
+        }
+    });
+    let paths = &mut document["paths"];
+    paths["/api/auth/owner/exchange"]["post"] = json!({
+        "operationId": "exchangeHostOwnerCode",
+        "summary": "Exchange a local host-owner code for a short-lived settings token",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnerCodeExchangeRequest" } } } },
+        "responses": {
+            "200": json_response("Owner settings session", json!({"$ref":"#/components/schemas/OwnerSessionResponse"})),
+            "401": { "description": "Owner code is invalid, expired, or already exchanged" }
+        }
+    });
+    paths["/api/auth/owner/session"]["get"] = json!({
+        "operationId": "getHostOwnerSession",
+        "summary": "Check a short-lived host-owner settings session",
+        "security": [{ "ownerBearerAuth": [] }],
+        "responses": { "200": { "description": "Owner settings session is active" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+    });
+    paths["/api/auth/owner/logout"]["post"] = json!({
+        "operationId": "logoutHostOwnerSession",
+        "summary": "Revoke a host-owner settings session",
+        "security": [{ "ownerBearerAuth": [] }],
+        "responses": { "200": { "description": "Owner settings session revoked" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
     });
 }
 

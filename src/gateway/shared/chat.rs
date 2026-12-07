@@ -21,18 +21,19 @@ use uuid::Uuid;
 const MAX_MESSAGES: usize = 100;
 
 pub(super) struct SharedChat {
-    config: Config,
+    config: std::sync::Arc<Mutex<Config>>,
     workspaces: PathBuf,
     in_flight: Mutex<HashSet<(Uuid, Uuid)>>,
     rate: GatewayRateLimiter,
 }
 
 impl SharedChat {
-    pub fn new(config: Config, workspaces: PathBuf) -> Self {
+    pub fn new(config: std::sync::Arc<Mutex<Config>>, workspaces: PathBuf) -> Self {
+        let snapshot = config.lock().clone();
         let rate = GatewayRateLimiter::new(
-            config.gateway.pair_rate_limit_per_minute,
-            config.gateway.webhook_rate_limit_per_minute,
-            config.gateway.rate_limit_max_keys,
+            snapshot.gateway.pair_rate_limit_per_minute,
+            snapshot.gateway.webhook_rate_limit_per_minute,
+            snapshot.gateway.rate_limit_max_keys,
         );
         Self {
             config,
@@ -133,7 +134,7 @@ pub(super) async fn send(
         messages.drain(..messages.len() - (MAX_MESSAGES - 2));
     }
 
-    let config = &chat.config;
+    let config = chat.config.lock().clone();
     let provider_name =
         providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or("openai"));
     if !matches!(provider_name, "openai" | "openai-codex") {
@@ -158,7 +159,7 @@ pub(super) async fn send(
     } else {
         providers::openai_codex::OpenAiCodexProvider::new(
             &ProviderRuntimeOptions {
-                gloamy_dir: Some(crate::auth::state_dir_from_config(config)),
+                gloamy_dir: Some(crate::auth::state_dir_from_config(&config)),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
                 ..ProviderRuntimeOptions::default()

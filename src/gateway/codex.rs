@@ -52,6 +52,33 @@ fn setup_handler() -> Option<crate::integrations::setup::SetupHandler> {
     IntegrationSetupDispatcher::resolve("openai-codex", SetupCapability::OAuthDeviceCode)
 }
 
+pub(crate) async fn start_setup(
+    setup: &std::sync::Arc<crate::auth::codex_setup::CodexOAuthSetup>,
+    owner: &str,
+    config: &crate::config::Config,
+) -> anyhow::Result<crate::auth::codex_setup::FlowView> {
+    let handler = setup_handler().ok_or_else(|| anyhow::anyhow!("Authorization unavailable"))?;
+    IntegrationSetupDispatcher::start(handler, setup, owner, config).await
+}
+
+pub(crate) async fn inspect_setup(
+    setup: &std::sync::Arc<crate::auth::codex_setup::CodexOAuthSetup>,
+    id: &str,
+    owner: &str,
+) -> Option<crate::auth::codex_setup::FlowView> {
+    let handler = setup_handler()?;
+    IntegrationSetupDispatcher::inspect(handler, setup, id, owner).await
+}
+
+pub(crate) async fn cancel_setup(
+    setup: &std::sync::Arc<crate::auth::codex_setup::CodexOAuthSetup>,
+    id: &str,
+    owner: &str,
+) -> Option<crate::auth::codex_setup::FlowView> {
+    let handler = setup_handler()?;
+    IntegrationSetupDispatcher::cancel(handler, setup, id, owner).await
+}
+
 fn unavailable_setup() -> Response {
     error(
         StatusCode::NOT_FOUND,
@@ -59,7 +86,7 @@ fn unavailable_setup() -> Response {
     )
 }
 
-pub(super) async fn is_connected(config: &crate::config::Config) -> anyhow::Result<bool> {
+pub(crate) async fn is_connected(config: &crate::config::Config) -> anyhow::Result<bool> {
     let auth = AuthService::new(&crate::auth::state_dir_from_config(config), true);
     Ok(auth
         .get_profile(PROVIDER, None)
@@ -137,19 +164,19 @@ pub(super) async fn cancel(
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-pub(super) struct ModelChoice {
-    id: String,
-    label: String,
+pub(crate) struct ModelChoice {
+    pub(crate) id: String,
+    pub(crate) label: String,
 }
 
 #[derive(Serialize)]
-struct ModelChoices {
-    models: Vec<ModelChoice>,
-    source: &'static str,
-    warning: Option<&'static str>,
-    selected_model: Option<String>,
-    is_default: bool,
-    connected: bool,
+pub(crate) struct ModelChoices {
+    pub(crate) models: Vec<ModelChoice>,
+    pub(crate) source: &'static str,
+    pub(crate) warning: Option<&'static str>,
+    pub(crate) selected_model: Option<String>,
+    pub(crate) is_default: bool,
+    pub(crate) connected: bool,
 }
 
 #[derive(Deserialize)]
@@ -255,6 +282,39 @@ fn choose_models(
     (models, source)
 }
 
+pub(crate) async fn models_for_config(
+    config: &crate::config::Config,
+) -> anyhow::Result<ModelChoices> {
+    let connected = is_connected(config).await?;
+    let account = if connected {
+        account_models(config).await.ok()
+    } else {
+        None
+    };
+    let (models, source) = choose_models(
+        &crate::model_catalog::global().snapshot(),
+        crate::model_catalog::today(),
+        account,
+    );
+    let is_default =
+        crate::providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or(""))
+            == PROVIDER;
+    Ok(ModelChoices {
+        models,
+        source,
+        warning: if source == "account" {
+            None
+        } else {
+            Some(
+                "Account model discovery is unavailable. Catalog choices may differ from your account; custom IDs are always allowed.",
+            )
+        },
+        selected_model: is_default.then(|| config.default_model.clone()).flatten(),
+        is_default,
+        connected,
+    })
+}
+
 pub(super) async fn models(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -264,42 +324,24 @@ pub(super) async fn models(
         return *response;
     }
     let config = state.config.lock().clone();
-    let connected = match is_connected(&config).await {
-        Ok(connected) => connected,
-        Err(_) => {
-            return error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Unable to read integration credentials",
-            );
-        }
-    };
-    let account = if connected {
-        account_models(&config).await.ok()
-    } else {
-        None
-    };
-    let (models, source) = choose_models(
-        &crate::model_catalog::global().snapshot(),
-        crate::model_catalog::today(),
-        account,
-    );
-    Json(ModelChoices {
-        models, source, connected,
-        warning: if source == "account" { None } else { Some("Account model discovery is unavailable. Catalog choices may differ from your account; custom IDs are always allowed.") },
-        selected_model: if crate::providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or("")) == PROVIDER { config.default_model.clone() } else { None },
-        is_default: crate::providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or("")) == PROVIDER,
-    }).into_response()
+    match models_for_config(&config).await {
+        Ok(models) => Json(models).into_response(),
+        Err(_) => error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Unable to read integration credentials",
+        ),
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ApplyModel {
-    model: String,
+pub(crate) struct ApplyModel {
+    pub(crate) model: String,
     #[serde(default)]
-    use_as_default: bool,
+    pub(crate) use_as_default: bool,
 }
 
-fn model_update(
+pub(crate) fn model_update(
     current: &crate::config::Config,
     request: &ApplyModel,
 ) -> Result<crate::config::Config, &'static str> {

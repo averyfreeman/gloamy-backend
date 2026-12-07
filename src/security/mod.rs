@@ -34,6 +34,7 @@ pub mod firejail;
 pub mod landlock;
 pub mod leak_detector;
 pub mod otp;
+pub(crate) mod owner_access;
 pub mod pairing;
 pub mod policy;
 pub mod prompt_guard;
