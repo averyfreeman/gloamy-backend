@@ -141,6 +141,8 @@ enum AuthAction {
 enum ApiKeyAction {
     /// Report whether the key comes from daemon configuration or its environment.
     Status,
+    /// Check whether OpenAI accepts the configured API key without making an inference request.
+    Verify,
     /// Prompt without echo, or explicitly import OPENAI_API_KEY from this process.
     Set {
         #[arg(long)]
@@ -429,6 +431,19 @@ async fn run_auth_action(
                         &owner_token,
                         reqwest::Method::GET,
                         "/api/integrations/openai-api/credential",
+                        None,
+                    )
+                    .await?;
+                    println!("{}", serde_json::to_string_pretty(&response)?);
+                    Ok(())
+                }
+                ApiKeyAction::Verify => {
+                    let response = owner_request(
+                        http,
+                        base_url,
+                        &owner_token,
+                        reqwest::Method::POST,
+                        "/api/integrations/openai-api/credential/verify",
                         None,
                     )
                     .await?;
@@ -1004,6 +1019,8 @@ mod tests {
     fn exposes_owner_scoped_openai_api_key_actions() {
         Cli::try_parse_from(["gloamy", "auth", "key", "status"])
             .expect("API-key status must be available through the thin CLI");
+        Cli::try_parse_from(["gloamy", "auth", "key", "verify"])
+            .expect("API-key verification must be available through the thin CLI");
         Cli::try_parse_from(["gloamy", "auth", "key", "set"])
             .expect("API-key setup must prompt without echo by default");
         Cli::try_parse_from(["gloamy", "auth", "key", "set", "--from-env"])

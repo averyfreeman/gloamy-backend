@@ -1,4 +1,5 @@
 pub mod gateway;
+pub mod provider_migration;
 pub mod schema;
 pub mod traits;
 

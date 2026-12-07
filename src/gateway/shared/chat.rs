@@ -151,9 +151,10 @@ pub(super) async fn send(
             )
         })?;
     let provider: Box<dyn providers::Provider> = if provider_name == "openai" {
+        let provider_api_key = config.api_key_for_provider(provider_name);
         providers::create_provider_with_url(
             provider_name,
-            config.api_key.as_deref(),
+            provider_api_key.as_deref(),
             config.api_url.as_deref(),
         )
     } else {

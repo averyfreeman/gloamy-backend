@@ -2,7 +2,7 @@
 
 This is a high-signal reference for common config sections and defaults.
 
-Last verified: **November 9, 2026**.
+Last verified: **December 6, 2026**.
 
 Config path resolution at startup:
 
@@ -28,7 +28,16 @@ Schema export command:
 
 When `default_model` is unset, Gloamy uses that provider's eligible recommended model from its curated catalog. If none is available, startup or a request reports that a model ID is required; discover IDs with `gloamy models refresh --provider <ID>` and `gloamy models list --provider <ID>`. Existing configured model IDs are kept as-is.
 
-For `default_provider = "codex-app-server"`, install the Codex CLI and sign in with `gloamy auth login --provider codex-app-server`. Set `default_model = "default"` to use the Codex installation's default model, or select an exact ID discovered by `gloamy models refresh --provider codex-app-server`.
+For this `gloamyd` release, the daemon supports `default_provider = "openai"` (API key) and `default_provider = "openai-codex"` (ChatGPT sign-in). Codex App Server orchestration is deferred. `gloamyd gateway` and `gloamyd daemon` refuse to start when another provider is selected and leave the config untouched.
+
+Review and explicitly migrate an older config with one of these commands:
+
+```bash
+gloamyd migrate-provider --to openai
+gloamyd migrate-provider --to openai-codex
+```
+
+The command displays a redacted change summary and prompts for confirmation; `--yes` accepts the displayed plan for scripted use. It creates a uniquely named `config.toml.pre-provider-migration-<timestamp>.bak` before writing. It clears the provider-specific `default_model` when changing providers. When the old default provider is unsupported, its generic `api_key` is removed from the active config and remains only in the backup; a separate `openai_api_key` is preserved. Unrelated TOML settings are retained. Declining the prompt leaves the original file unchanged.
 
 ## Codex OAuth Selection from Integrations
 

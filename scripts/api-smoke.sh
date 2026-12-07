@@ -50,7 +50,9 @@ if [[ -n "${GLOAMY_DAEMON_CONFIG_DIR:-}" ]]; then
   curl -fsS "$BASE_URL/api/auth/owner/session" -H "Authorization: Bearer $OWNER_TOKEN" |
     grep -q '"authenticated":true'
   curl -fsS "$BASE_URL/api/integrations/openai-api/credential" -H "Authorization: Bearer $OWNER_TOKEN" |
-    python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["source"] in {"none", "config", "environment"}; assert "api_key" not in value'
+    python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["source"] in {"none", "config", "environment"}; assert isinstance(value["selected"], bool); assert isinstance(value["stored"], bool); assert "api_key" not in value'
+  curl -fsS -X POST "$BASE_URL/api/integrations/openai-api/credential/verify" -H "Authorization: Bearer $OWNER_TOKEN" |
+    python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["status"] == "not_configured", value; assert value["source"] == "none"; assert isinstance(value["selected"], bool); assert "api_key" not in value'
   curl -fsS -X POST "$BASE_URL/api/auth/owner/logout" -H "Authorization: Bearer $OWNER_TOKEN" |
     grep -q '"logged_out":true'
 else

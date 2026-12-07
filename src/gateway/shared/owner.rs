@@ -93,7 +93,7 @@ pub(super) async fn integrations(State(state): State<SharedState>, headers: Head
             let connected = if entry.id == "openai-codex" {
                 codex_connected
             } else {
-                crate::providers::has_openai_api_key(config.api_key.as_deref())
+                crate::gateway::openai_api::status(&config).configured
             };
             let status = if entry.id == "openai-codex" && connected {
                 crate::integrations::IntegrationStatus::Active
@@ -309,6 +309,18 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+
+        let denied_verification = app
+            .clone()
+            .oneshot(
+                Request::post("/api/integrations/openai-api/credential/verify")
+                    .header("authorization", format!("Bearer {employee_token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(denied_verification.status(), StatusCode::UNAUTHORIZED);
 
         let saved = app
             .clone()

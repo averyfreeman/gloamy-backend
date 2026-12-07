@@ -120,6 +120,9 @@ pub struct Config {
     pub config_path: PathBuf,
     /// API key for the selected provider. Overridden by `GLOAMY_API_KEY` or `API_KEY` env vars.
     pub api_key: Option<String>,
+    /// OpenAI API key kept separate from the generic credential for the selected provider.
+    #[serde(default)]
+    pub openai_api_key: Option<String>,
     /// Base URL override for provider API (e.g. "http://10.0.0.1:11434" for remote Ollama)
     pub api_url: Option<String>,
     /// Default provider ID or alias (e.g. `"openai"`, `"openrouter"`, `"anthropic"`). Default: `"openai"`.
@@ -3605,6 +3608,7 @@ impl Default for Config {
             workspace_dir: gloamy_dir.join("workspace"),
             config_path: gloamy_dir.join("config.toml"),
             api_key: None,
+            openai_api_key: None,
             api_url: None,
             default_provider: Some("openai".to_string()),
             default_model: None,
@@ -4031,6 +4035,29 @@ fn read_codex_openai_api_key() -> Option<String> {
 }
 
 impl Config {
+    /// Resolve a configured key without crossing provider credential boundaries.
+    pub(crate) fn api_key_for_provider(&self, provider_name: &str) -> Option<String> {
+        api_key_for_provider_name(
+            self.default_provider.as_deref().unwrap_or("openai"),
+            self.api_key.as_deref(),
+            self.openai_api_key.as_deref(),
+            provider_name,
+        )
+    }
+
+    /// Resolve the config file path without creating or modifying any config files.
+    pub async fn resolve_runtime_config_path() -> Result<PathBuf> {
+        let (default_gloamy_dir, default_workspace_dir) = default_config_and_workspace_dirs()?;
+        let environment = crate::environment::EnvironmentSource::from_process();
+        let (gloamy_dir, _, _) = resolve_runtime_config_dirs_from(
+            &default_gloamy_dir,
+            &default_workspace_dir,
+            &environment,
+        )
+        .await?;
+        Ok(gloamy_dir.join("config.toml"))
+    }
+
     pub async fn load_or_init() -> Result<Self> {
         let (default_gloamy_dir, default_workspace_dir) = default_config_and_workspace_dirs()?;
         let process_environment = crate::environment::EnvironmentSource::from_process();
@@ -4100,6 +4127,7 @@ impl Config {
             config.workspace_dir = workspace_dir;
             let store = crate::security::SecretStore::new(&gloamy_dir, config.secrets.encrypt);
             decrypt_optional_secret(&store, &mut config.api_key, "config.api_key")?;
+            decrypt_optional_secret(&store, &mut config.openai_api_key, "config.openai_api_key")?;
             decrypt_optional_secret(
                 &store,
                 &mut config.composio.api_key,
@@ -4814,6 +4842,11 @@ impl Config {
         encrypt_optional_secret(&store, &mut config_to_save.api_key, "config.api_key")?;
         encrypt_optional_secret(
             &store,
+            &mut config_to_save.openai_api_key,
+            "config.openai_api_key",
+        )?;
+        encrypt_optional_secret(
+            &store,
             &mut config_to_save.composio.api_key,
             "config.composio.api_key",
         )?;
@@ -4945,6 +4978,48 @@ impl Config {
     }
 }
 
+/// Resolve provider credentials without sending the selected provider's key to an override.
+pub(crate) fn api_key_for_provider_name(
+    default_provider: &str,
+    api_key: Option<&str>,
+    openai_api_key: Option<&str>,
+    provider_name: &str,
+) -> Option<String> {
+    let selected = crate::providers::canonical_provider_name(default_provider.trim());
+    let requested = crate::providers::canonical_provider_name(provider_name.trim());
+    if requested.eq_ignore_ascii_case("openai") {
+        if let Some(key) = crate::environment::var("OPENAI_API_KEY")
+            .ok()
+            .filter(|key| !key.trim().is_empty())
+        {
+            return Some(key);
+        }
+        if selected.eq_ignore_ascii_case("openai") {
+            for name in ["GLOAMY_API_KEY", "API_KEY"] {
+                if let Ok(key) = crate::environment::var(name) {
+                    if !key.trim().is_empty() {
+                        return Some(key);
+                    }
+                }
+            }
+        }
+        openai_api_key
+            .filter(|key| !key.trim().is_empty())
+            .map(ToString::to_string)
+            .or_else(|| {
+                selected
+                    .eq_ignore_ascii_case("openai")
+                    .then_some(api_key)
+                    .flatten()
+                    .map(ToString::to_string)
+            })
+    } else if requested.eq_ignore_ascii_case(selected) {
+        api_key.map(ToString::to_string)
+    } else {
+        None
+    }
+}
+
 async fn sync_directory(path: &Path) -> Result<()> {
     #[cfg(unix)]
     {
@@ -4974,6 +5049,78 @@ mod tests {
     use tokio::test;
     use tokio_stream::StreamExt;
     use tokio_stream::wrappers::ReadDirStream;
+
+    #[tokio::test]
+    async fn provider_key_resolution_keeps_openai_and_selected_credentials_separate() {
+        assert_eq!(
+            api_key_for_provider_name(
+                "anthropic",
+                Some("anthropic-key"),
+                Some("openai-key"),
+                "openai",
+            ),
+            Some("openai-key".to_owned())
+        );
+        assert_eq!(
+            api_key_for_provider_name(
+                "anthropic",
+                Some("anthropic-key"),
+                Some("openai-key"),
+                "anthropic",
+            ),
+            Some("anthropic-key".to_owned())
+        );
+        assert_eq!(
+            api_key_for_provider_name("anthropic", Some("anthropic-key"), None, "openai",),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn provider_key_resolution_uses_openai_environment_without_storing_it_as_config() {
+        let _lock = crate::environment::test::lock();
+        crate::environment::test::remove_var("OPENAI_API_KEY");
+        crate::environment::test::remove_var("GLOAMY_API_KEY");
+        crate::environment::test::remove_var("API_KEY");
+        crate::environment::test::set_var("OPENAI_API_KEY", "openai-environment-key");
+
+        assert_eq!(
+            api_key_for_provider_name(
+                "anthropic",
+                Some("anthropic-key"),
+                Some("stored-openai-key"),
+                "openai",
+            ),
+            Some("openai-environment-key".to_owned())
+        );
+        assert_eq!(
+            api_key_for_provider_name(
+                "anthropic",
+                Some("anthropic-key"),
+                Some("stored-openai-key"),
+                "anthropic",
+            ),
+            Some("anthropic-key".to_owned())
+        );
+
+        crate::environment::test::remove_var("OPENAI_API_KEY");
+    }
+
+    #[tokio::test]
+    async fn openai_environment_key_is_not_copied_into_saved_config_fields() {
+        let _lock = crate::environment::test::lock();
+        crate::environment::test::remove_var("OPENAI_API_KEY");
+        crate::environment::test::remove_var("GLOAMY_API_KEY");
+        crate::environment::test::remove_var("API_KEY");
+        crate::environment::test::set_var("OPENAI_API_KEY", "openai-environment-key");
+        let mut config = Config::default();
+
+        config.apply_env_overrides();
+
+        assert_eq!(config.openai_api_key, None);
+        assert_eq!(config.api_key, None);
+        crate::environment::test::remove_var("OPENAI_API_KEY");
+    }
 
     // ── Defaults ─────────────────────────────────────────────
 
@@ -5197,6 +5344,7 @@ default_temperature = 0.7
             workspace_dir: PathBuf::from("/tmp/test/workspace"),
             config_path: PathBuf::from("/tmp/test/config.toml"),
             api_key: Some("sk-test-key".into()),
+            openai_api_key: None,
             api_url: None,
             default_provider: Some("openai".into()),
             default_model: Some("synthetic-model-035".into()),
@@ -5465,6 +5613,7 @@ tool_dispatcher = "xml"
             workspace_dir: dir.join("workspace"),
             config_path: config_path.clone(),
             api_key: Some("sk-roundtrip".into()),
+            openai_api_key: None,
             api_url: None,
             default_provider: Some("openai".into()),
             default_model: Some("test-model".into()),
@@ -5538,6 +5687,7 @@ tool_dispatcher = "xml"
         config.workspace_dir = dir.join("workspace");
         config.config_path = dir.join("config.toml");
         config.api_key = Some("root-credential".into());
+        config.openai_api_key = Some("openai-credential".into());
         config.composio.api_key = Some("composio-credential".into());
         config.one.api_key = Some("one-credential".into());
         config.browser.computer_use.api_key = Some("browser-credential".into());
@@ -5570,6 +5720,13 @@ tool_dispatcher = "xml"
         let root_encrypted = stored.api_key.as_deref().unwrap();
         assert!(crate::security::SecretStore::is_encrypted(root_encrypted));
         assert_eq!(store.decrypt(root_encrypted).unwrap(), "root-credential");
+
+        let openai_encrypted = stored.openai_api_key.as_deref().unwrap();
+        assert!(crate::security::SecretStore::is_encrypted(openai_encrypted));
+        assert_eq!(
+            store.decrypt(openai_encrypted).unwrap(),
+            "openai-credential"
+        );
 
         let composio_encrypted = stored.composio.api_key.as_deref().unwrap();
         assert!(crate::security::SecretStore::is_encrypted(

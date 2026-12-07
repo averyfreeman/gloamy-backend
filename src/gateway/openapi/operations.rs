@@ -159,11 +159,22 @@ pub(super) fn extend_document(document: &mut Value) {
     });
     schemas["OpenAiApiCredentialStatus"] = json!({
         "type": "object",
-        "required": ["configured", "source"],
+        "required": ["configured", "source", "selected", "stored"],
         "properties": {
             "configured": { "type": "boolean" },
             "source": { "type": "string", "enum": ["none", "config", "environment"] },
+            "selected": { "type": "boolean", "description": "Whether OpenAI API-key authentication is the configured default provider" },
+            "stored": { "type": "boolean", "description": "Whether an OpenAI credential is stored in Gloamy configuration and can be removed here" },
             "restart_required": { "type": "boolean" }
+        }
+    });
+    schemas["OpenAiApiCredentialVerification"] = json!({
+        "type": "object",
+        "required": ["status", "source", "selected"],
+        "properties": {
+            "status": { "type": "string", "enum": ["not_configured", "verified", "invalid_credential", "insufficient_permissions", "unavailable"] },
+            "source": { "type": "string", "enum": ["none", "config", "environment"] },
+            "selected": { "type": "boolean" }
         }
     });
 }
@@ -198,6 +209,15 @@ fn extend_openai_api_credential_operations(paths: &mut Value) {
         "security": security(),
         "responses": {
             "200": json_response("Stored credential removed; environment credentials may remain", status),
+            "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+    });
+    paths["/api/integrations/openai-api/credential/verify"]["post"] = json!({
+        "operationId": "verifyOpenAiApiCredential",
+        "summary": "Verify the configured OpenAI API key using the non-inference models endpoint",
+        "security": security(),
+        "responses": {
+            "200": json_response("Credential verification state", json!({ "$ref": "#/components/schemas/OpenAiApiCredentialVerification" })),
             "401": { "$ref": "#/components/responses/Unauthorized" }
         }
     });

@@ -43,6 +43,7 @@ const OWNER_SESSION: &str = "/api/auth/owner/session";
 const OWNER_LOGOUT: &str = "/api/auth/owner/logout";
 const INTEGRATIONS: &str = "/api/integrations";
 const OPENAI_API_CREDENTIAL: &str = "/api/integrations/openai-api/credential";
+const OPENAI_API_CREDENTIAL_VERIFY: &str = "/api/integrations/openai-api/credential/verify";
 const CODEX_OAUTH: &str = "/api/integrations/openai-codex/oauth";
 const CODEX_FLOW: &str = "/api/integrations/openai-codex/oauth/{id}";
 const CODEX_MODELS: &str = "/api/integrations/openai-codex/models";
@@ -94,6 +95,7 @@ pub(crate) fn router(
                 .put(openai_api::put)
                 .delete(openai_api::delete),
         )
+        .route(OPENAI_API_CREDENTIAL_VERIFY, post(openai_api::verify))
         .route(CODEX_OAUTH, post(codex::start))
         .route(CODEX_FLOW, get(codex::inspect).delete(codex::cancel))
         .route(CODEX_MODELS, get(codex::models))
@@ -129,6 +131,7 @@ fn openapi() -> Value {
                 OWNER_LOGOUT,
                 INTEGRATIONS,
                 OPENAI_API_CREDENTIAL,
+                OPENAI_API_CREDENTIAL_VERIFY,
                 CODEX_OAUTH,
                 CODEX_FLOW,
                 CODEX_MODELS,
@@ -157,6 +160,7 @@ fn openapi() -> Value {
             (OPENAI_API_CREDENTIAL, "get"),
             (OPENAI_API_CREDENTIAL, "put"),
             (OPENAI_API_CREDENTIAL, "delete"),
+            (OPENAI_API_CREDENTIAL_VERIFY, "post"),
             (CODEX_OAUTH, "post"),
             (CODEX_FLOW, "get"),
             (CODEX_FLOW, "delete"),
@@ -307,6 +311,10 @@ mod tests {
         );
         assert_eq!(
             paths[OPENAI_API_CREDENTIAL]["delete"]["security"],
+            owner_security
+        );
+        assert_eq!(
+            paths[OPENAI_API_CREDENTIAL_VERIFY]["post"]["security"],
             owner_security
         );
         assert_eq!(paths[CODEX_OAUTH]["post"]["security"], owner_security);

@@ -59,6 +59,8 @@ pub async fn handle_openai_api_credential_put(
         Ok((status, changed)) => Json(serde_json::json!({
             "configured": status.configured,
             "source": status.source,
+            "selected": status.selected,
+            "stored": status.stored,
             "restart_required": changed,
         }))
         .into_response(),
@@ -85,6 +87,8 @@ pub async fn handle_openai_api_credential_delete(
         Ok((status, changed)) => Json(serde_json::json!({
             "configured": status.configured,
             "source": status.source,
+            "selected": status.selected,
+            "stored": status.stored,
             "restart_required": changed,
         }))
         .into_response(),
@@ -96,6 +100,19 @@ pub async fn handle_openai_api_credential_delete(
             )
         }
     }
+}
+
+/// POST /api/integrations/openai-api/credential/verify — explicitly verify the configured key.
+pub async fn handle_openai_api_credential_verify(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(response) = require_auth(&state, &headers, peer_addr) {
+        return response.into_response();
+    }
+    let config = state.config.lock().clone();
+    Json(super::openai_api::verify(&config).await).into_response()
 }
 
 fn credential_error(status: StatusCode, message: &str) -> Response {
@@ -953,8 +970,10 @@ pub async fn handle_api_integrations(
         .map(|entry| {
             let is_codex = entry.id == "openai-codex";
             let is_openai_api = entry.id == "openai-api";
-            let api_key_configured =
-                is_openai_api && crate::providers::has_openai_api_key(config.api_key.as_deref());
+            let api_key_status = is_openai_api.then(|| crate::gateway::openai_api::status(&config));
+            let api_key_configured = api_key_status
+                .as_ref()
+                .is_some_and(|status| status.configured);
             let status = if is_codex && connected {
                 crate::integrations::IntegrationStatus::Active
             } else {
@@ -1446,6 +1465,7 @@ fn mask_sensitive_fields(config: &crate::config::Config) -> crate::config::Confi
     let mut masked = config.clone();
 
     mask_optional_secret(&mut masked.api_key);
+    mask_optional_secret(&mut masked.openai_api_key);
     mask_vec_secrets(&mut masked.reliability.api_keys);
     mask_vec_secrets(&mut masked.gateway.paired_tokens);
     mask_optional_secret(&mut masked.composio.api_key);
@@ -1544,6 +1564,7 @@ fn restore_masked_sensitive_fields(
     current: &crate::config::Config,
 ) {
     restore_optional_secret(&mut incoming.api_key, &current.api_key);
+    restore_optional_secret(&mut incoming.openai_api_key, &current.openai_api_key);
     restore_vec_secrets(
         &mut incoming.gateway.paired_tokens,
         &current.gateway.paired_tokens,
@@ -1743,6 +1764,7 @@ mod tests {
     fn masking_keeps_toml_valid_and_preserves_api_keys_type() {
         let mut cfg = crate::config::Config::default();
         cfg.api_key = Some("sk-live-123".to_string());
+        cfg.openai_api_key = Some("sk-openai-live-123".to_string());
         cfg.reliability.api_keys = vec!["rk-1".to_string(), "rk-2".to_string()];
         cfg.gateway.paired_tokens = vec!["pair-token-1".to_string()];
         cfg.tunnel.cloudflare = Some(crate::config::schema::CloudflareTunnelConfig {
@@ -1797,6 +1819,7 @@ mod tests {
             toml::from_str(&toml).expect("masked config should remain valid TOML for Config");
 
         assert_eq!(parsed.api_key.as_deref(), Some(MASKED_SECRET));
+        assert_eq!(parsed.openai_api_key.as_deref(), Some(MASKED_SECRET));
         assert_eq!(
             parsed.reliability.api_keys,
             vec![MASKED_SECRET.to_string(), MASKED_SECRET.to_string()]
@@ -1872,6 +1895,7 @@ mod tests {
         current.config_path = std::path::PathBuf::from("/tmp/current/config.toml");
         current.workspace_dir = std::path::PathBuf::from("/tmp/current/workspace");
         current.api_key = Some("real-key".to_string());
+        current.openai_api_key = Some("real-openai-key".to_string());
         current.reliability.api_keys = vec!["r1".to_string(), "r2".to_string()];
         current.gateway.paired_tokens = vec!["pair-1".to_string(), "pair-2".to_string()];
         current.tunnel.cloudflare = Some(crate::config::schema::CloudflareTunnelConfig {
@@ -1972,6 +1996,7 @@ mod tests {
         assert_eq!(hydrated.config_path, current.config_path);
         assert_eq!(hydrated.workspace_dir, current.workspace_dir);
         assert_eq!(hydrated.api_key, current.api_key);
+        assert_eq!(hydrated.openai_api_key, current.openai_api_key);
         assert_eq!(
             hydrated.default_model.as_deref(),
             Some("synthetic-model-034")

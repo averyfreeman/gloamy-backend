@@ -12,7 +12,7 @@ mod auth;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
-mod openai_api;
+pub(crate) mod openai_api;
 pub mod openapi;
 pub(crate) mod shared;
 pub mod sse;
@@ -401,9 +401,11 @@ async fn run_gateway_inner(
     let actual_port = actual_addr.port();
     let display_addr = format!("{host}:{actual_port}");
 
+    let default_provider_name = config.default_provider.as_deref().unwrap_or("openai");
+    let provider_api_key = config.api_key_for_provider(default_provider_name);
     let provider: Arc<dyn Provider> = Arc::from(providers::create_resilient_provider_with_options(
-        config.default_provider.as_deref().unwrap_or("openai"),
-        config.api_key.as_deref(),
+        default_provider_name,
+        provider_api_key.as_deref(),
         config.api_url.as_deref(),
         &config.reliability,
         &providers::ProviderRuntimeOptions {
@@ -767,6 +769,10 @@ async fn run_gateway_inner(
                 .put(api::handle_openai_api_credential_put)
                 .delete(api::handle_openai_api_credential_delete),
         )
+        .route(
+            "/api/integrations/openai-api/credential/verify",
+            post(api::handle_openai_api_credential_verify),
+        )
         .route("/api/integrations/openai-codex/oauth", post(codex::start))
         .route(
             "/api/integrations/openai-codex/oauth/{id}",
@@ -900,10 +906,11 @@ fn provider_for_request(state: &AppState) -> Result<Arc<dyn Provider>> {
     {
         return Ok(Arc::clone(&state.provider));
     }
+    let provider_api_key = config.api_key_for_provider("openai-codex");
     Ok(Arc::from(
         providers::create_resilient_provider_with_options(
             "openai-codex",
-            config.api_key.as_deref(),
+            provider_api_key.as_deref(),
             config.api_url.as_deref(),
             &config.reliability,
             &providers::ProviderRuntimeOptions {

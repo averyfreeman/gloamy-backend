@@ -200,6 +200,7 @@ pub async fn run_wizard_with_outcome(force: bool) -> Result<OnboardingOutcome> {
         } else {
             Some(api_key)
         },
+        openai_api_key: None,
         api_url: provider_api_url,
         default_provider: Some(provider),
         default_model: Some(model),
@@ -603,6 +604,7 @@ async fn run_quick_setup_with_home(
             s.push_str(c);
             s
         }),
+        openai_api_key: None,
         api_url: None,
         default_provider: Some(provider_name.clone()),
         default_model: model.clone(),

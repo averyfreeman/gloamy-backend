@@ -2,8 +2,8 @@ use super::{
     IntegrationCategory, IntegrationEntry, IntegrationStatus, IntegrationType, SetupCapability,
 };
 use crate::providers::{
-    has_openai_api_key, is_glm_alias, is_minimax_alias, is_moonshot_alias, is_qianfan_alias,
-    is_qwen_alias, is_zai_alias,
+    is_glm_alias, is_minimax_alias, is_moonshot_alias, is_qianfan_alias, is_qwen_alias,
+    is_zai_alias,
 };
 
 /// Returns the full catalog of integrations
@@ -240,9 +240,8 @@ pub fn all_integrations() -> Vec<IntegrationEntry> {
             description: "OpenAI API language models using an API key (separate API billing)",
             category: IntegrationCategory::AiModel,
             status_fn: |c| {
-                if c.default_provider.as_deref() == Some("openai")
-                    && has_openai_api_key(c.api_key.as_deref())
-                {
+                let status = crate::gateway::openai_api::status(c);
+                if status.selected && status.configured {
                     IntegrationStatus::Active
                 } else {
                     IntegrationStatus::Available

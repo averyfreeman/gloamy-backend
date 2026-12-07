@@ -52,12 +52,25 @@ pub(super) async fn delete(
     update(&state, None).await
 }
 
+pub(super) async fn verify(
+    State(state): State<SharedState>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if let Err(response) = owner::principal(&state, &headers) {
+        return response;
+    }
+    let config = state.config.lock().clone();
+    Json(super::super::openai_api::verify(&config).await).into_response()
+}
+
 async fn update(state: &SharedState, api_key: Option<String>) -> Response {
     match super::super::openai_api::set_key(&state.config, &state.config_update_lock, api_key).await
     {
         Ok((status, _changed)) => Json(json!({
             "configured": status.configured,
             "source": status.source,
+            "selected": status.selected,
+            "stored": status.stored,
             "restart_required": false,
         }))
         .into_response(),
