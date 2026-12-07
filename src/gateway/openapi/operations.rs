@@ -125,7 +125,8 @@ pub(super) fn extend_document(document: &mut Value) {
                 "skills": {"type": "array", "items": {
                     "type": "object", "required": ["id", "status"], "properties": {
                         "id": {"type": "string"},
-                        "status": {"enum": ["ready", "missing", "invalid", "changed"]}
+                        "status": {"enum": ["ready", "missing", "invalid", "changed", "app_missing"]},
+                        "optional": {"type": "boolean"}
                     }
                 }}
             }

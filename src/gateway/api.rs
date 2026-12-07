@@ -1078,21 +1078,27 @@ pub async fn start_profiled_conversation(
     }
     let workspace = state.config.lock().workspace_dir.clone();
     let result = tokio::task::spawn_blocking(move || {
-        profile::load_reviewed(&workspace).map_err(|_| StatusCode::CONFLICT)?;
+        let selection = profile::preview(&workspace);
+        if !selection.ready {
+            return Err(StatusCode::CONFLICT);
+        }
+        profile::load_reviewed(&workspace, &selection.catalog_revision)
+            .map_err(|_| StatusCode::CONFLICT)?;
         SqliteTaskStore::new(&workspace)
             .and_then(|store| {
-                store.start_skill_profile_thread(&profile_id, profile::CATALOG_REVISION)
+                store.start_skill_profile_thread(&profile_id, &selection.catalog_revision)
             })
+            .map(|thread| (thread, selection.catalog_revision))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
     })
     .await;
     match result {
-        Ok(Ok(thread_id)) => (
+        Ok(Ok((thread_id, revision))) => (
             StatusCode::CREATED,
             Json(serde_json::json!({
                 "thread_id": thread_id,
                 "profile_id": profile::OFFICE.id,
-                "catalog_revision": profile::CATALOG_REVISION,
+                "catalog_revision": revision,
             })),
         )
             .into_response(),
@@ -1122,10 +1128,10 @@ pub(super) async fn load_conversation_skills(
             .and_then(|store| store.skill_profile(&thread))
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
             .ok_or(StatusCode::NOT_FOUND)?;
-        if pin.0 != profile::OFFICE.id || pin.1 != profile::CATALOG_REVISION {
+        if pin.0 != profile::OFFICE.id {
             return Err(StatusCode::CONFLICT);
         }
-        profile::load_reviewed(&workspace)
+        profile::load_reviewed(&workspace, &pin.1)
             .map(Some)
             .map_err(|_| StatusCode::CONFLICT)
     })

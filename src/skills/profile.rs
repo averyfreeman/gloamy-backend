@@ -9,8 +9,7 @@ use std::{
     path::Path,
 };
 
-pub(crate) const CATALOG_REVISION: &str =
-    "2922a22d4e0a98c073a9a8b0455b8a283f37c365aec97e04f2cd27b19d5797cf";
+const CATALOG_REVISION: &str = "2922a22d4e0a98c073a9a8b0455b8a283f37c365aec97e04f2cd27b19d5797cf";
 const PACKAGES: [(&str, &str); 4] = [
     (
         "automating-calendar",
@@ -30,6 +29,64 @@ const PACKAGES: [(&str, &str); 4] = [
     ),
 ];
 
+const OPTIONAL: [(&str, &str, &str); 3] = [
+    (
+        "automating-keynote",
+        "d5bac85e4e5ff17cbe995ea1521c62f22ecb2c4a68987ad322d338f86ddd4635",
+        "com.apple.iWork.Keynote",
+    ),
+    (
+        "automating-numbers",
+        "d5aea16ae343626ab14f03219d5f4d27abb06aa00dbd8cce66156868c0f82b5c",
+        "com.apple.iWork.Numbers",
+    ),
+    (
+        "automating-pages",
+        "e463062126d3413404fb57c02270832c5e32a7825104f65e133596d448ae72e5",
+        "com.apple.iWork.Pages",
+    ),
+];
+
+fn installed_office_apps() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    {
+        let result = std::process::Command::new("/usr/bin/osascript")
+            .args(["-l", "JavaScript", "-e", r#"
+                ObjC.import("AppKit");
+                ["com.apple.iWork.Keynote", "com.apple.iWork.Numbers", "com.apple.iWork.Pages"]
+                    .filter(id => !$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(id).isNil())
+                    .join("\n");
+            "#])
+            .output();
+        if let Ok(output) = result
+            && output.status.success()
+        {
+            return String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .map(str::to_owned)
+                .collect();
+        }
+    }
+    Vec::new()
+}
+
+fn revision(mask: usize) -> String {
+    if mask == 0 {
+        return CATALOG_REVISION.to_owned();
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(CATALOG_REVISION);
+    for (index, (package, digest, _)) in OPTIONAL.iter().enumerate() {
+        if mask & (1 << index) != 0 {
+            hasher.update(b"\0");
+            hasher.update(package);
+            hasher.update(b"\0");
+            hasher.update(digest);
+        }
+    }
+    hex::encode(hasher.finalize())
+}
+
 #[derive(Serialize)]
 pub(crate) struct Summary {
     pub id: &'static str,
@@ -47,7 +104,7 @@ pub(crate) const OFFICE: Summary = Summary {
 pub(crate) struct Preview {
     #[serde(flatten)]
     profile: Summary,
-    catalog_revision: &'static str,
+    pub(crate) catalog_revision: String,
     host_supported: bool,
     pub(crate) ready: bool,
     skills: Vec<SkillPreview>,
@@ -60,57 +117,101 @@ enum PackageStatus {
     Missing,
     Invalid,
     Changed,
+    AppMissing,
 }
 
 #[derive(Serialize)]
 struct SkillPreview {
     id: String,
     status: PackageStatus,
+    optional: bool,
 }
 
 pub(crate) fn preview(workspace: &Path) -> Preview {
+    preview_with_apps(workspace, &installed_office_apps())
+}
+
+fn preview_with_apps(workspace: &Path, apps: &[String]) -> Preview {
     let root = super::skills_dir(workspace);
     let root_status = directory_status(&root);
-    let skills: Vec<_> = PACKAGES
+    let status_at = |package, expected| match root_status {
+        PackageStatus::Ready => package_status(&root.join(package), expected),
+        PackageStatus::Missing => PackageStatus::Missing,
+        _ => PackageStatus::Invalid,
+    };
+    let mut skills: Vec<_> = PACKAGES
         .into_iter()
-        .map(|(package, expected)| {
-            let status = match root_status {
-                PackageStatus::Ready => package_status(&root.join(package), expected),
-                PackageStatus::Missing => PackageStatus::Missing,
-                _ => PackageStatus::Invalid,
-            };
-            SkillPreview {
-                id: format!("macos/{package}"),
-                status,
-            }
+        .map(|(package, expected)| SkillPreview {
+            id: format!("macos/{package}"),
+            status: status_at(package, expected),
+            optional: false,
         })
         .collect();
     let host_supported = cfg!(target_os = "macos");
+    let ready = host_supported
+        && skills
+            .iter()
+            .all(|skill| skill.status == PackageStatus::Ready);
+    let mut mask = 0;
+    for (index, (package, digest, app)) in OPTIONAL.into_iter().enumerate() {
+        let status = if apps.iter().any(|installed| installed == app) {
+            status_at(package, digest)
+        } else {
+            PackageStatus::AppMissing
+        };
+        if status == PackageStatus::Ready {
+            mask |= 1 << index;
+        }
+        skills.push(SkillPreview {
+            id: format!("macos/{package}"),
+            status,
+            optional: true,
+        });
+    }
     Preview {
         profile: OFFICE,
-        catalog_revision: CATALOG_REVISION,
+        catalog_revision: revision(mask),
         host_supported,
-        ready: host_supported
-            && skills
-                .iter()
-                .all(|skill| skill.status == PackageStatus::Ready),
+        ready,
         skills,
     }
 }
 
-/// Resolve only the four reviewed packages, without invoking any other loader.
-pub(crate) fn load_reviewed(workspace: &Path) -> anyhow::Result<Vec<super::Skill>> {
+/// Load the packages pinned at conversation creation without rediscovering skills.
+pub(crate) fn load_reviewed(
+    workspace: &Path,
+    selected_revision: &str,
+) -> anyhow::Result<Vec<super::Skill>> {
     anyhow::ensure!(
         cfg!(target_os = "macos"),
         "This profile requires a macOS daemon"
     );
+    let mask = (0..(1 << OPTIONAL.len()))
+        .find(|&mask| revision(mask) == selected_revision)
+        .ok_or_else(|| anyhow::anyhow!("Unknown office skill revision"))?;
+    if mask != 0 {
+        let apps = installed_office_apps();
+        for (index, (_, _, app)) in OPTIONAL.iter().enumerate() {
+            anyhow::ensure!(
+                mask & (1 << index) == 0 || apps.iter().any(|installed| installed == app),
+                "A pinned Office app is no longer installed"
+            );
+        }
+    }
     let root = super::skills_dir(workspace);
     anyhow::ensure!(
         directory_status(&root) == PackageStatus::Ready,
         "The office skill directory is unavailable"
     );
-    PACKAGES
+    let optional = OPTIONAL
         .iter()
+        .enumerate()
+        .filter_map(|(index, &(name, digest, _))| {
+            (mask & (1 << index) != 0).then_some((name, digest))
+        });
+    PACKAGES
+        .into_iter()
+        .chain(optional)
         .map(|(name, expected)| {
             let folder = root.join(name);
             anyhow::ensure!(
@@ -118,7 +219,7 @@ pub(crate) fn load_reviewed(workspace: &Path) -> anyhow::Result<Vec<super::Skill
                 "Reviewed package {name} is missing, changed or invalid"
             );
             let skill = super::load_skill_md(&folder.join("SKILL.md"), &folder)?;
-            anyhow::ensure!(skill.name == *name, "Unexpected office skill name");
+            anyhow::ensure!(skill.name == name, "Unexpected office skill name");
             Ok(skill)
         })
         .collect()
@@ -200,25 +301,60 @@ mod tests {
         let root = workspace.path().join("skills");
         fs::create_dir_all(root.join("automating-mail")).unwrap();
         fs::write(root.join("automating-mail/SKILL.md"), "Extra").unwrap();
-        let result = preview(workspace.path());
+        let result = preview_with_apps(workspace.path(), &[]);
         assert!(!result.ready);
-        assert_eq!(result.skills.len(), 4);
+        assert_eq!(result.skills.len(), 7);
+        assert_eq!(result.catalog_revision, CATALOG_REVISION);
         assert!(
             result
                 .skills
                 .iter()
+                .filter(|skill| !skill.optional)
                 .all(|skill| skill.status == PackageStatus::Missing)
         );
         assert!(result.skills.iter().all(|skill| !skill.id.contains("mail")));
 
         let contrib = Path::new(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
-        for (name, expected) in PACKAGES {
+        for (name, expected) in PACKAGES
+            .into_iter()
+            .chain(OPTIONAL.map(|(name, digest, _)| (name, digest)))
+        {
             assert_eq!(
                 package_status(&contrib.join(name), expected),
                 PackageStatus::Ready,
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn staged_iwork_packages_join_only_when_the_app_is_available() {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path().join("skills");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("contrib/skills-macos");
+        fn copy_package(source: &Path, destination: &Path) {
+            fs::create_dir_all(destination).unwrap();
+            for item in fs::read_dir(source).unwrap() {
+                let item = item.unwrap();
+                let target = destination.join(item.file_name());
+                if item.file_type().unwrap().is_dir() {
+                    copy_package(&item.path(), &target);
+                } else {
+                    fs::copy(item.path(), target).unwrap();
+                }
+            }
+        }
+        for (name, _, _) in OPTIONAL {
+            copy_package(&source.join(name), &root.join(name));
+        }
+        let absent = preview_with_apps(workspace.path(), &[]);
+        assert_eq!(absent.catalog_revision, CATALOG_REVISION);
+        assert_eq!(absent.skills[5].status, PackageStatus::AppMissing);
+        let included = preview_with_apps(workspace.path(), &["com.apple.iWork.Numbers".to_owned()]);
+        assert_eq!(included.skills[5].status, PackageStatus::Ready);
+        assert_eq!(included.skills[6].status, PackageStatus::AppMissing);
+        assert_eq!(included.catalog_revision, revision(2));
+        assert_ne!(included.catalog_revision, absent.catalog_revision);
     }
 
     #[test]
