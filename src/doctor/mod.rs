@@ -93,7 +93,7 @@ pub fn run(config: &Config) -> Result<()> {
     let results = diagnose(config);
 
     // Print report
-    println!("🩺 Gloamy Doctor (enhanced)");
+    println!("🩺 Owly Doctor (enhanced)");
     println!();
 
     let mut current_cat = "";
@@ -127,7 +127,7 @@ pub fn run(config: &Config) -> Result<()> {
     println!("  Summary: {oks} ok, {warns} warnings, {errors} errors");
 
     if errors > 0 {
-        println!("  💡 Fix the errors above, then run `gloamy doctor` again.");
+        println!("  💡 Fix the errors above, then run `owly doctor` again.");
     }
 
     Ok(())
@@ -201,7 +201,7 @@ pub async fn run_models(
         anyhow::bail!("No providers available for model probing");
     }
 
-    println!("🩺 Gloamy Doctor — Model Catalog Probe");
+    println!("🩺 Owly Doctor — Model Catalog Probe");
     println!("  Providers to probe: {}", targets.len());
     println!(
         "  Mode: {}",
@@ -410,7 +410,7 @@ pub fn run_traces(
     }
 
     println!();
-    println!("Use `gloamy doctor traces --id <trace-id>` to inspect a full event payload.");
+    println!("Use `owly doctor traces --id <trace-id>` to inspect a full event payload.");
     Ok(())
 }
 
@@ -601,7 +601,7 @@ fn check_config_semantics(config: &Config, items: &mut Vec<DiagItem>) {
     } else {
         items.push(DiagItem::warn(
             cat,
-            "no channels configured — run `gloamy onboard` to set one up",
+            "no channels configured — run `owly onboard` to set one up",
         ));
     }
 
@@ -767,7 +767,7 @@ fn workspace_probe_path(workspace_dir: &Path) -> std::path::PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |duration| duration.as_nanos());
     workspace_dir.join(format!(
-        ".gloamy_doctor_probe_{}_{}",
+        ".owly_doctor_probe_{}_{}",
         std::process::id(),
         nanos
     ))
@@ -1302,7 +1302,7 @@ sources = ["https://example.com/release"]
             first
                 .file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with(".gloamy_doctor_probe_"))
+                .is_some_and(|name| name.starts_with(".owly_doctor_probe_"))
         );
     }
 

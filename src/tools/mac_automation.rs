@@ -524,7 +524,7 @@ impl MacAutomationTool {
         }
         let error = format!(
             "{action} requires macOS Accessibility permission which is not granted \
-             to the process running gloamy. CGEventPost is silently dropped without \
+             to the process running owly. CGEventPost is silently dropped without \
              it, so the click/move would not actually occur. {}",
             crate::perception::macos_trust::ACCESSIBILITY_REMEDIATION
         );

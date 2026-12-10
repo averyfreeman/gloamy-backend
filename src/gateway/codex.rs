@@ -17,7 +17,7 @@ use std::time::Duration;
 const PROVIDER: &str = "openai-codex";
 const MODELS_ENDPOINT: &str = "https://chatgpt.com/backend-api/codex/models";
 // Codex's backend uses client-version compatibility bands. This is the official
-// stable Codex version verified on 2026-11-10, not Gloamy's identity/UA.
+// stable Codex version verified on 2026-11-10, not Owly's identity/UA.
 // See docs/codex-oauth-sources.md. Discovery remains best-effort.
 const CATALOG_COMPATIBILITY_VERSION: &str = "0.167.0";
 
@@ -40,7 +40,7 @@ fn owner(
         return Ok(hex::encode(Sha256::digest(token.as_bytes())));
     }
     if super::is_local_ui_request(peer_addr, headers) {
-        return Ok(hex::encode(Sha256::digest(b"gloamy-local-ui")));
+        return Ok(hex::encode(Sha256::digest(b"owly-local-ui")));
     }
     Err(Box::new(error(
         StatusCode::UNAUTHORIZED,
@@ -204,10 +204,10 @@ async fn request_account_models(
         .query(&[("client_version", CATALOG_COMPATIBILITY_VERSION)])
         .bearer_auth(token)
         .header("ChatGPT-Account-Id", account)
-        .header("originator", "gloamy")
+        .header("originator", "owly")
         .header(
             reqwest::header::USER_AGENT,
-            concat!("gloamy/", env!("CARGO_PKG_VERSION")),
+            concat!("owly/", env!("CARGO_PKG_VERSION")),
         )
         .send()
         .await?
@@ -519,7 +519,7 @@ sources = ["https://example.com/release"]
             .and(query_param("client_version", CATALOG_COMPATIBILITY_VERSION))
             .and(header("Authorization", "Bearer fixture-access"))
             .and(header("ChatGPT-Account-Id", "fixture-account"))
-            .and(header("originator", "gloamy"))
+            .and(header("originator", "owly"))
             .respond_with(
                 ResponseTemplate::new(200).set_body_json(serde_json::json!({"models":[
                     {"slug":"account-model","display_name":"Account label","visibility":"list"},

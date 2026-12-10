@@ -1,10 +1,10 @@
-# Gloamy Code Style Guide
+# Owly Code Style Guide
 
-This style guide provides instructions for Gemini Code Assist when reviewing pull requests for the Gloamy project.
+This style guide provides instructions for Gemini Code Assist when reviewing pull requests for the Owly project.
 
 ## Project Overview
 
-Gloamy is a Rust-based security-focused project that handles encryption, secrets management, and secure configuration. Code reviews should prioritize security, memory safety, and Rust best practices.
+Owly is a Rust-based security-focused project that handles encryption, secrets management, and secure configuration. Code reviews should prioritize security, memory safety, and Rust best practices.
 
 ## General Principles
 

@@ -114,7 +114,7 @@ mod util;
 use config::Config;
 
 // Re-export so binary modules can use crate::<CommandEnum> while keeping a single source of truth.
-pub use gloamy::{
+pub use owly::{
     ChannelCommands, CronCommands, IntegrationCommands, MigrateCommands, ServiceCommands,
     SkillCommands,
 };
@@ -146,7 +146,7 @@ enum EstopLevelArg {
 }
 
 #[derive(Parser, Debug)]
-#[command(name = "gloamy")]
+#[command(name = "owly")]
 #[command(author = "theonlyhennygod")]
 #[command(version)]
 #[command(about = "The fastest, smallest AI assistant.", long_about = None)]
@@ -205,9 +205,9 @@ Launches an interactive chat session with the configured AI provider. \
 Use --message for single-shot queries without entering interactive mode.
 
 Examples:
-  gloamy agent                              # interactive session
-  gloamy agent -m \"Summarize today's logs\"  # single message
-  gloamy agent -p anthropic --model synthetic-model-014")]
+  owly agent                              # interactive session
+  owly agent -m \"Summarize today's logs\"  # single message
+  owly agent -p anthropic --model synthetic-model-014")]
     Agent {
         /// Single message mode (don't enter interactive mode)
         #[arg(short, long)]
@@ -235,10 +235,10 @@ and WebSocket connections. Bind address defaults to the values in \
 your config file (gateway.host / gateway.port).
 
 Examples:
-  gloamy gateway                  # use config defaults
-  gloamy gateway -p 8080          # listen on port 8080
-  gloamy gateway --host 0.0.0.0   # bind to all interfaces
-  gloamy gateway -p 0             # random available port")]
+  owly gateway                  # use config defaults
+  owly gateway -p 8080          # listen on port 8080
+  owly gateway --host 0.0.0.0   # bind to all interfaces
+  owly gateway -p 0             # random available port")]
     Gateway {
         /// Port to listen on (use 0 for random available port); defaults to config gateway.port
         #[arg(short, long)]
@@ -253,18 +253,18 @@ Examples:
     #[command(long_about = "\
 Start the long-running autonomous daemon.
 
-Launches the full Gloamy runtime: gateway server, all configured \
+Launches the full Owly runtime: gateway server, all configured \
 channels (Telegram, Discord, Slack, etc.), heartbeat monitor, and \
-the cron scheduler. This is the recommended way to run Gloamy in \
+the cron scheduler. This is the recommended way to run Owly in \
 production or as an always-on assistant.
 
-Use 'gloamy service install' to register the daemon as an OS \
+Use 'owly service install' to register the daemon as an OS \
 service (systemd/launchd) for auto-start on boot.
 
 Examples:
-  gloamy daemon                   # use config defaults
-  gloamy daemon -p 9090           # gateway on port 9090
-  gloamy daemon --host 127.0.0.1  # localhost only")]
+  owly daemon                   # use config defaults
+  owly daemon -p 9090           # gateway on port 9090
+  owly daemon --host 127.0.0.1  # localhost only")]
     Daemon {
         /// Port to listen on (use 0 for random available port); defaults to config gateway.port
         #[arg(short, long)]
@@ -305,19 +305,19 @@ Examples:
     /// Engage, inspect, and resume emergency-stop states.
     ///
     /// Examples:
-    /// - `gloamy estop`
-    /// - `gloamy estop --level network-kill`
-    /// - `gloamy estop --level domain-block --domain "*.chase.com"`
-    /// - `gloamy estop --level tool-freeze --tool shell --tool browser`
-    /// - `gloamy estop status`
-    /// - `gloamy estop resume --network`
-    /// - `gloamy estop resume --domain "*.chase.com"`
-    /// - `gloamy estop resume --tool shell`
+    /// - `owly estop`
+    /// - `owly estop --level network-kill`
+    /// - `owly estop --level domain-block --domain "*.chase.com"`
+    /// - `owly estop --level tool-freeze --tool shell --tool browser`
+    /// - `owly estop status`
+    /// - `owly estop resume --network`
+    /// - `owly estop resume --domain "*.chase.com"`
+    /// - `owly estop resume --tool shell`
     Estop {
         #[command(subcommand)]
         estop_command: Option<EstopSubcommands>,
 
-        /// Level used when engaging estop from `gloamy estop`.
+        /// Level used when engaging estop from `owly estop`.
         #[arg(long, value_enum)]
         level: Option<EstopLevelArg>,
 
@@ -342,14 +342,14 @@ Cron expressions use the standard 5-field format: \
 override with --tz and an IANA timezone name.
 
 Examples:
-  gloamy cron list
-  gloamy cron add '0 9 * * 1-5' 'Good morning' --tz America/New_York
-  gloamy cron add '*/30 * * * *' 'Check system health'
-  gloamy cron add-at 2025-01-15T14:00:00Z 'Send reminder'
-  gloamy cron add-every 60000 'Ping heartbeat'
-  gloamy cron once 30m 'Run backup in 30 minutes'
-  gloamy cron pause <task-id>
-  gloamy cron update <task-id> --expression '0 8 * * *' --tz Europe/London")]
+  owly cron list
+  owly cron add '0 9 * * 1-5' 'Good morning' --tz America/New_York
+  owly cron add '*/30 * * * *' 'Check system health'
+  owly cron add-at 2025-01-15T14:00:00Z 'Send reminder'
+  owly cron add-every 60000 'Ping heartbeat'
+  owly cron once 30m 'Run backup in 30 minutes'
+  owly cron pause <task-id>
+  owly cron update <task-id> --expression '0 8 * * *' --tz Europe/London")]
     Cron {
         #[command(subcommand)]
         cron_command: CronCommands,
@@ -368,16 +368,16 @@ Examples:
     #[command(long_about = "\
 Manage communication channels.
 
-Add, remove, list, and health-check channels that connect Gloamy \
+Add, remove, list, and health-check channels that connect Owly \
 to messaging platforms. Supported channel types: telegram, discord, \
 slack, whatsapp, matrix, imessage, email.
 
 Examples:
-  gloamy channel list
-  gloamy channel doctor
-  gloamy channel add telegram '{\"bot_token\":\"...\",\"name\":\"my-bot\"}'
-  gloamy channel remove my-bot
-  gloamy channel bind-telegram gloamy_user")]
+  owly channel list
+  owly channel doctor
+  owly channel add telegram '{\"bot_token\":\"...\",\"name\":\"my-bot\"}'
+  owly channel remove my-bot
+  owly channel bind-telegram owly_user")]
     Channel {
         #[command(subcommand)]
         channel_command: ChannelCommands,
@@ -416,11 +416,11 @@ Supports filtering by category and session, pagination, and \
 batch clearing with confirmation.
 
 Examples:
-  gloamy memory stats
-  gloamy memory list
-  gloamy memory list --category core --limit 10
-  gloamy memory get <key>
-  gloamy memory clear --category conversation --yes")]
+  owly memory stats
+  owly memory list
+  owly memory list --category core --limit 10
+  owly memory get <key>
+  owly memory clear --category conversation --yes")]
     Memory {
         #[command(subcommand)]
         memory_command: MemoryCommands,
@@ -428,15 +428,15 @@ Examples:
 
     /// Manage configuration
     #[command(long_about = "\
-Manage Gloamy configuration.
+Manage Owly configuration.
 
 Inspect and export configuration settings. Use 'schema' to dump \
 the full JSON Schema for the config file, which documents every \
 available key, type, and default value.
 
 Examples:
-  gloamy config schema              # print JSON Schema to stdout
-  gloamy config schema > schema.json")]
+  owly config schema              # print JSON Schema to stdout
+  owly config schema > schema.json")]
     Config {
         #[command(subcommand)]
         config_command: ConfigCommands,
@@ -444,21 +444,21 @@ Examples:
 
     /// Generate shell completion script to stdout
     #[command(long_about = "\
-Generate shell completion scripts for `gloamy`.
+Generate shell completion scripts for `owly`.
 
 The script is printed to stdout so it can be sourced directly:
 
 Examples:
-  source <(gloamy completions bash)
-  gloamy completions zsh > ~/.zfunc/_gloamy
-  gloamy completions fish > ~/.config/fish/completions/gloamy.fish")]
+  source <(owly completions bash)
+  owly completions zsh > ~/.zfunc/_owly
+  owly completions fish > ~/.config/fish/completions/owly.fish")]
     Completions {
         /// Target shell
         #[arg(value_enum)]
         shell: CompletionShell,
     },
 
-    /// Log in to a running Gloamy gateway once and save a session token
+    /// Log in to a running Owly gateway once and save a session token
     Login {
         /// Gateway base URL (default: http://127.0.0.1:42617)
         url: Option<String>,
@@ -473,7 +473,7 @@ Examples:
         ttl_secs: Option<u64>,
     },
 
-    /// Send a prompt to the logged-in Gloamy gateway (zero boilerplate)
+    /// Send a prompt to the logged-in Owly gateway (zero boilerplate)
     Ask {
         /// Prompt words
         #[arg(required = true)]
@@ -489,7 +489,7 @@ Examples:
         thread_id: Option<String>,
     },
 
-    /// Log out of the saved Gloamy gateway session
+    /// Log out of the saved Owly gateway session
     Logout,
 
     /// Print the OpenAPI 3.1.0 specification JSON to stdout
@@ -912,7 +912,7 @@ async fn main() -> Result<()> {
         let (_validator, enrollment_uri) =
             security::OtpValidator::from_config(&config.security.otp, config_dir, &store)?;
         if let Some(uri) = enrollment_uri {
-            println!("Initialized OTP secret for Gloamy.");
+            println!("Initialized OTP secret for Owly.");
             println!("Enrollment URI: {uri}");
         }
     }
@@ -941,9 +941,9 @@ async fn main() -> Result<()> {
             let port = port.unwrap_or(config.gateway.port);
             let host = host.unwrap_or_else(|| config.gateway.host.clone());
             if port == 0 {
-                info!("🚀 Starting Gloamy Gateway on {host} (random port)");
+                info!("🚀 Starting Owly Gateway on {host} (random port)");
             } else {
-                info!("🚀 Starting Gloamy Gateway on {host}:{port}");
+                info!("🚀 Starting Owly Gateway on {host}:{port}");
             }
             tools::browser_services::ensure_started(&config.browser).await;
             gateway::run_gateway(&host, port, config).await
@@ -957,9 +957,9 @@ async fn main() -> Result<()> {
             let port = port.unwrap_or(config.gateway.port);
             let host = host.unwrap_or_else(|| config.gateway.host.clone());
             if port == 0 {
-                info!("🧠 Starting Gloamy Daemon on {host} (random port)");
+                info!("🧠 Starting Owly Daemon on {host} (random port)");
             } else {
-                info!("🧠 Starting Gloamy Daemon on {host}:{port}");
+                info!("🧠 Starting Owly Daemon on {host}:{port}");
             }
             tools::browser_services::ensure_started(&config.browser).await;
             daemon::run(config, host, port, desktop_managed).await
@@ -968,7 +968,7 @@ async fn main() -> Result<()> {
         Commands::DesktopInfo => unreachable!(),
 
         Commands::Status => {
-            println!("🦀 Gloamy Status");
+            println!("🦀 Owly Status");
             println!();
             println!("Version:     {}", env!("CARGO_PKG_VERSION"));
             println!("Workspace:   {}", config.workspace_dir.display());
@@ -1233,7 +1233,7 @@ fn handle_estop_command(
                 let (validator, enrollment_uri) =
                     security::OtpValidator::from_config(&config.security.otp, config_dir, &store)?;
                 if let Some(uri) = enrollment_uri {
-                    println!("Initialized OTP secret for Gloamy.");
+                    println!("Initialized OTP secret for Owly.");
                     println!("Enrollment URI: {uri}");
                 }
                 Some(validator)
@@ -1638,7 +1638,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                         Err(e) => {
                             println!("Callback capture failed: {e}");
                             println!(
-                                "Run `gloamy auth paste-redirect --provider gemini --profile {profile}`"
+                                "Run `owly auth paste-redirect --provider gemini --profile {profile}`"
                             );
                             return Ok(());
                         }
@@ -1757,7 +1757,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                         Err(e) => {
                             println!("Callback capture failed: {e}");
                             println!(
-                                "Run `gloamy auth paste-redirect --provider openai-codex --profile {profile}`"
+                                "Run `owly auth paste-redirect --provider openai-codex --profile {profile}`"
                             );
                             return Ok(());
                         }
@@ -1795,7 +1795,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                 "openai-codex" => {
                     let pending = load_pending_oauth_login(config, "openai")?.ok_or_else(|| {
                         anyhow::anyhow!(
-                            "No pending OpenAI login found. Run `gloamy auth login openai-codex` first."
+                            "No pending OpenAI login found. Run `owly auth login openai-codex` first."
                         )
                     })?;
 
@@ -1839,7 +1839,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                 "gemini" => {
                     let pending = load_pending_oauth_login(config, "gemini")?.ok_or_else(|| {
                         anyhow::anyhow!(
-                            "No pending Gemini login found. Run `gloamy auth login --provider gemini` first."
+                            "No pending Gemini login found. Run `owly auth login --provider gemini` first."
                         )
                     })?;
 
@@ -1899,7 +1899,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
             let provider = auth::normalize_provider(&provider)?;
             if provider == "codex-app-server" {
                 bail!(
-                    "Codex App Server manages its credentials through the Codex CLI; use `gloamy auth login --provider codex-app-server`"
+                    "Codex App Server manages its credentials through the Codex CLI; use `owly auth login --provider codex-app-server`"
                 );
             }
             let token = match token {
@@ -1929,7 +1929,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
             let provider = auth::normalize_provider(&provider)?;
             if provider == "codex-app-server" {
                 bail!(
-                    "Codex App Server manages its credentials through the Codex CLI; use `gloamy auth login --provider codex-app-server`"
+                    "Codex App Server manages its credentials through the Codex CLI; use `owly auth login --provider codex-app-server`"
                 );
             }
             let token = read_auth_input("Paste token")?;
@@ -1967,7 +1967,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                         }
                         None => {
                             bail!(
-                                "No OpenAI Codex auth profile found. Run `gloamy auth login openai-codex`."
+                                "No OpenAI Codex auth profile found. Run `owly auth login openai-codex`."
                             )
                         }
                     }
@@ -1975,7 +1975,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                 "codex-app-server" => {
                     if profile.as_deref().is_some_and(|name| name != "default") {
                         bail!(
-                            "Codex App Server has one Codex CLI account and does not support Gloamy auth profiles"
+                            "Codex App Server has one Codex CLI account and does not support Owly auth profiles"
                         );
                     }
                     let mut app_server = codex_app_server::CodexAppServerClient::connect().await?;
@@ -1996,7 +1996,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
                         }
                         None => {
                             bail!(
-                                "No Gemini auth profile found. Run `gloamy auth login --provider gemini`."
+                                "No Gemini auth profile found. Run `owly auth login --provider gemini`."
                             )
                         }
                     }
@@ -2012,7 +2012,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
             if provider == "codex-app-server" {
                 if profile != "default" {
                     bail!(
-                        "Codex App Server has one Codex CLI account and does not support Gloamy auth profiles"
+                        "Codex App Server has one Codex CLI account and does not support Owly auth profiles"
                     );
                 }
                 let mut app_server = codex_app_server::CodexAppServerClient::connect().await?;
@@ -2033,7 +2033,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
             let provider = auth::normalize_provider(&provider)?;
             if provider == "codex-app-server" {
                 bail!(
-                    "Codex App Server uses the account selected by the Codex CLI and does not support Gloamy auth profiles"
+                    "Codex App Server uses the account selected by the Codex CLI and does not support Owly auth profiles"
                 );
             }
             auth_service.set_active_profile(&provider, &profile).await?;
@@ -2044,7 +2044,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
         AuthCommands::List => {
             let data = auth_service.load_profiles().await?;
             if data.profiles.is_empty() {
-                println!("No Gloamy auth profiles configured.");
+                println!("No Owly auth profiles configured.");
             } else {
                 for (id, profile) in &data.profiles {
                     let active = data
@@ -2062,7 +2062,7 @@ async fn handle_auth_command(auth_command: AuthCommands, config: &Config) -> Res
         AuthCommands::Status => {
             let data = auth_service.load_profiles().await?;
             if data.profiles.is_empty() {
-                println!("No Gloamy auth profiles configured.");
+                println!("No Owly auth profiles configured.");
             } else {
                 for (id, profile) in &data.profiles {
                     let active = data
@@ -2124,7 +2124,7 @@ mod tests {
     #[test]
     fn onboard_cli_accepts_model_provider_and_api_key_in_quick_mode() {
         let cli = Cli::try_parse_from([
-            "gloamy",
+            "owly",
             "onboard",
             "--provider",
             "openrouter",
@@ -2159,8 +2159,8 @@ mod tests {
     #[test]
     fn auth_login_accepts_positional_and_flag_provider_forms() {
         for args in [
-            &["gloamy", "auth", "login", "openai-codex"][..],
-            &["gloamy", "auth", "login", "--provider", "openai-codex"][..],
+            &["owly", "auth", "login", "openai-codex"][..],
+            &["owly", "auth", "login", "--provider", "openai-codex"][..],
         ] {
             let cli = Cli::try_parse_from(args)
                 .expect("auth login should accept a positional provider and the flag form");
@@ -2177,10 +2177,10 @@ mod tests {
             }
         }
 
-        assert!(Cli::try_parse_from(["gloamy", "auth", "login"]).is_err());
+        assert!(Cli::try_parse_from(["owly", "auth", "login"]).is_err());
         assert!(
             Cli::try_parse_from([
-                "gloamy",
+                "owly",
                 "auth",
                 "login",
                 "openai-codex",
@@ -2194,7 +2194,7 @@ mod tests {
     #[test]
     fn completions_cli_parses_supported_shells() {
         for shell in ["bash", "fish", "zsh", "powershell", "elvish"] {
-            let cli = Cli::try_parse_from(["gloamy", "completions", shell])
+            let cli = Cli::try_parse_from(["owly", "completions", shell])
                 .expect("completions invocation should parse");
             match cli.command {
                 Commands::Completions { .. } => {}
@@ -2210,14 +2210,14 @@ mod tests {
             .expect("completion generation should succeed");
         let script = String::from_utf8(output).expect("completion output should be valid utf-8");
         assert!(
-            script.contains("gloamy"),
+            script.contains("owly"),
             "completion script should reference binary name"
         );
     }
 
     #[test]
     fn onboard_cli_accepts_force_flag() {
-        let cli = Cli::try_parse_from(["gloamy", "onboard", "--force"])
+        let cli = Cli::try_parse_from(["owly", "onboard", "--force"])
             .expect("onboard --force should parse");
 
         match cli.command {
@@ -2228,7 +2228,7 @@ mod tests {
 
     #[test]
     fn cli_parses_estop_default_engage() {
-        let cli = Cli::try_parse_from(["gloamy", "estop"]).expect("estop command should parse");
+        let cli = Cli::try_parse_from(["owly", "estop"]).expect("estop command should parse");
 
         match cli.command {
             Commands::Estop {
@@ -2248,7 +2248,7 @@ mod tests {
 
     #[test]
     fn cli_parses_estop_resume_domain() {
-        let cli = Cli::try_parse_from(["gloamy", "estop", "resume", "--domain", "*.chase.com"])
+        let cli = Cli::try_parse_from(["owly", "estop", "resume", "--domain", "*.chase.com"])
             .expect("estop resume command should parse");
 
         match cli.command {

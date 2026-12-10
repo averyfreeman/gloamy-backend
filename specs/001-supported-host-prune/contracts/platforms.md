@@ -4,11 +4,11 @@
 
 The supported native host artifacts are exactly:
 
-- `gloamy-x86_64-unknown-linux-gnu.tar.gz` — user label `linux-amd64`.
-- `gloamy-aarch64-unknown-linux-gnu.tar.gz` — user label `linux-arm64`.
-- `gloamy-aarch64-apple-darwin.tar.gz` — user label `aarch64-darwin`.
+- `owly-x86_64-unknown-linux-gnu.tar.gz` — user label `linux-amd64`.
+- `owly-aarch64-unknown-linux-gnu.tar.gz` — user label `linux-arm64`.
+- `owly-aarch64-apple-darwin.tar.gz` — user label `aarch64-darwin`.
 
-The artifact names above follow the existing release packaging convention, where the actual workflow constructs `gloamy-${target}.tar.gz`.
+The artifact names above follow the existing release packaging convention, where the actual workflow constructs `owly-${target}.tar.gz`.
 
 ## Installer behavior
 

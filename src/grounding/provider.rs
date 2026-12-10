@@ -20,7 +20,7 @@ impl GroundedRuntimePerceptionProvider {
     }
 
     pub fn for_host_runtime() -> Self {
-        let grounding_dir = std::env::temp_dir().join("gloamy_grounding");
+        let grounding_dir = std::env::temp_dir().join("owly_grounding");
         Self::new(GroundingRequest::host_runtime_default(), grounding_dir)
     }
 }

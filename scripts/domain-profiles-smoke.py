@@ -59,7 +59,7 @@ def launch(root, model):
     (root / "config.toml").chmod(0o600)
     log = root / "gateway.log"
     with log.open("w") as stream, subprocess.Popen(
-        [ROOT / "target/debug/gloamyd", "--config-dir", root, "gateway", "--host", "127.0.0.1", "--port", "0"],
+        [ROOT / "target/debug/owlyd", "--config-dir", root, "gateway", "--host", "127.0.0.1", "--port", "0"],
         stdout=stream, stderr=subprocess.STDOUT, cwd=root, env={"PATH": os.defpath},
     ) as process:
         try:
@@ -83,7 +83,7 @@ def launch(root, model):
 
 def command(base, client_config, *args):
     result = subprocess.check_output(
-        [ROOT / "target/debug/gloamy-cli", "--url", base, "--client-config", client_config,
+        [ROOT / "target/debug/owly-cli", "--url", base, "--client-config", client_config,
          "profile", *args],
         env={"PATH": os.defpath},
     )
@@ -136,7 +136,7 @@ def check(base, model, client_config):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="gloamy-domain-") as folder, ThreadingHTTPServer(("127.0.0.1", 0), FixtureProvider) as model:
+    with tempfile.TemporaryDirectory(prefix="owly-domain-") as folder, ThreadingHTTPServer(("127.0.0.1", 0), FixtureProvider) as model:
         model.requests = []
         worker = Thread(target=model.serve_forever, daemon=True)
         worker.start()

@@ -10,7 +10,7 @@
     // Linq signing secret for webhook signature verification
     // Priority: environment variable > config file
     let linq_signing_secret: Option<Arc<str>> =
-        crate::environment::var("GLOAMY_LINQ_SIGNING_SECRET")
+        crate::environment::var("OWLY_LINQ_SIGNING_SECRET")
             .ok()
             .and_then(|secret| {
                 let secret = secret.trim();

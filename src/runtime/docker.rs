@@ -67,9 +67,9 @@ impl RuntimeAdapter for DockerRuntime {
 
     fn storage_path(&self) -> PathBuf {
         if self.config.mount_workspace {
-            PathBuf::from("/workspace/.gloamy")
+            PathBuf::from("/workspace/.owly")
         } else {
-            PathBuf::from("/tmp/.gloamy")
+            PathBuf::from("/tmp/.owly")
         }
     }
 

@@ -1,4 +1,4 @@
-# Gloamy Providers Reference
+# Owly Providers Reference
 
 This document maps provider IDs, aliases, and credential environment variables. Model IDs and availability can change independently of provider support; choose an exact ID accepted by the account and endpoint you use. The bundled curated catalog provides defaults only where release metadata has been verified.
 
@@ -6,9 +6,9 @@ Last verified: **November 9, 2026**.
 
 ## Curated Models and Discovery
 
-Provider support does not imply a bundled recommendation. Gloamy only recommends a curated model when its exact provider/model ID and release metadata have been verified and the model remains within the eight-calendar-month eligibility window. On this audit date, the bundled source record covers selected OpenAI, Anthropic, and Gemini API models; model research for the other provider families is incomplete. A missing recommendation is intentional until release dates and metadata can be verified.
+Provider support does not imply a bundled recommendation. Owly only recommends a curated model when its exact provider/model ID and release metadata have been verified and the model remains within the eight-calendar-month eligibility window. On this audit date, the bundled source record covers selected OpenAI, Anthropic, and Gemini API models; model research for the other provider families is incomplete. A missing recommendation is intentional until release dates and metadata can be verified.
 
-Use `gloamy models refresh --provider <ID>` to ask a provider or configured endpoint which IDs it currently exposes. Review the results with `gloamy models list --provider <ID>`, then set an exact choice with `gloamy models set <MODEL_ID>`. Discovery is live and cached separately; it neither changes the curated catalog nor runs during ordinary catalog lookup.
+Use `owly models refresh --provider <ID>` to ask a provider or configured endpoint which IDs it currently exposes. Review the results with `owly models list --provider <ID>`, then set an exact choice with `owly models set <MODEL_ID>`. Discovery is live and cached separately; it neither changes the curated catalog nor runs during ordinary catalog lookup.
 
 Configured IDs, including provider-discovered and user-entered IDs, are preserved even after catalog eligibility expires. If no eligible recommendation exists and no ID is configured, provide an explicit model or discover one before starting an operation. See [model catalog schema and behavior](config-reference.md#curated-model-catalog).
 
@@ -17,7 +17,7 @@ Catalog pricing is exact by canonical provider and model ID, with only recorded 
 ## How to List Providers
 
 ```bash
-gloamy providers
+owly providers
 ```
 
 ## Credential Resolution Order
@@ -26,7 +26,7 @@ Runtime resolution order is:
 
 1. Explicit credential from config/CLI
 2. Provider-specific env var(s)
-3. Generic fallback env vars: `GLOAMY_API_KEY` then `API_KEY`
+3. Generic fallback env vars: `OWLY_API_KEY` then `API_KEY`
 
 For resilient fallback chains (`reliability.fallback_providers`), each fallback
 provider resolves credentials independently. The primary provider's explicit
@@ -39,8 +39,8 @@ credential is not reused for fallback providers.
 | `openrouter` | — | No | `OPENROUTER_API_KEY` |
 | `anthropic` | — | No | `ANTHROPIC_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` |
 | `openai` | — | No | `OPENAI_API_KEY` |
-| `openai-codex` | `openai_codex`, `codex` | No | Gloamy OAuth profile (optional `OPENAI_API_KEY`) |
-| `codex-app-server` | — | No | Codex CLI ChatGPT OAuth account (no Gloamy API key) |
+| `openai-codex` | `openai_codex`, `codex` | No | Owly OAuth profile (optional `OPENAI_API_KEY`) |
+| `codex-app-server` | — | No | Codex CLI ChatGPT OAuth account (no Owly API key) |
 | `ollama` | — | Yes | `OLLAMA_API_KEY` (optional) |
 | `gemini` | `google`, `google-gemini` | No | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
 | `venice` | — | No | `VENICE_API_KEY` |
@@ -102,28 +102,28 @@ Codex OAuth tokens remain encrypted during later auth-store rewrites, including 
 
 ### Codex App Server Notes
 
-- Provider ID: `codex-app-server` (separate from `openai-codex` and its Gloamy OAuth profiles).
-- Requires the Codex CLI installed on `PATH`; Gloamy starts its local `codex app-server` process over stdio.
-- Codex App Server is experimental and versioned with the installed Codex CLI. Keep Codex CLI current; a CLI protocol change may require a Gloamy update.
-- Sign in with `gloamy auth login --provider codex-app-server` or add `--device-code` to use the device-code flow.
-- Discover the models exposed by the signed-in Codex installation with `gloamy models refresh --force --provider codex-app-server`. Gloamy stores the returned model IDs in its normal model cache; the `default` model setting delegates default selection to Codex.
+- Provider ID: `codex-app-server` (separate from `openai-codex` and its Owly OAuth profiles).
+- Requires the Codex CLI installed on `PATH`; Owly starts its local `codex app-server` process over stdio.
+- Codex App Server is experimental and versioned with the installed Codex CLI. Keep Codex CLI current; a CLI protocol change may require a Owly update.
+- Sign in with `owly auth login --provider codex-app-server` or add `--device-code` to use the device-code flow.
+- Discover the models exposed by the signed-in Codex installation with `owly models refresh --force --provider codex-app-server`. Owly stores the returned model IDs in its normal model cache; the `default` model setting delegates default selection to Codex.
 - Set `default_provider = "codex-app-server"` and `default_model = "default"` to use the installation default, or set `default_model` to an exact ID from the Codex model list.
 - The catalog is supplied by the installed Codex version and account. Catalog presence does not guarantee access; inference can reject models unavailable to the account.
-- `gloamy auth logout --provider codex-app-server` signs out the account held by Codex CLI, which also affects other Codex CLI clients using that account. This provider does not store a second token copy in Gloamy.
-- Each inference uses an ephemeral App Server thread scoped to a private temporary working directory with read-only sandboxing, no MCP servers or environments, and shell, browser, image-viewing, app, plugin, and web-search tools disabled. The sandbox denies tool-side network access. Gloamy sends the conversation contents to the selected model as the provider request.
+- `owly auth logout --provider codex-app-server` signs out the account held by Codex CLI, which also affects other Codex CLI clients using that account. This provider does not store a second token copy in Owly.
+- Each inference uses an ephemeral App Server thread scoped to a private temporary working directory with read-only sandboxing, no MCP servers or environments, and shell, browser, image-viewing, app, plugin, and web-search tools disabled. The sandbox denies tool-side network access. Owly sends the conversation contents to the selected model as the provider request.
 
 ### Ollama Vision Notes
 
 - Provider ID: `ollama`
 - Vision input is supported through user message image markers: ``[IMAGE:<source>]``.
-- After multimodal normalization, Gloamy sends image payloads through Ollama's native `messages[].images` field.
-- If a non-vision provider is selected, Gloamy returns a structured capability error instead of silently ignoring images.
+- After multimodal normalization, Owly sends image payloads through Ollama's native `messages[].images` field.
+- If a non-vision provider is selected, Owly returns a structured capability error instead of silently ignoring images.
 
 ### Ollama Cloud Routing Notes
 
 - Use `:cloud` model suffix only with a remote Ollama endpoint.
 - Remote endpoint should be set in `api_url` (example: `https://ollama.com`).
-- Gloamy normalizes a trailing `/api` in `api_url` automatically.
+- Owly normalizes a trailing `/api` in `api_url` automatically.
 - If `default_model` ends with `:cloud` while `api_url` is local or unset, config validation fails early with an actionable error.
 - Local Ollama model discovery intentionally excludes `:cloud` entries to avoid selecting cloud-only models in local mode.
 
@@ -132,7 +132,7 @@ Codex OAuth tokens remain encrypted during later auth-store rewrites, including 
 - Provider ID: `llamacpp` (alias: `llama.cpp`)
 - Default endpoint: `http://localhost:8080/v1`
 - API key is optional by default; set `LLAMACPP_API_KEY` only when `llama-server` is started with `--api-key`.
-- Model discovery: `gloamy models refresh --provider llamacpp`
+- Model discovery: `owly models refresh --provider llamacpp`
 
 ### SGLang Server Notes
 
@@ -140,21 +140,21 @@ Codex OAuth tokens remain encrypted during later auth-store rewrites, including 
 - Default endpoint: `http://localhost:30000/v1`
 - API key is optional by default; set `SGLANG_API_KEY` only when the server requires authentication.
 - Tool calling requires launching SGLang with a `--tool-call-parser` value supported by the selected model and SGLang version.
-- Model discovery: `gloamy models refresh --provider sglang`
+- Model discovery: `owly models refresh --provider sglang`
 
 ### vLLM Server Notes
 
 - Provider ID: `vllm`
 - Default endpoint: `http://localhost:8000/v1`
 - API key is optional by default; set `VLLM_API_KEY` only when the server requires authentication.
-- Model discovery: `gloamy models refresh --provider vllm`
+- Model discovery: `owly models refresh --provider vllm`
 
 ### Osaurus Server Notes
 
 - Provider ID: `osaurus`
 - Default endpoint: `http://localhost:1337/v1`
 - API key defaults to `"osaurus"` but is optional; set `OSAURUS_API_KEY` to override or leave unset for keyless access.
-- Model discovery: `gloamy models refresh --provider osaurus`
+- Model discovery: `owly models refresh --provider osaurus`
 - [Osaurus](https://github.com/dinoki-ai/osaurus) is a unified AI edge runtime for macOS (Apple Silicon) that combines local MLX inference with cloud provider proxying through a single endpoint.
 - Supports multiple API formats simultaneously: OpenAI-compatible (`/v1/chat/completions`), Anthropic (`/messages`), Ollama (`/chat`), and Open Responses (`/v1/responses`).
 - Built-in MCP (Model Context Protocol) support for tool and context server connectivity.
@@ -198,9 +198,9 @@ Behavior:
 - Canonical provider ID: `nvidia`
 - Aliases: `nvidia-nim`, `build.nvidia.com`
 - Base API URL: `https://integrate.api.nvidia.com/v1`
-- Model discovery: `gloamy models refresh --provider nvidia`
+- Model discovery: `owly models refresh --provider nvidia`
 
-Use `gloamy models list --provider nvidia` after refresh to inspect IDs exposed to the configured NVIDIA API account. Select an exact ID supported by your account and deployment.
+Use `owly models list --provider nvidia` after refresh to inspect IDs exposed to the configured NVIDIA API account. Select an exact ID supported by your account and deployment.
 
 ## Custom Endpoints
 
@@ -332,8 +332,8 @@ Recommended workflow:
 1. Keep call sites stable (`hint:reasoning`, `hint:semantic`).
 2. Change only the target model under `[[model_routes]]` or `[[embedding_routes]]`.
 3. Run:
-   - `gloamy doctor`
-   - `gloamy status`
+   - `owly doctor`
+   - `owly status`
 4. Smoke test one representative flow (chat + memory retrieval) before rollout.
 
 This minimizes breakage because integrations and prompts do not need to change when model IDs are upgraded.

@@ -1,23 +1,23 @@
 # Feature Overview
 
-This page gives a high-level map of what Gloamy can do beyond authentication.
+This page gives a high-level map of what Owly can do beyond authentication.
 
 ## Core Product Areas
 
 ### CLI and onboarding
 
-Gloamy provides a Rust-first CLI for first-time setup, direct agent sessions, daemon mode, and operational commands.
+Owly provides a Rust-first CLI for first-time setup, direct agent sessions, daemon mode, and operational commands.
 
 Typical entry points:
 
-- `gloamy onboard` — guided setup and workspace initialization
-- `gloamy agent` — direct interactive or one-shot chat sessions
-- `gloamy daemon` — long-running runtime for channels and gateway services
-- `gloamy gateway` — local HTTP/WebSocket gateway for external integrations
+- `owly onboard` — guided setup and workspace initialization
+- `owly agent` — direct interactive or one-shot chat sessions
+- `owly daemon` — long-running runtime for channels and gateway services
+- `owly gateway` — local HTTP/WebSocket gateway for external integrations
 
 ### Providers
 
-Gloamy supports multiple model providers and provider styles:
+Owly supports multiple model providers and provider styles:
 
 - direct providers such as OpenAI, Anthropic, Gemini, Groq, Mistral, DeepSeek, Venice, GLM, and Qwen
 - OpenAI-compatible custom endpoints
@@ -32,7 +32,7 @@ Channel setup is stored in config, and the daemon uses that configuration at run
 
 ### Tools and automation
 
-Gloamy can run tools and scripts on your machine or online, with explicit permissions and policy boundaries.
+Owly can run tools and scripts on your machine or online, with explicit permissions and policy boundaries.
 
 Common capability groups include:
 
@@ -44,7 +44,7 @@ Common capability groups include:
 
 ### Memory
 
-Gloamy supports local-first memory backends for persistence and retrieval, including:
+Owly supports local-first memory backends for persistence and retrieval, including:
 
 - SQLite
 - Markdown
@@ -54,7 +54,7 @@ Gloamy supports local-first memory backends for persistence and retrieval, inclu
 
 ### Security and runtime control
 
-Gloamy is designed to fail closed where practical.
+Owly is designed to fail closed where practical.
 
 Important security and runtime properties include:
 
@@ -66,8 +66,8 @@ Important security and runtime properties include:
 
 ### Independent clients
 
-The [Gloamy Web UI](https://github.com/search?q=gloamy-fork-ui&type=repositories) and
-[Gloamy Desktop](https://github.com/search?q=gloamy-fork-desktop-ui&type=repositories) are
+The [Owly Web UI](https://github.com/search?q=owly-fork-ui&type=repositories) and
+[Owly Desktop](https://github.com/search?q=owly-fork-desktop-ui&type=repositories) are
 maintained separately from the daemon and connect through its gateway API.
 
 ## Best entry points

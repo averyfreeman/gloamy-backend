@@ -9,9 +9,9 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-daemon = Path(__file__).resolve().parents[1] / "target/debug/gloamyd"
-env = {k: v for k, v in os.environ.items() if not k.startswith(("GLOAMY_", "OPENAI_")) and k not in {"API_KEY", "RUST_LOG"}}
-with tempfile.TemporaryDirectory(prefix="gloamy-retired-channels-") as folder:
+daemon = Path(__file__).resolve().parents[1] / "target/debug/owlyd"
+env = {k: v for k, v in os.environ.items() if not k.startswith(("OWLY_", "OPENAI_")) and k not in {"API_KEY", "RUST_LOG"}}
+with tempfile.TemporaryDirectory(prefix="owly-retired-channels-") as folder:
     root = Path(folder)
     cmd = [str(daemon), "--config-dir", folder]
     subprocess.run([*cmd, "desktop-info"], env=env, check=True, capture_output=True)

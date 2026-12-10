@@ -709,7 +709,7 @@ mod tests {
     async fn chat_with_system_fails_without_key() {
         let p = AnthropicProvider::new(None);
         let result = p
-            .chat_with_system(Some("You are Gloamy"), "hello", "synthetic-model-004", 0.7)
+            .chat_with_system(Some("You are Owly"), "hello", "synthetic-model-004", 0.7)
             .await;
         assert!(result.is_err());
     }
@@ -740,7 +740,7 @@ mod tests {
         let req = ChatRequest {
             model: "synthetic-model-004".to_string(),
             max_tokens: 4096,
-            system: Some("You are Gloamy".to_string()),
+            system: Some("You are Owly".to_string()),
             messages: vec![Message {
                 role: "user".to_string(),
                 content: "hello".to_string(),
@@ -748,7 +748,7 @@ mod tests {
             temperature: 0.7,
         };
         let json = serde_json::to_string(&req).unwrap();
-        assert!(json.contains("\"system\":\"You are Gloamy\""));
+        assert!(json.contains("\"system\":\"You are Owly\""));
     }
 
     #[test]

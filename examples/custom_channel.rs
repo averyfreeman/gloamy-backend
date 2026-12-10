@@ -1,6 +1,6 @@
-//! Example: Implementing a custom Channel for Gloamy
+//! Example: Implementing a custom Channel for Owly
 //!
-//! Channels let Gloamy communicate through any messaging platform.
+//! Channels let Owly communicate through any messaging platform.
 //! Implement the Channel trait, register it, and the agent works everywhere.
 
 use anyhow::Result;

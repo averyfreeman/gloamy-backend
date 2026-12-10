@@ -1,6 +1,6 @@
-# Gloamy Development Environment
+# Owly Development Environment
 
-A fully containerized development sandbox for Gloamy agents. This environment allows you to develop, test, and debug the agent in isolation without modifying your host system.
+A fully containerized development sandbox for Owly agents. This environment allows you to develop, test, and debug the agent in isolation without modifying your host system.
 
 ## Directory Structure
 
@@ -29,16 +29,16 @@ Run all commands from the repository root using the helper script:
 
 Builds the agent from source and starts both containers.
 
-### 2. Enter Agent Container (`gloamy-dev`)
+### 2. Enter Agent Container (`owly-dev`)
 
 ```bash
 ./dev/cli.sh agent
 ```
 
-Use this to run `gloamy` CLI commands manually, debug the binary, or check logs internally.
+Use this to run `owly` CLI commands manually, debug the binary, or check logs internally.
 
-- **Path**: `/gloamy-data`
-- **User**: `gloamy` (1000)
+- **Path**: `/owly-data`
+- **User**: `owly` (1000)
 
 ### 3. Enter Sandbox (`sandbox`)
 
@@ -62,19 +62,19 @@ Use this to act as the "user" or "environment" the agent interacts with.
     ```bash
     ./dev/cli.sh agent
     # inside container:
-    gloamy --version
+    owly --version
     ```
 
 ### 5. Persistence & Shared Workspace
 
 The local `playground/` directory (in repo root) is mounted as the shared workspace:
 
-- **Agent**: `/gloamy-data/workspace`
+- **Agent**: `/owly-data/workspace`
 - **Sandbox**: `/home/developer/workspace`
 
 Files created by the agent are visible to the sandbox user, and vice versa.
 
-The agent configuration lives in `target/.gloamy` (mounted to `/gloamy-data/.gloamy`), so settings persist across container rebuilds.
+The agent configuration lives in `target/.owly` (mounted to `/owly-data/.owly`), so settings persist across container rebuilds.
 
 ### 6. Cleanup
 
@@ -84,7 +84,7 @@ Stop containers and remove volumes and generated config:
 ./dev/cli.sh clean
 ```
 
-**Note:** This removes `target/.gloamy` (config/DB) but leaves the `playground/` directory intact. To fully wipe everything, manually delete `playground/`.
+**Note:** This removes `target/.owly` (config/DB) but leaves the `playground/` directory intact. To fully wipe everything, manually delete `playground/`.
 
 ## Local CI/CD (Docker-Only)
 
@@ -157,7 +157,7 @@ Note: local `deny` focuses on license/source policy; advisory scanning is handle
 
 ### Isolation model
 
-- Rust compilation, tests, and audit/deny tools run in `gloamy-local-ci` container.
+- Rust compilation, tests, and audit/deny tools run in `owly-local-ci` container.
 - Your host filesystem is mounted at `/workspace`; no host Rust toolchain is required.
 - Cargo build artifacts are written to container volume `/ci-target` (not your host `target/`).
 - Docker smoke stage uses your Docker daemon to build image layers, but build steps execute in containers.
@@ -165,7 +165,7 @@ Note: local `deny` focuses on license/source policy; advisory scanning is handle
 ### Build cache notes
 
 - Both `Dockerfile` and `dev/ci/Dockerfile` use BuildKit cache mounts for Cargo registry/git data.
-- The root `Dockerfile` also caches Rust `target/` (`id=gloamy-target`) to speed repeat local image builds.
+- The root `Dockerfile` also caches Rust `target/` (`id=owly-target`) to speed repeat local image builds.
 - Local CI reuses named Docker volumes for Cargo registry/git and target outputs.
 - `./dev/ci.sh docker-smoke` and `./dev/ci.sh all` now use `docker buildx` local cache at `.cache/buildx-smoke` when available.
 - The CI image keeps Rust toolchain defaults from `rust:1.99.1-slim-trixie` and installs pinned toolchain `1.99.1` (no custom `CARGO_HOME`/`RUSTUP_HOME` overrides), preventing repeated toolchain bootstrapping on each run.

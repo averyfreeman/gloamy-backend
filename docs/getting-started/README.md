@@ -13,19 +13,19 @@ For first-time setup and quick orientation.
 
 | Scenario | Command |
 |----------|---------|
-| I have an API key, want fastest setup | `gloamy onboard --api-key sk-... --provider openai` |
-| I want guided prompts | `gloamy onboard --interactive` |
-| Config exists, just fix channels | `gloamy onboard --channels-only` |
-| Config exists, I intentionally want full overwrite | `gloamy onboard --force` |
+| I have an API key, want fastest setup | `owly onboard --api-key sk-... --provider openai` |
+| I want guided prompts | `owly onboard --interactive` |
+| Config exists, just fix channels | `owly onboard --channels-only` |
+| Config exists, I intentionally want full overwrite | `owly onboard --force` |
 | Using subscription auth | See [Authentication](../../README.md#authentication) |
 
 ## Onboarding and Validation
 
-- Quick onboarding: `gloamy onboard --api-key "sk-..." --provider openai`
-- Interactive onboarding: `gloamy onboard --interactive`
+- Quick onboarding: `owly onboard --api-key "sk-..." --provider openai`
+- Interactive onboarding: `owly onboard --interactive`
 - Existing config protection: reruns require explicit confirmation (or `--force` in non-interactive flows)
 - Ollama cloud models (`:cloud`) require a remote `api_url` and API key (for example `api_url = "https://ollama.com"`).
-- Validate environment: `gloamy status` + `gloamy doctor`
+- Validate environment: `owly status` + `owly doctor`
 
 ## Next
 

@@ -28,7 +28,7 @@ pub struct CodexModel {
     pub is_default: bool,
 }
 
-/// Public account details that are safe for Gloamy's status output.
+/// Public account details that are safe for Owly's status output.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AccountStatus {
     pub account_type: Option<String>,
@@ -173,8 +173,8 @@ impl CodexAppServerClient {
                 "initialize",
                 json!({
                     "clientInfo": {
-                        "name": "gloamy",
-                        "title": "Gloamy",
+                        "name": "owly",
+                        "title": "Owly",
                         "version": env!("CARGO_PKG_VERSION")
                     },
                     "capabilities": {
@@ -194,7 +194,7 @@ impl CodexAppServerClient {
         let status = self.account_status().await?;
         if !status.is_chatgpt_oauth() {
             anyhow::bail!(
-                "No ChatGPT OAuth account is signed in; run `gloamy auth login --provider codex-app-server`"
+                "No ChatGPT OAuth account is signed in; run `owly auth login --provider codex-app-server`"
             );
         }
         Ok(())
@@ -296,7 +296,7 @@ impl CodexAppServerClient {
             "id": message.get("id").cloned().unwrap_or(Value::Null),
             "error": {
                 "code": -32601,
-                "message": "Gloamy does not support server-initiated App Server requests"
+                "message": "Owly does not support server-initiated App Server requests"
             }
         });
         self.write_message(&error).await
@@ -357,7 +357,7 @@ fn required_string(value: &Value, field: &str, context: &str) -> Result<String> 
 }
 
 fn create_private_working_directory() -> Result<PathBuf> {
-    let working_directory = std::env::temp_dir().join(format!("gloamy-codex-{}", Uuid::new_v4()));
+    let working_directory = std::env::temp_dir().join(format!("owly-codex-{}", Uuid::new_v4()));
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {

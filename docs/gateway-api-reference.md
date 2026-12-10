@@ -1,6 +1,6 @@
 # Gateway API Reference
 
-HTTP API endpoints exposed by the Gloamy gateway server.
+HTTP API endpoints exposed by the Owly gateway server.
 
 Last verified: **November 9, 2026**.
 
@@ -81,7 +81,7 @@ Authorization: Bearer <PAIRED_BEARER_TOKEN>
 {"reloaded": true}
 ```
 
-**Errors:** `401` means the bearer token is missing or invalid. `400` means the local catalog could not be loaded or validated; the response is intentionally generic and the last valid in-memory catalog remains active. Daemon logs record the rejection without including file contents; run `gloamy models list` locally to see the loading error.
+**Errors:** `401` means the bearer token is missing or invalid. `400` means the local catalog could not be loaded or validated; the response is intentionally generic and the last valid in-memory catalog remains active. Daemon logs record the rejection without including file contents; run `owly models list` locally to see the loading error.
 
 The request reads the complete `model-catalog.toml` in the active config directory. If that file is absent, reload selects the bundled catalog. This endpoint does not fetch models or pricing from the network. Validation finishes before publication: operations holding the prior immutable snapshot can finish, and later operations use the newly published snapshot. A `400` leaves the last valid snapshot active.
 
@@ -89,7 +89,7 @@ Example:
 
 ```bash
 curl -X POST http://127.0.0.1:42617/api/models/catalog/reload \
-  -H "Authorization: Bearer $GLOAMY_PAIRED_TOKEN"
+  -H "Authorization: Bearer $OWLY_PAIRED_TOKEN"
 ```
 
 ---
@@ -440,7 +440,7 @@ All setup operations below require a valid stored gateway bearer token, even whe
 
 A flow response contains `id`, `status` (`pending`, `success`, `error`, `expired`, or `cancelled`), optional `verification_uri`, `user_code`, `expires_at`, and a safe optional `error`. It never contains the private device code, access token, refresh token, ID token, or raw provider error payload. The daemon polls OpenAI; browser polling only inspects this safe state. Pending flows expire at the provider deadline or 15 minutes, whichever is sooner. At most eight authorizations can be pending, with one per bearer owner; concurrent start requests are rejected immediately. The service retains at most 32 flows in total, evicting older terminal results when needed. Terminal results otherwise expire after five minutes. Cancel cannot undo a credential write that has already crossed its persistence commit boundary.
 
-The model response contains `models: [{id, label}]`, `source` (`account`, `catalog`, or `custom`), `warning`, `selected_model`, `is_default`, and `connected`. Account discovery uses the same Gloamy OAuth profile against the Codex backend, never public `/v1/models` or an unrelated local Codex CLI login. See [verified mechanism and limitations](codex-oauth-sources.md). Custom IDs remain allowed regardless of either catalog.
+The model response contains `models: [{id, label}]`, `source` (`account`, `catalog`, or `custom`), `warning`, `selected_model`, `is_default`, and `connected`. Account discovery uses the same Owly OAuth profile against the Codex backend, never public `/v1/models` or an unrelated local Codex CLI login. See [verified mechanism and limitations](codex-oauth-sources.md). Custom IDs remain allowed regardless of either catalog.
 
 Apply a model with `{"model":"CUSTOM_MODEL_ID","use_as_default":false}`. If Codex is already default, this changes only `default_model`. If another provider is default, `use_as_default: true` is required and only the provider/model selection changes. Connection alone never edits config. A conflicting global API URL override must be removed explicitly in Configuration before switching providers; it is not silently erased or reused for Codex.
 

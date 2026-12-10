@@ -198,7 +198,7 @@ async fn login(
         Ok(Some((token, session))) => {
             let mut headers = HeaderMap::new();
             if let Ok(cookie) = HeaderValue::from_str(&format!(
-                "gloamy_session={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={}",
+                "owly_session={token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={}",
                 session.ttl_secs
             )) {
                 headers.insert(header::SET_COOKIE, cookie);
@@ -261,7 +261,7 @@ async fn logout(
         None => false,
     };
     let clear_cookie = HeaderValue::from_static(
-        "gloamy_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+        "owly_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
     );
     (
         [(header::SET_COOKIE, clear_cookie)],

@@ -20,9 +20,9 @@ Common key patterns:
 ### 2.1 Definition-level CLI
 
 ```bash
-gloamy sop list
-gloamy sop validate [name]
-gloamy sop show <name>
+owly sop list
+owly sop validate [name]
+owly sop show <name>
 ```
 
 ### 2.2 Runtime run-state tools
@@ -37,5 +37,5 @@ SOP run state is queried from in-agent tools:
 ## 3. Metrics
 
 - `/metrics` exposes observer metrics when `[observability] backend = "prometheus"`.
-- Current exported names are `gloamy_*` families (general runtime metrics).
+- Current exported names are `owly_*` families (general runtime metrics).
 - SOP-specific aggregates are available through `sop_status` with `include_metrics: true`.

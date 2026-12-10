@@ -16,7 +16,7 @@ Host detection must map only the exact OS/architecture pairs above. Unsupported 
 
 - `[hardware]`: wizard-driven native GPIO, serial, probe, and datasheet settings.
 - `[peripherals]`: board list, transport, serial path, baud, and datasheet directory.
-- `gloamy --peripheral <board:path>` / agent peripheral override.
+- `owly --peripheral <board:path>` / agent peripheral override.
 
 After removal, the existing config loader's unknown-key behavior is the compatibility path for these old keys. The loader must continue to warn about ignored fields if it already does so; no hardware migration is created.
 

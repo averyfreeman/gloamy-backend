@@ -1,4 +1,4 @@
-//! Shared HTTP/WebSocket protocol DTOs and remote client config for `gloamyd` and `gloamy-cli`.
+//! Shared HTTP/WebSocket protocol DTOs and remote client config for `owlyd` and `owly-cli`.
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_GATEWAY_URL: &str = "http://127.0.0.1:42617";
 
-/// Persistent client configuration stored at `~/.gloamy/client.toml`.
+/// Persistent client configuration stored at `~/.owly/client.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ClientConfig {
     pub base_url: String,
@@ -21,14 +21,14 @@ impl Default for ClientConfig {
         Self {
             base_url: DEFAULT_GATEWAY_URL.to_string(),
             token: None,
-            client_name: Some("gloamy-cli".to_string()),
+            client_name: Some("owly-cli".to_string()),
         }
     }
 }
 
 impl ClientConfig {
     pub fn default_path() -> Option<PathBuf> {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".gloamy").join("client.toml"))
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".owly").join("client.toml"))
     }
 
     pub fn load_from(path: &Path) -> Result<Self, String> {
@@ -168,10 +168,10 @@ mod tests {
 
     #[test]
     fn client_config_roundtrip() {
-        let dir = std::env::temp_dir().join(format!("gloamy-proto-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("owly-proto-test-{}", std::process::id()));
         let path = dir.join("client.toml");
         let cfg = ClientConfig {
-            base_url: "https://gloamy.example.ts.net".to_string(),
+            base_url: "https://owly.example.ts.net".to_string(),
             token: Some("zc_test_token".to_string()),
             client_name: Some("laptop".to_string()),
         };

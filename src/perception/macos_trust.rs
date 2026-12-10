@@ -23,7 +23,7 @@
 //!
 //! Design notes:
 //! - `AXIsProcessTrusted()` returns the trust state for the *effective*
-//!   process lineage (usually the terminal or launcher that spawned gloamy).
+//!   process lineage (usually the terminal or launcher that spawned owly).
 //! - `CGPreflightScreenCaptureAccess()` never prompts; it just reports.
 //! - We do **not** call the `*WithOptions(prompt=true)` variants, because
 //!   prompting would interleave with agent tool calls unpredictably.
@@ -92,13 +92,13 @@ impl MacTrustStatus {
 /// Short human-readable hint describing how to grant the missing permission.
 /// Shared between startup logs and tool errors so users see the same path.
 pub const ACCESSIBILITY_REMEDIATION: &str = "Grant Accessibility permission: System Settings → Privacy & Security → \
-     Accessibility → add the app that launched gloamy (Terminal.app, iTerm, \
-     or the gloamy binary itself if run as a launch agent), then restart \
-     gloamy. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'`.";
+     Accessibility → add the app that launched owly (Terminal.app, iTerm, \
+     or the owly binary itself if run as a launch agent), then restart \
+     owly. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'`.";
 
 pub const SCREEN_RECORDING_REMEDIATION: &str = "Grant Screen Recording permission: System Settings → Privacy & Security → \
-     Screen & System Audio Recording → add the app that launched gloamy, then \
-     restart gloamy. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'`.";
+     Screen & System Audio Recording → add the app that launched owly, then \
+     restart owly. Open pane: `open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'`.";
 
 /// Probe whether the current process lineage holds macOS Accessibility trust.
 ///

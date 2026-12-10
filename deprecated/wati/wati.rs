@@ -114,7 +114,7 @@ impl WatiChannel {
             tracing::warn!(
                 "WATI: ignoring message from unauthorized sender: {normalized_phone}. \
                 Add to channels.wati.allowed_numbers in config.toml, \
-                or run `gloamy onboard --channels-only` to configure interactively."
+                or run `owly onboard --channels-only` to configure interactively."
             );
             return messages;
         }

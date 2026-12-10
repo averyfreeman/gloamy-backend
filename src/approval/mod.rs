@@ -431,7 +431,7 @@ fn prompt_native_gui_macos(
         format!("set approval_text to \"{message}\""),
         "-e".to_string(),
         format!(
-            "set approval_result to display dialog approval_text buttons {{\"Deny\", \"Approve\", \"Always\"}} default button \"Approve\" cancel button \"Deny\" with title \"Gloamy approval\" with icon caution{}",
+            "set approval_result to display dialog approval_text buttons {{\"Deny\", \"Approve\", \"Always\"}} default button \"Approve\" cancel button \"Deny\" with title \"Owly approval\" with icon caution{}",
             if timeout_secs == 0 {
                 String::new()
             } else {

@@ -1,4 +1,4 @@
-description: "Task list template for Spec Kit brownfield work in the Gloamy repository"
+description: "Task list template for Spec Kit brownfield work in the Owly repository"
 ---
 
 # Tasks: [FEATURE NAME]

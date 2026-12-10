@@ -2067,7 +2067,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamy"
+name = "owly"
 version = "0.4.0"
 dependencies = [
  "anyhow",
@@ -2153,14 +2153,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamy-cli"
+name = "owly-cli"
 version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
  "dialoguer",
  "futures-util",
- "gloamy-protocol",
+ "owly-protocol",
  "libc",
  "reqwest 0.12.28",
  "serde_json",
@@ -2169,7 +2169,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamy-protocol"
+name = "owly-protocol"
 version = "0.4.0"
 dependencies = [
  "serde",
@@ -2179,12 +2179,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamyd"
+name = "owlyd"
 version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
- "gloamy",
+ "owly",
  "serde_json",
  "tokio",
  "tracing",

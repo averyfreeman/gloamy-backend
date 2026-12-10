@@ -67,7 +67,7 @@ pub(crate) fn extract_request_token(headers: &HeaderMap) -> Option<&str> {
             cookies
                 .split(';')
                 .map(str::trim)
-                .find_map(|kv| kv.strip_prefix("gloamy_session="))
+                .find_map(|kv| kv.strip_prefix("owly_session="))
         })
         .map(str::trim)
         .filter(|t| !t.is_empty())
@@ -199,7 +199,7 @@ pub(crate) struct AuthLoginRequest {
 }
 
 /// POST /api/auth/login — handshake via `X-Pairing-Code`, `Authorization: Bearer`, or local UI origin.
-/// Issues a bounded session token and sets an `HttpOnly` `gloamy_session` cookie.
+/// Issues a bounded session token and sets an `HttpOnly` `owly_session` cookie.
 pub(crate) async fn handle_auth_login(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -268,7 +268,7 @@ pub(crate) async fn handle_auth_login(
     let (session_token, info) = state.pairing.create_session(ttl_secs, client_label);
     let mut resp_headers = HeaderMap::new();
     if let Ok(cookie_val) = axum::http::HeaderValue::from_str(&format!(
-        "gloamy_session={session_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}",
+        "owly_session={session_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}",
         info.ttl_secs
     )) {
         resp_headers.insert(header::SET_COOKIE, cookie_val);
@@ -334,7 +334,7 @@ pub(crate) async fn handle_auth_logout(
         extract_request_token(&headers).is_some_and(|token| state.pairing.revoke_session(token));
     let mut resp_headers = HeaderMap::new();
     if let Ok(cookie_val) = axum::http::HeaderValue::from_str(
-        "gloamy_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+        "owly_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
     ) {
         resp_headers.insert(header::SET_COOKIE, cookie_val);
     }

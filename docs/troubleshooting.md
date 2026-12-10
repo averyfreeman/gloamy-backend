@@ -1,4 +1,4 @@
-# Gloamy Troubleshooting
+# Owly Troubleshooting
 
 This guide focuses on common setup/runtime failures and fast resolution paths.
 
@@ -72,10 +72,10 @@ CARGO_BUILD_JOBS=1 cargo build --release --locked
 
 Symptoms:
 
-- `cargo check` / `cargo build` appears stuck at `Checking gloamy` for a long time
+- `cargo check` / `cargo build` appears stuck at `Checking owly` for a long time
 - repeated `Blocking waiting for file lock on package cache` or `build directory`
 
-Why this happens in Gloamy:
+Why this happens in Owly:
 
 - Matrix E2EE stack (`matrix-sdk`, `ruma`, `vodozemac`) is large and expensive to type-check.
 - TLS + crypto native build scripts (`aws-lc-sys`, `ring`) add noticeable compile time.
@@ -119,17 +119,17 @@ pgrep -af "cargo (check|build|test)|cargo check|cargo build|cargo test"
 
 Stop unrelated cargo jobs before running your own build.
 
-### `gloamy` command not found after install
+### `owly` command not found after install
 
 Symptom:
 
-- install succeeds but shell cannot find `gloamy`
+- install succeeds but shell cannot find `owly`
 
 Fix:
 
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"
-which gloamy
+which owly
 ```
 
 Persist in your shell profile if needed.
@@ -140,7 +140,7 @@ Persist in your shell profile if needed.
 
 Symptoms:
 
-- `gloamy agent` fails with `HostAgent runtime perception failed`
+- `owly agent` fails with `HostAgent runtime perception failed`
 - interactive CLI turns stop before tool execution on macOS
 
 Why this happens:
@@ -153,13 +153,13 @@ Fix:
 1. Grant Accessibility permission to the app hosting the CLI session (for example Terminal, iTerm, Warp, VS Code, or Cursor)
 1. Grant Screen Recording permission if screenshot capture is also blocked
 1. Restart the affected app after changing macOS privacy settings
-1. Re-run the same `gloamy agent` command
+1. Re-run the same `owly agent` command
 
 ### HostAgent perception fails on Linux
 
 Symptoms:
 
-- `gloamy agent` fails with `HostAgent runtime perception failed`
+- `owly agent` fails with `HostAgent runtime perception failed`
 - interactive CLI turns stop before tool execution
 
 Why this happens:
@@ -172,7 +172,7 @@ Fix:
 
 1. On Linux, install at least one screenshot backend available in PATH (`gnome-screenshot`, `scrot`, or `import` from ImageMagick)
 1. Ensure the process has desktop session access (for example X11/Wayland permissions in the active user session)
-1. Re-run `gloamy agent` after confirming host desktop capture is permitted
+1. Re-run `owly agent` after confirming host desktop capture is permitted
 
 ### `mac_automation click_at` is blocked by perception policy
 
@@ -229,11 +229,11 @@ Fix:
 Checks:
 
 ```bash
-gloamy status
-gloamy doctor
+owly status
+owly doctor
 ```
 
-Verify `~/.gloamy/config.toml`:
+Verify `~/.owly/config.toml`:
 
 - `[gateway].host` (default `127.0.0.1`)
 - `[gateway].port` (default `42617`)
@@ -244,11 +244,11 @@ Verify `~/.gloamy/config.toml`:
 Expected behavior:
 
 - the legacy browser dashboard has been removed
-- `gloamy gateway` serves webhook, API, and WebSocket endpoints for separately maintained clients
+- `owly gateway` serves webhook, API, and WebSocket endpoints for separately maintained clients
 
 What to do:
 
-- use the [Gloamy Web UI](https://github.com/search?q=gloamy-fork-ui&type=repositories) or [Gloamy Desktop](https://github.com/search?q=gloamy-fork-desktop-ui&type=repositories) for a graphical interface
+- use the [Owly Web UI](https://github.com/search?q=owly-fork-ui&type=repositories) or [Owly Desktop](https://github.com/search?q=owly-fork-desktop-ui&type=repositories) for a graphical interface
 - use gateway routes only for integrations, automation, health checks, and API traffic
 
 ### Pairing / auth failures on webhook
@@ -260,7 +260,7 @@ Checks:
 3. Re-run diagnostics:
 
 ```bash
-gloamy doctor
+owly doctor
 ```
 
 ## Channel Issues
@@ -274,14 +274,14 @@ Cause:
 Fix:
 
 - keep only one active runtime for that token
-- stop extra `gloamy daemon` / `gloamy channel start` processes
+- stop extra `owly daemon` / `owly channel start` processes
 
 ### Channel unhealthy in `channel doctor`
 
 Checks:
 
 ```bash
-gloamy channel doctor
+owly channel doctor
 ```
 
 Then verify channel-specific credentials + allowlist fields in config.
@@ -293,20 +293,20 @@ Then verify channel-specific credentials + allowlist fields in config.
 Checks:
 
 ```bash
-gloamy service status
+owly service status
 ```
 
 Recovery:
 
 ```bash
-gloamy service stop
-gloamy service start
+owly service stop
+owly service start
 ```
 
 Linux logs:
 
 ```bash
-journalctl --user -u gloamy.service -f
+journalctl --user -u owly.service -f
 ```
 
 ## Legacy Installer Compatibility
@@ -314,8 +314,8 @@ journalctl --user -u gloamy.service -f
 Both still work:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iBz-04/gloamy/main/scripts/bootstrap.sh | bash
-curl -fsSL https://raw.githubusercontent.com/iBz-04/gloamy/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/iBz-04/owly/main/scripts/bootstrap.sh | bash
+curl -fsSL https://raw.githubusercontent.com/iBz-04/owly/main/scripts/install.sh | bash
 ```
 
 `install.sh` is a compatibility entry and forwards/falls back to bootstrap behavior.
@@ -331,18 +331,18 @@ curl -fsSL https://raw.githubusercontent.com/iBz-04/gloamy/main/scripts/install.
 **Fix:** Discover IDs from the configured provider, inspect the results, then choose one explicitly:
 
 ```bash
-gloamy models refresh --provider <PROVIDER_ID>
-gloamy models list --provider <PROVIDER_ID>
-gloamy models set <EXACT_MODEL_ID>
+owly models refresh --provider <PROVIDER_ID>
+owly models list --provider <PROVIDER_ID>
+owly models set <EXACT_MODEL_ID>
 ```
 
-You can also set `default_model` in `config.toml`. Gloamy preserves configured and dynamically discovered IDs when they are not in the curated catalog.
+You can also set `default_model` in `config.toml`. Owly preserves configured and dynamically discovered IDs when they are not in the curated catalog.
 
 ### Invalid local catalog
 
 **Symptom:** Config loading fails with a `model-catalog.toml` parse or validation error, or authenticated reload returns `400`.
 
-**Fix:** Correct the complete local file or remove it if the bundled catalog is desired. A present invalid file does not fall back to the bundled file. A failed reload in a running daemon keeps its last valid in-memory snapshot; run `gloamy models list` locally to see the loading error. Daemon logs omit file contents.
+**Fix:** Correct the complete local file or remove it if the bundled catalog is desired. A present invalid file does not fall back to the bundled file. A failed reload in a running daemon keeps its last valid in-memory snapshot; run `owly models list` locally to see the loading error. Daemon logs omit file contents.
 
 ### Cost is zero or lower than expected
 
@@ -355,10 +355,10 @@ See the [catalog and pricing reference](config-reference.md#curated-model-catalo
 Collect and include these outputs when filing an issue:
 
 ```bash
-gloamy --version
-gloamy status
-gloamy doctor
-gloamy channel doctor
+owly --version
+owly status
+owly doctor
+owly channel doctor
 ```
 
 Also include OS, install method, and sanitized config snippets (no secrets).

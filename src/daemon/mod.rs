@@ -143,7 +143,7 @@ pub async fn run(config: Config, host: String, port: u16, desktop_managed: bool)
         );
     }
 
-    println!("🧠 Gloamy daemon started");
+    println!("🧠 Owly daemon started");
     println!("   Gateway:  http://{host}:{port}");
     println!("   Components: gateway, channels, heartbeat, scheduler");
     println!("   Ctrl+C to stop");

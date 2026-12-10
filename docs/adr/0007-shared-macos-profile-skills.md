@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Gloamy exposes nine portable domain profiles built from reviewed Claude-Skills guidance. A separate Office Assistant profile duplicated the profile-selection flow and limited macOS computer-use skills to one profile. The macOS packages are maintained under `contrib/skills-macos` and include app-specific instructions that should only be offered when the corresponding app is installed and the package staged in the daemon workspace.
+Owly exposes nine portable domain profiles built from reviewed Claude-Skills guidance. A separate Office Assistant profile duplicated the profile-selection flow and limited macOS computer-use skills to one profile. The macOS packages are maintained under `contrib/skills-macos` and include app-specific instructions that should only be offered when the corresponding app is installed and the package staged in the daemon workspace.
 
 ## Decision
 

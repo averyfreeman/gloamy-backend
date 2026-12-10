@@ -1,4 +1,4 @@
-//! Example: Implementing a custom Memory backend for Gloamy
+//! Example: Implementing a custom Memory backend for Owly
 //!
 //! This demonstrates how to create a Redis-backed memory backend.
 //! The Memory trait is async and pluggable — implement it for any storage.
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-// ── Re-define the trait types (in your app, import from gloamy::memory) ──
+// ── Re-define the trait types (in your app, import from owly::memory) ──
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MemoryCategory {
@@ -125,7 +125,7 @@ impl Memory for InMemoryBackend {
 async fn main() -> anyhow::Result<()> {
     let brain = InMemoryBackend::new();
 
-    println!("🧠 Gloamy Memory Demo — InMemoryBackend\n");
+    println!("🧠 Owly Memory Demo — InMemoryBackend\n");
 
     // Store some memories
     brain

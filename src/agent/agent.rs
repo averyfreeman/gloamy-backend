@@ -527,7 +527,7 @@ impl Agent {
             &providers::ProviderRuntimeOptions {
                 auth_profile_override: None,
                 provider_api_url: config.api_url.clone(),
-                gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+                owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
             },
@@ -1266,7 +1266,7 @@ impl Agent {
 
     pub async fn run_interactive(&mut self) -> Result<()> {
         self.ensure_cli_persistence_session();
-        println!("🦀 Gloamy Interactive Mode");
+        println!("🦀 Owly Interactive Mode");
         println!("Type /help for commands.\n");
 
         let (tx, mut rx) = tokio::sync::mpsc::channel(32);
@@ -1864,9 +1864,9 @@ mod tests {
     fn sanitize_final_reply_strips_plan_block_and_dedupes_duplicate_greeting() {
         // This is the exact observed model output from the bug report:
         // a <plan> prelude followed by two identical greeting lines.
-        let raw = "<plan>\n- [ ] Read session context and identify the current task\n- [ ] Respond directly to the user in the right tone\n</plan>\nHi, I'm Gloamy. What are we working on?\nHi, I'm Gloamy. What are we working on?";
+        let raw = "<plan>\n- [ ] Read session context and identify the current task\n- [ ] Respond directly to the user in the right tone\n</plan>\nHi, I'm Owly. What are we working on?\nHi, I'm Owly. What are we working on?";
         let cleaned = sanitize_final_reply(raw);
-        assert_eq!(cleaned, "Hi, I'm Gloamy. What are we working on?");
+        assert_eq!(cleaned, "Hi, I'm Owly. What are we working on?");
     }
 
     #[test]

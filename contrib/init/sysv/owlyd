@@ -1,25 +1,25 @@
 #!/bin/sh
 ### BEGIN INIT INFO
-# Provides:          gloamyd
+# Provides:          owlyd
 # Required-Start:    $remote_fs $syslog $network
 # Required-Stop:     $remote_fs $syslog $network
 # Default-Start:     2 3 4 5
 # Default-Stop:      0 1 6
-# Short-Description: Gloamy Headless AI Daemon
-# Description:       Runs the Gloamy Gateway & Autonomous Agent Daemon (gloamyd)
+# Short-Description: Owly Headless AI Daemon
+# Description:       Runs the Owly Gateway & Autonomous Agent Daemon (owlyd)
 ### END INIT INFO
 
-DAEMON="/usr/local/bin/gloamyd"
+DAEMON="/usr/local/bin/owlyd"
 DAEMON_ARGS="daemon"
-PIDFILE="/var/run/gloamyd.pid"
+PIDFILE="/var/run/owlyd.pid"
 
 case "$1" in
   start)
-    echo "Starting gloamyd..."
+    echo "Starting owlyd..."
     start-stop-daemon --start --background --make-pidfile --pidfile "$PIDFILE" --exec "$DAEMON" -- $DAEMON_ARGS
     ;;
   stop)
-    echo "Stopping gloamyd..."
+    echo "Stopping owlyd..."
     start-stop-daemon --stop --pidfile "$PIDFILE" --retry=TERM/15/KILL/5
     rm -f "$PIDFILE"
     ;;
@@ -29,9 +29,9 @@ case "$1" in
     ;;
   status)
     if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-      echo "gloamyd is running (pid $(cat "$PIDFILE"))"
+      echo "owlyd is running (pid $(cat "$PIDFILE"))"
     else
-      echo "gloamyd is not running"
+      echo "owlyd is not running"
       exit 3
     fi
     ;;

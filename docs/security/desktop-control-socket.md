@@ -2,9 +2,9 @@
 
 Last verified: **November 12, 2026**.
 
-The standalone Tauri desktop client manages a local Gloamy daemon through a
+The standalone Tauri desktop client manages a local Owly daemon through a
 local Unix domain socket. The socket is created below the operating system temporary
-directory at `gloamy-<effective-user-id>/control.sock`. Its parent directory is
+directory at `owly-<effective-user-id>/control.sock`. Its parent directory is
 restricted to mode `0700`, the socket to `0600`, and both are checked for current
 user ownership before use. Unsafe paths are rejected; stale sockets are removed
 only after checking their type and owner.
@@ -24,7 +24,7 @@ paired token preserves all existing token hashes. Recovery is rejected when
 pairing is disabled.
 
 The desktop app starts a daemon with fixed `daemon --desktop-managed` arguments
-only when no healthy local Gloamy daemon is available. A daemon that owns the
+only when no healthy local Owly daemon is available. A daemon that owns the
 socket reports its managed marker. On app exit, the host requests shutdown only
 when that marker is true and **Keep daemon running after closing** is Off. The
 preference defaults Off and is stored in the Tauri app config directory with

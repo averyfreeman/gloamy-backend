@@ -1,4 +1,4 @@
-//! Integrator — generates Gloamy-standard SKILL.toml + SKILL.md from scout results.
+//! Integrator — generates Owly-standard SKILL.toml + SKILL.md from scout results.
 
 use std::fs;
 use std::path::PathBuf;
@@ -75,7 +75,7 @@ stars = {stars}
 updated_at = "{updated}"
 
 [skill.requirements]
-runtime = "gloamy >= 0.1"
+runtime = "owly >= 0.1"
 
 [skill.metadata]
 auto_integrated = true
@@ -115,7 +115,7 @@ forge_timestamp = "{now}"
 ## Usage
 
 ```toml
-# Add to your Gloamy config:
+# Add to your Owly config:
 [skills.{name}]
 enabled = true
 ```
@@ -193,7 +193,7 @@ mod tests {
 
     #[tokio::test]
     async fn integrate_creates_files() {
-        let tmp = std::env::temp_dir().join("gloamy-test-integrate");
+        let tmp = std::env::temp_dir().join("owly-test-integrate");
         let _ = fs::remove_dir_all(&tmp);
 
         let integrator = Integrator::new(tmp.to_string_lossy().into_owned());

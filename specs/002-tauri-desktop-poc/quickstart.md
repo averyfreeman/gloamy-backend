@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-The Tauri dev command starts Vite and builds/stages a native `gloamy` sidecar. On first run, the app starts the daemon if no healthy local Gloamy daemon is available, then opens the existing configuration route. On an unauthenticated install, choose **Request local pairing code**, copy or enter the code, and complete the existing pairing flow.
+The Tauri dev command starts Vite and builds/stages a native `owly` sidecar. On first run, the app starts the daemon if no healthy local Owly daemon is available, then opens the existing configuration route. On an unauthenticated install, choose **Request local pairing code**, copy or enter the code, and complete the existing pairing flow.
 
 ## Build the native target
 
@@ -33,7 +33,7 @@ The host build stages the current machine’s sidecar and produces a local Tauri
 2. Pair, load the configuration screen, edit a harmless value, save, and reload it.
 3. Set keep-running Off, close the app, and confirm the managed daemon stops.
 4. Set keep-running On, close and reopen the app, and confirm the same managed daemon remains reachable.
-5. With a pre-existing unmanaged Gloamy daemon, launch and close the app; verify it remains running.
+5. With a pre-existing unmanaged Owly daemon, launch and close the app; verify it remains running.
 6. With existing paired clients, request a fresh code, pair another UI, and verify old tokens remain valid.
 
 ## Validation commands

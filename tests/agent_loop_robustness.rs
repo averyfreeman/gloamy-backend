@@ -9,14 +9,14 @@
 
 use anyhow::Result;
 use async_trait::async_trait;
-use gloamy::agent::agent::Agent;
-use gloamy::agent::dispatcher::NativeToolDispatcher;
-use gloamy::config::{AgentConfig, MemoryConfig};
-use gloamy::memory;
-use gloamy::memory::Memory;
-use gloamy::observability::{NoopObserver, Observer};
-use gloamy::providers::{ChatRequest, ChatResponse, Provider, ToolCall};
-use gloamy::tools::{Tool, ToolResult};
+use owly::agent::agent::Agent;
+use owly::agent::dispatcher::NativeToolDispatcher;
+use owly::config::{AgentConfig, MemoryConfig};
+use owly::memory;
+use owly::memory::Memory;
+use owly::observability::{NoopObserver, Observer};
+use owly::providers::{ChatRequest, ChatResponse, Provider, ToolCall};
+use owly::tools::{Tool, ToolResult};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 

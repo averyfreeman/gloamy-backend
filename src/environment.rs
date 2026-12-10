@@ -1,7 +1,7 @@
 //! Safe, in-memory environment sources for configuration and runtime code.
 //!
 //! Real process values take precedence over workspace `.env` values. Managed
-//! proxy overlays are separate and only affect Gloamy environment reads and
+//! proxy overlays are separate and only affect Owly environment reads and
 //! explicitly allowlisted child processes; they never mutate the parent.
 
 use std::collections::HashMap;
@@ -27,7 +27,7 @@ impl EnvironmentSource {
             Err(poisoned) => poisoned.into_inner().config_dir_override.clone(),
         };
         if let Some(value) = config_dir_override {
-            process.insert(OsString::from("GLOAMY_CONFIG_DIR"), value);
+            process.insert(OsString::from("OWLY_CONFIG_DIR"), value);
         }
         #[allow(unused_mut)]
         let mut source = Self {
@@ -218,7 +218,7 @@ pub fn runtime_source() -> EnvironmentSource {
         Err(poisoned) => poisoned.into_inner().config_dir_override.clone(),
     };
     if let Some(value) = config_dir_override {
-        source = source.with_explicit("GLOAMY_CONFIG_DIR", value);
+        source = source.with_explicit("OWLY_CONFIG_DIR", value);
     }
     source
 }
@@ -239,7 +239,7 @@ pub fn var_os(key: impl AsRef<OsStr>) -> Option<OsString> {
         Ok(environment) => environment,
         Err(poisoned) => poisoned.into_inner(),
     };
-    if key == OsStr::new("GLOAMY_CONFIG_DIR") {
+    if key == OsStr::new("OWLY_CONFIG_DIR") {
         if let Some(value) = &runtime.config_dir_override {
             return Some(value.clone());
         }
@@ -273,7 +273,7 @@ pub fn vars_os() -> std::vec::IntoIter<(OsString, OsString)> {
         values.entry(key.clone()).or_insert_with(|| value.clone());
     }
     if let Some(value) = &runtime.config_dir_override {
-        values.insert(OsString::from("GLOAMY_CONFIG_DIR"), value.clone());
+        values.insert(OsString::from("OWLY_CONFIG_DIR"), value.clone());
     }
     for (key, value) in &runtime.proxy_overlay {
         match value {
@@ -301,7 +301,7 @@ pub fn vars_os() -> std::vec::IntoIter<(OsString, OsString)> {
     values.into_iter().collect::<Vec<_>>().into_iter()
 }
 
-/// Apply a Gloamy-owned proxy overlay. Missing values mask inherited proxy vars,
+/// Apply a Owly-owned proxy overlay. Missing values mask inherited proxy vars,
 /// matching the old `apply_env` behavior without changing the parent process.
 pub fn apply_proxy_overlay(values: &[(String, Option<String>)]) {
     let mut overlay = HashMap::new();
@@ -325,7 +325,7 @@ pub fn clear_proxy_overlay() {
     }
 }
 
-/// Values currently owned by Gloamy's proxy overlay, for status reporting.
+/// Values currently owned by Owly's proxy overlay, for status reporting.
 pub fn proxy_overlay_snapshot() -> HashMap<String, Option<String>> {
     let runtime = match runtime_environment().read() {
         Ok(environment) => environment,

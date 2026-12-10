@@ -1,4 +1,4 @@
-# Gloamy Project Triage Snapshot (2026-02-18)
+# Owly Project Triage Snapshot (2026-02-18)
 
 As-of date: **February 18, 2026**.
 
@@ -6,7 +6,7 @@ This snapshot captures open PR/issue signals to guide docs and information-archi
 
 ## Data Source
 
-Collected via GitHub CLI against `iBz-04/gloamy`:
+Collected via GitHub CLI against `iBz-04/owly`:
 
 - `gh repo view ...`
 - `gh pr list --state open --limit 500 ...`
@@ -54,19 +54,19 @@ Implication for docs:
 
 ## Docs-Relevant Open PRs
 
-- [#716](https://github.com/iBz-04/gloamy/pull/716) — OpenRC support (service behavior/docs impact)
-- [#725](https://github.com/iBz-04/gloamy/pull/725) — shell completion commands (CLI docs impact)
-- [#732](https://github.com/iBz-04/gloamy/pull/732) — CI action replacement (contributor workflow docs impact)
-- [#759](https://github.com/iBz-04/gloamy/pull/759) — daemon/channel response handling fix (channel troubleshooting impact)
-- [#679](https://github.com/iBz-04/gloamy/pull/679) — pairing lockout accounting change (security behavior docs impact)
+- [#716](https://github.com/iBz-04/owly/pull/716) — OpenRC support (service behavior/docs impact)
+- [#725](https://github.com/iBz-04/owly/pull/725) — shell completion commands (CLI docs impact)
+- [#732](https://github.com/iBz-04/owly/pull/732) — CI action replacement (contributor workflow docs impact)
+- [#759](https://github.com/iBz-04/owly/pull/759) — daemon/channel response handling fix (channel troubleshooting impact)
+- [#679](https://github.com/iBz-04/owly/pull/679) — pairing lockout accounting change (security behavior docs impact)
 
 ## Docs-Relevant Open Issues
 
-- [#426](https://github.com/iBz-04/gloamy/issues/426) — explicit request for clearer capabilities documentation
-- [#666](https://github.com/iBz-04/gloamy/issues/666) — operational runbook and alert/logging guidance request
-- [#745](https://github.com/iBz-04/gloamy/issues/745) — Docker pull failure (`ghcr.io`) suggests deployment troubleshooting demand
-- [#761](https://github.com/iBz-04/gloamy/issues/761) — Armbian compile error highlights platform troubleshooting needs
-- [#758](https://github.com/iBz-04/gloamy/issues/758) — storage backend flexibility request impacts config/reference docs
+- [#426](https://github.com/iBz-04/owly/issues/426) — explicit request for clearer capabilities documentation
+- [#666](https://github.com/iBz-04/owly/issues/666) — operational runbook and alert/logging guidance request
+- [#745](https://github.com/iBz-04/owly/issues/745) — Docker pull failure (`ghcr.io`) suggests deployment troubleshooting demand
+- [#761](https://github.com/iBz-04/owly/issues/761) — Armbian compile error highlights platform troubleshooting needs
+- [#758](https://github.com/iBz-04/owly/issues/758) — storage backend flexibility request impacts config/reference docs
 
 ## Recommended Docs Backlog (Priority Order)
 

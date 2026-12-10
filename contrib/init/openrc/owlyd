@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+# OpenRC service script for owlyd
+
+name="owlyd"
+description="Owly Headless AI Daemon"
+command="/usr/local/bin/owlyd"
+command_args="daemon"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/owlyd/owlyd.log"
+error_log="/var/log/owlyd/owlyd.err"
+
+depend() {
+    need net
+    after firewall
+}

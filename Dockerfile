@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
 
-# Gloamy container image.
+# Owly container image.
 #
 # Stages:
-#   builder  — compiles the `gloamy` binary
+#   builder  — compiles the `owly` binary
 #   runtime  — shared production runtime layer (binary + data dir + non-root user)
 #   dev      — runtime plus an interactive shell and the CLI tools dev workflows expect
 #   release  — final/default stage; what gets published to GHCR
@@ -37,11 +37,11 @@ COPY . .
 # contend over one cargo directory. The binary is copied out inside the same RUN
 # because cache mounts are not persisted into the resulting layer.
 ARG TARGETARCH
-RUN --mount=type=cache,id=gloamy-cargo-registry-${TARGETARCH},target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=gloamy-cargo-git-${TARGETARCH},target=/usr/local/cargo/git,sharing=locked \
-    --mount=type=cache,id=gloamy-target-${TARGETARCH},target=/build/target,sharing=locked \
-    cargo build --release --locked --bin gloamy \
-    && cp target/release/gloamy /usr/local/bin/gloamy
+RUN --mount=type=cache,id=owly-cargo-registry-${TARGETARCH},target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=owly-cargo-git-${TARGETARCH},target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=owly-target-${TARGETARCH},target=/build/target,sharing=locked \
+    cargo build --release --locked --bin owly \
+    && cp target/release/owly /usr/local/bin/owly
 
 # ══════════════════════════════════════════════════════════════════════════════
 # runtime
@@ -60,35 +60,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         tzdata \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /usr/local/bin/gloamy /usr/local/bin/gloamy
+COPY --from=builder /usr/local/bin/owly /usr/local/bin/owly
 
-# Config resolution is `$HOME/.gloamy/config.toml`, so pointing HOME at
-# /gloamy-data keeps every mutable path under a single mount point.
-ENV HOME=/gloamy-data \
-    GLOAMY_WORKSPACE=/gloamy-data/workspace
+# Config resolution is `$HOME/.owly/config.toml`, so pointing HOME at
+# /owly-data keeps every mutable path under a single mount point.
+ENV HOME=/owly-data \
+    OWLY_WORKSPACE=/owly-data/workspace
 
 # The image defaults to uid 1000, but scripts/bootstrap.sh runs it with
 # `--user $(id -u):$(id -g)`. HOME and the workspace are world-writable so those
-# arbitrary uids can still work; .gloamy is not, because it holds the encrypted
-# secret store. Callers running as another uid bind-mount their own .gloamy over
+# arbitrary uids can still work; .owly is not, because it holds the encrypted
+# secret store. Callers running as another uid bind-mount their own .owly over
 # it, which is exactly what bootstrap does.
-RUN useradd --uid 1000 --home-dir /gloamy-data --shell /bin/bash gloamy \
-    && mkdir -p /gloamy-data/.gloamy /gloamy-data/workspace \
-    && chown -R 1000:1000 /gloamy-data \
-    && chmod 0777 /gloamy-data /gloamy-data/workspace \
-    && chmod 0700 /gloamy-data/.gloamy
+RUN useradd --uid 1000 --home-dir /owly-data --shell /bin/bash owly \
+    && mkdir -p /owly-data/.owly /owly-data/workspace \
+    && chown -R 1000:1000 /owly-data \
+    && chmod 0777 /owly-data /owly-data/workspace \
+    && chmod 0700 /owly-data/.owly
 
 USER 1000
-WORKDIR /gloamy-data/workspace
+WORKDIR /owly-data/workspace
 
 # Gateway default. Publishing this port is left to the caller; docker-compose.yml
 # binds it to host loopback only.
 EXPOSE 42617
 
-# `gloamy` as entrypoint means `docker run <image> --version` and
+# `owly` as entrypoint means `docker run <image> --version` and
 # `docker run <image> onboard --api-key ...` both work, which bootstrap and the
 # docker-smoke check rely on.
-ENTRYPOINT ["gloamy"]
+ENTRYPOINT ["owly"]
 CMD ["--help"]
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -119,8 +119,8 @@ USER 1000
 FROM runtime AS release
 
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="gloamy" \
+LABEL org.opencontainers.image.title="owly" \
       org.opencontainers.image.description="Rust-first autonomous agent runtime for CLI, channels, and gateway workflows." \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.source="https://github.com/iBz-04/gloamy" \
+      org.opencontainers.image.source="https://github.com/iBz-04/owly" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0"

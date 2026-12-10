@@ -12,7 +12,7 @@
 
 ### User Story 1 - Work with the UI on a phone or tablet (Priority: P1)
 
-As a Gloamy user on a small screen, I want every existing route to remain usable without desktop-width layout assumptions.
+As a Owly user on a small screen, I want every existing route to remain usable without desktop-width layout assumptions.
 
 **Independent Test**: Visit each current route at 320, 375, 768, 1024, and desktop CSS-pixel widths and verify that controls and content remain usable.
 
@@ -56,7 +56,7 @@ As the maintainer choosing the next integration cards, I want a source-backed li
 **Acceptance Scenarios**:
 
 1. **Given** the current integration registry, **When** the inventory is reviewed, **Then** each integration is listed in an effort band with the existing backend infrastructure and the remaining work described.
-2. **Given** an entry has only a generic One or Composio connector, **When** it is assessed, **Then** the inventory does not claim that a dedicated Gloamy wrapper or provider-side platform support exists.
+2. **Given** an entry has only a generic One or Composio connector, **When** it is assessed, **Then** the inventory does not claim that a dedicated Owly wrapper or provider-side platform support exists.
 3. **Given** a catalog status is Active, Available, or Coming Soon, **When** implementation readiness is assessed, **Then** the assessment checks actual provider/channel/tool code because status alone does not prove setup support.
 
 ## Edge Cases
@@ -74,7 +74,7 @@ As the maintainer choosing the next integration cards, I want a source-backed li
 
 ### Functional Requirements
 
-- **FR-001**: The Vue application MUST have a public repository named gloamy-fork-ui, created under the currently authenticated GitHub account, with the existing web-path history preserved.
+- **FR-001**: The Vue application MUST have a public repository named owly-fork-ui, created under the currently authenticated GitHub account, with the existing web-path history preserved.
 - **FR-002**: The parent repository MUST reference the Vue repository as a submodule at the existing web path without rewriting parent history.
 - **FR-003**: The Vue repository MUST own its UI-only build and quality workflow. Parent checkout, CI, Docker Compose, and setup documentation MUST initialize or clearly require the pinned submodule where the UI is built.
 - **FR-004**: All current UI routes MUST support responsive layouts from 320 CSS pixels upward. Cards, forms, dialogs, navigation, and data views MUST adapt to available width.
@@ -110,7 +110,7 @@ As the maintainer choosing the next integration cards, I want a source-backed li
 
 ## Success Criteria
 
-- **SC-001**: The public gloamy-fork-ui repository contains the current Vue application and preserves its web-path commit history.
+- **SC-001**: The public owly-fork-ui repository contains the current Vue application and preserves its web-path commit history.
 - **SC-002**: A fresh recursive parent clone contains the pinned UI submodule and can build the documented UI deployment.
 - **SC-003**: Every current route remains usable at 320, 375, 768, 1024, and desktop CSS-pixel widths, with no unintended page-level horizontal overflow.
 - **SC-004**: Keyboard users can open, navigate, and close the mobile sidebar with visible focus and correctly announced state.
@@ -124,7 +124,7 @@ As the maintainer choosing the next integration cards, I want a source-backed li
 
 ## Assumptions
 
-- The public repository slug is gloamy-fork-ui and the owner is the currently authenticated GitHub account used for the parent repository.
+- The public repository slug is owly-fork-ui and the owner is the currently authenticated GitHub account used for the parent repository.
 - Preserve the UI subtree history; do not rewrite the parent repository's history.
 - Mobile means responsive browser UI for every existing route, not native iOS or Android applications.
 - WCAG 2.2 Level AA is the target for the recorded roadmap; full conformance verification remains follow-up work.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Successfully implemented **failure cause attribution** for GUI verification in Gloamy, enabling the agent to distinguish between agent errors and environment blocks. This is based on research from "The Art of Building Verifiers for Computer Use Agents" (Apr 2025).
+Successfully implemented **failure cause attribution** for GUI verification in Owly, enabling the agent to distinguish between agent errors and environment blocks. This is based on research from "The Art of Building Verifiers for Computer Use Agents" (Apr 2025).
 
 ## What Was Implemented
 

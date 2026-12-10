@@ -12,7 +12,7 @@ Reduce published and documented host support to Linux amd64, Linux arm64, and ar
 
 - **Current architecture**: Rust CLI/runtime in `src/`, an optional Vue/TypeScript web client in `web/`, and a workspace member `crates/robot`.
 - **Current host targets**: Release workflows already build GNU Linux amd64/arm64 and arm64 Darwin, with Windows x86_64; the full CI matrix includes Intel Darwin and Windows. `scripts/bootstrap.sh` also maps ARMv7 and Intel Darwin.
-- **Current device scope**: `src/peripherals/`, `src/hardware/`, three `src/tools/hardware_*` modules, `[hardware]`/`[peripherals]` config, `gloamy hardware`/`gloamy peripheral`, onboarding steps, SOP peripheral triggers, `firmware/`, and `crates/robot` expose non-generic hardware features.
+- **Current device scope**: `src/peripherals/`, `src/hardware/`, three `src/tools/hardware_*` modules, `[hardware]`/`[peripherals]` config, `owly hardware`/`owly peripheral`, onboarding steps, SOP peripheral triggers, `firmware/`, and `crates/robot` expose non-generic hardware features.
 - **Repository governance**: `AGENTS.md` requires narrow changes, secure defaults, risk-based validation, and documentation/index parity across the supported locales.
 - **Existing worktree changes**: preserve existing edits and deletions. Review them with the final diff; do not reset the working tree.
 

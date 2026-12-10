@@ -1,7 +1,7 @@
-//! Zero-boilerplate remote CLI client for a running Gloamy Gateway.
+//! Zero-boilerplate remote CLI client for a running Owly Gateway.
 //!
-//! Stores session credentials in `~/.gloamy/session.json` (`0600`) after
-//! `gloamy login` so subsequent `gloamy ask` / `gloamy logout` calls need no
+//! Stores session credentials in `~/.owly/session.json` (`0600`) after
+//! `owly login` so subsequent `owly ask` / `owly logout` calls need no
 //! repeated `--url` or `--token` flags.
 
 use anyhow::{Context, Result, bail};
@@ -18,7 +18,7 @@ struct SavedSession {
 }
 
 fn session_path() -> Result<PathBuf> {
-    if let Ok(dir) = std::env::var("GLOAMY_CONFIG_DIR") {
+    if let Ok(dir) = std::env::var("OWLY_CONFIG_DIR") {
         let trimmed = dir.trim();
         if !trimmed.is_empty() {
             return Ok(PathBuf::from(trimmed).join("session.json"));
@@ -27,14 +27,14 @@ fn session_path() -> Result<PathBuf> {
     let home = std::env::var("HOME")
         .map(PathBuf::from)
         .context("HOME environment variable is not set")?;
-    Ok(home.join(".gloamy").join("session.json"))
+    Ok(home.join(".owly").join("session.json"))
 }
 
 fn normalize_base_url(raw: &str) -> String {
     raw.trim().trim_end_matches('/').to_string()
 }
 
-/// Authenticate once against a running Gloamy Gateway and persist the session token.
+/// Authenticate once against a running Owly Gateway and persist the session token.
 pub async fn login(
     url: Option<String>,
     code: Option<String>,
@@ -60,7 +60,7 @@ pub async fn login(
     let resp = req
         .send()
         .await
-        .with_context(|| format!("Failed to reach Gloamy gateway at {base_url}"))?;
+        .with_context(|| format!("Failed to reach Owly gateway at {base_url}"))?;
 
     if !resp.status().is_success() {
         let status = resp.status();
@@ -100,7 +100,7 @@ pub async fn login(
     Ok(())
 }
 
-/// Send a prompt to the logged-in Gloamy Gateway with minimal boilerplate.
+/// Send a prompt to the logged-in Owly Gateway with minimal boilerplate.
 pub async fn ask(
     prompt_parts: Vec<String>,
     url: Option<String>,
@@ -109,7 +109,7 @@ pub async fn ask(
 ) -> Result<()> {
     let prompt = prompt_parts.join(" ").trim().to_string();
     if prompt.is_empty() {
-        bail!("Prompt cannot be empty. Example: gloamy ask \"Summarize system health\"");
+        bail!("Prompt cannot be empty. Example: owly ask \"Summarize system health\"");
     }
 
     let path = session_path()?;
@@ -142,11 +142,11 @@ pub async fn ask(
     let resp = req
         .send()
         .await
-        .with_context(|| format!("Failed to reach Gloamy gateway at {base_url}"))?;
+        .with_context(|| format!("Failed to reach Owly gateway at {base_url}"))?;
 
     if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
         bail!(
-            "Session unauthorized or expired. Run `gloamy login {base_url} --code <6-digit>` first."
+            "Session unauthorized or expired. Run `owly login {base_url} --code <6-digit>` first."
         );
     }
     if !resp.status().is_success() {
@@ -164,7 +164,7 @@ pub async fn ask(
     Ok(())
 }
 
-/// Revoke the saved remote session and delete `~/.gloamy/session.json`.
+/// Revoke the saved remote session and delete `~/.owly/session.json`.
 pub async fn logout() -> Result<()> {
     let path = session_path()?;
     if !path.exists() {

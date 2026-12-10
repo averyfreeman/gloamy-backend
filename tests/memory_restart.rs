@@ -6,8 +6,8 @@
 //! Tests SqliteMemory deduplication on restart, session scoping, concurrent
 //! message ordering, and recall behavior after re-initialization.
 
-use gloamy::memory::sqlite::SqliteMemory;
-use gloamy::memory::traits::{Memory, MemoryCategory};
+use owly::memory::sqlite::SqliteMemory;
+use owly::memory::traits::{Memory, MemoryCategory};
 use std::sync::Arc;
 
 // ─────────────────────────────────────────────────────────────────────────────

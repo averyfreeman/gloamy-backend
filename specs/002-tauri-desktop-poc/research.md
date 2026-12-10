@@ -11,7 +11,7 @@
 
 Sources: [Tauri architecture](https://v2.tauri.app/concept/architecture/), [webview versions](https://v2.tauri.app/reference/webview-versions/).
 
-## Decision: Keep Tauri in a separate nested Cargo workspace and bundle the existing `gloamy` binary as a resource
+## Decision: Keep Tauri in a separate nested Cargo workspace and bundle the existing `owly` binary as a resource
 
 **Rationale**: The root crate is a published Rust CLI/runtime with explicit binary-size and dependency constraints. A nested Tauri workspace prevents GUI dependencies from entering the CLI dependency graph. The build stages one host-matched daemon resource per native build. The Rust host resolves that resource and launches it with fixed arguments.
 

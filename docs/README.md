@@ -1,4 +1,4 @@
-# Gloamy Documentation Hub
+# Owly Documentation Hub
 
 This page is the primary entry point for the documentation system.
 
@@ -10,7 +10,7 @@ Localization index: [i18n/README.md](i18n/README.md).
 
 | I want to… | Read this |
 |---|---|
-| Install and run Gloamy quickly | [README.md (Quick Start)](../README.md#quick-start) |
+| Install and run Owly quickly | [README.md (Quick Start)](../README.md#quick-start) |
 | Understand the full feature set | [feature-overview.md](feature-overview.md) |
 | Bootstrap in one command | [one-click-bootstrap.md](one-click-bootstrap.md) |
 | Update or uninstall on macOS | [getting-started/macos-update-uninstall.md](getting-started/macos-update-uninstall.md) |
@@ -20,7 +20,7 @@ Localization index: [i18n/README.md](i18n/README.md).
 | Configure Z.AI / GLM provider | [zai-glm-setup.md](zai-glm-setup.md) |
 | Use LangGraph integration patterns | [langgraph-integration.md](langgraph-integration.md) |
 | Operate runtime (day-2 runbook) | [operations-runbook.md](operations-runbook.md) |
-| Run the Gloamy daemon in Docker | [docker-deployment.md](docker-deployment.md) |
+| Run the Owly daemon in Docker | [docker-deployment.md](docker-deployment.md) |
 | Troubleshoot install/runtime/channel issues | [troubleshooting.md](troubleshooting.md) |
 | Run Matrix encrypted-room setup and diagnostics | [matrix-e2ee-guide.md](matrix-e2ee-guide.md) |
 | Browse docs by category | [SUMMARY.md](SUMMARY.md) |

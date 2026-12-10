@@ -9,8 +9,8 @@ The current daemon release is an office assistant gateway with two approved Open
 
 ## Decision
 
-1. `gloamyd gateway` and `gloamyd daemon` accept `openai` and `openai-codex` (including documented aliases) as the selected default provider. Codex App Server orchestration is deferred.
-2. Startup refuses an unsupported default provider and names the local `gloamyd migrate-provider --to openai|openai-codex` recovery command. Startup does not modify the config.
+1. `owlyd gateway` and `owlyd daemon` accept `openai` and `openai-codex` (including documented aliases) as the selected default provider. Codex App Server orchestration is deferred.
+2. Startup refuses an unsupported default provider and names the local `owlyd migrate-provider --to openai|openai-codex` recovery command. Startup does not modify the config.
 3. The migration command first prints a redacted change summary. It writes only after an interactive yes or an explicit `--yes`, creates a unique recoverable config backup, and aborts if the file changed after preview.
 4. Migration changes the default provider, clears the provider-specific default model and previous provider endpoint, and removes the generic credential only when it belongs to an unsupported provider. The separate OpenAI API key and unrelated TOML settings remain. The original credential remains in the backup.
 

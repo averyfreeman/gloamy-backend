@@ -1,11 +1,11 @@
-name: gloamy-local-ci
+name: owly-local-ci
 
 services:
     local-ci:
         build:
             context: ..
             dockerfile: dev/ci/Dockerfile
-        container_name: gloamy-local-ci
+        container_name: owly-local-ci
         working_dir: /workspace
         environment:
             - CARGO_TERM_COLOR=always

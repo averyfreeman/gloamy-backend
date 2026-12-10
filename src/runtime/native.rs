@@ -24,10 +24,8 @@ impl RuntimeAdapter for NativeRuntime {
     }
 
     fn storage_path(&self) -> PathBuf {
-        directories::UserDirs::new().map_or_else(
-            || PathBuf::from(".gloamy"),
-            |u| u.home_dir().join(".gloamy"),
-        )
+        directories::UserDirs::new()
+            .map_or_else(|| PathBuf::from(".owly"), |u| u.home_dir().join(".owly"))
     }
 
     fn supports_long_running(&self) -> bool {
@@ -75,9 +73,9 @@ mod tests {
     }
 
     #[test]
-    fn native_storage_path_contains_gloamy() {
+    fn native_storage_path_contains_owly() {
         let path = NativeRuntime::new().storage_path();
-        assert!(path.to_string_lossy().contains("gloamy"));
+        assert!(path.to_string_lossy().contains("owly"));
     }
 
     #[test]

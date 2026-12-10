@@ -1,27 +1,27 @@
 <div align="center">
-   <h1>Gloamy</h1>
+   <h1>Owly</h1>
 </div>
 
 > [!WARNING]
-> **Gloamy is currently in active development.**
+> **Owly is currently in active development.**
 > This is an early preview. Expect breaking changes, frequent updates, and evolving core subsystem contracts as we move toward a stable 1.0 release.
 
 <p align="center">
-  <img src="https://res.cloudinary.com/diekemzs9/image/upload/v1774631483/hairy_gloam-3_den5zj.png" alt="Gloamy Mascot" width="250"/>
+  <img src="https://res.cloudinary.com/diekemzs9/image/upload/v1774631483/hairy_gloam-3_den5zj.png" alt="Owly Mascot" width="250"/>
 </p>
 
 
 # Intro
 When the claws 🦞 are asleep the gloamies 🦉 come out to play !
 
-Hi I'm Gloamy, I execute tasks on your behalf without deleting your stuff, leaking your private business, oh and I'm lightweight unlike that damn lobster  (openclaw).
+Hi I'm Owly, I execute tasks on your behalf without deleting your stuff, leaking your private business, oh and I'm lightweight unlike that damn lobster  (openclaw).
 
 # Overview
 ![Mobile](assets/mobile_shots.png)
 ![Desktop](assets/desktop.png)
 
 
-Gloamy is built around explicit subsystem contracts:
+Owly is built around explicit subsystem contracts:
 
 - `Provider` for model backends
 - `Channel` for messaging platforms
@@ -32,9 +32,9 @@ Gloamy is built around explicit subsystem contracts:
 
 The project goal is simple: Local first agents for real-world tasks
 
-## What Gloamy Does
+## What Owly Does
 
-Gloamy can:
+Owly can:
 
 - chat with you in your terminal
 - stay running in the background to handle messages
@@ -53,7 +53,7 @@ Out of the box, the runtime supports:
 
 ## Supported Hosts
 
-Gloamy releases and CI maintain these generic PC-class host targets:
+Owly releases and CI maintain these generic PC-class host targets:
 
 | Host label | Rust target |
 |---|---|
@@ -78,8 +78,8 @@ High-level repository map:
 - [`src/security/`](src/security): policy, pairing, secret handling
 - [`src/gateway/`](src/gateway): HTTP and websocket gateway
 - [`src/runtime/`](src/runtime): runtime adapters
-- [Gloamy Web UI](https://github.com/search?q=gloamy-fork-ui&type=repositories): standalone Vue client
-- [Gloamy Desktop](https://github.com/search?q=gloamy-fork-desktop-ui&type=repositories): standalone Tauri client
+- [Owly Web UI](https://github.com/search?q=owly-fork-ui&type=repositories): standalone Vue client
+- [Owly Desktop](https://github.com/search?q=owly-fork-desktop-ui&type=repositories): standalone Tauri client
 - [`docs/`](docs): operator, reference, and contribution docs
 
 ## Key Properties
@@ -129,23 +129,23 @@ cargo --version
 
 ### Install
 
-Install from [crates.io](https://crates.io/crates/gloamy):
+Install from [crates.io](https://crates.io/crates/owly):
 
 ```bash
-cargo install gloamy --locked
+cargo install owly --locked
 ```
 
 Then run full onboarding:
 
 ```bash
-gloamy onboard --interactive
+owly onboard --interactive
 ```
 
 If you prefer to run from source, clone the repository and start onboarding:
 
 ```bash
-git clone https://github.com/iBz-04/gloamy.git
-cd gloamy
+git clone https://github.com/iBz-04/owly.git
+cd owly
 cargo run -- onboard --interactive
 ```
 
@@ -207,7 +207,7 @@ docker compose up -d --build
 
 The gateway API is available at <http://127.0.0.1:42617>. It is bound to
 loopback. On first start the gateway prints a one-time pairing code — read it
-with `docker compose logs gloamy` and enter it in a client. The web and desktop
+with `docker compose logs owly` and enter it in a client. The web and desktop
 clients are released independently from this backend repository.
 
 Reference: [`docs/docker-deployment.md`](docs/docker-deployment.md)
@@ -224,7 +224,7 @@ This path is faster, but the interactive onboarding flow is the better default f
 
 ## Migrating from OpenClaw
 
-Gloamy can import memory from an existing OpenClaw workspace into your current Gloamy workspace.
+Owly can import memory from an existing OpenClaw workspace into your current Owly workspace.
 
 Preview the migration first:
 
@@ -249,19 +249,19 @@ What the migration does:
 - reads importable memory from `~/.openclaw/workspace` by default
 - imports entries from `memory/brain.db`, `MEMORY.md`, and `memory/*.md`
 - skips unchanged entries on re-run and renames conflicting keys deterministically
-- creates a backup of the target Gloamy memory before writing
+- creates a backup of the target Owly memory before writing
 
 What it does not do:
 
 - it does not migrate arbitrary workspace files
-- it does not convert OpenClaw config into Gloamy `config.toml`
+- it does not convert OpenClaw config into Owly `config.toml`
 
 If you want a safe preview of the candidate entries without writing data, use `--dry-run`.
 
 ## Independent UI Projects
 
-The [Gloamy Web UI](https://github.com/search?q=gloamy-fork-ui&type=repositories) and
-[Gloamy Desktop](https://github.com/search?q=gloamy-fork-desktop-ui&type=repositories) are
+The [Owly Web UI](https://github.com/search?q=owly-fork-ui&type=repositories) and
+[Owly Desktop](https://github.com/search?q=owly-fork-desktop-ui&type=repositories) are
 maintained in separate repositories. Both use the daemon's REST and SSE API;
 the desktop project also bundles a versioned daemon binary for supported hosts.
 
@@ -306,21 +306,21 @@ Use this mode when you want Telegram or other channels to stay online.
 
 ### Service
 
-Use the service commands when you want Gloamy to run as an OS-managed background service:
+Use the service commands when you want Owly to run as an OS-managed background service:
 
 ```bash
-gloamy service install
-gloamy service start
-gloamy service restart
-gloamy service status
+owly service install
+owly service start
+owly service restart
+owly service status
 ```
 
 This is the right choice for always-on use and boot persistence.
 
-- `gloamy service install` registers the service with your OS
-- `gloamy service start` starts the installed service
-- `gloamy service restart` reloads it after config changes
-- `gloamy daemon` runs the runtime directly in your terminal without OS service management
+- `owly service install` registers the service with your OS
+- `owly service start` starts the installed service
+- `owly service restart` reloads it after config changes
+- `owly daemon` runs the runtime directly in your terminal without OS service management
 
 ### Gateway
 
@@ -345,40 +345,40 @@ cargo run -- channel start
 The primary setup command is:
 
 ```bash
-gloamy onboard
+owly onboard
 ```
 
 Common variants:
 
 ```bash
-gloamy onboard --interactive
-gloamy onboard --channels-only
-gloamy onboard --force
-gloamy onboard --api-key YOUR_KEY --provider openai --model synthetic-model-037
+owly onboard --interactive
+owly onboard --channels-only
+owly onboard --force
+owly onboard --api-key YOUR_KEY --provider openai --model synthetic-model-037
 ```
 
 If you already have a config and only want to wire channels, use:
 
 ```bash
-gloamy onboard --channels-only
+owly onboard --channels-only
 ```
 
 ## Channels
 
-Gloamy supports multiple inbound and outbound channels. Channel setup is stored in config, and the daemon uses that config at runtime.
+Owly supports multiple inbound and outbound channels. Channel setup is stored in config, and the daemon uses that config at runtime.
 
 Typical flow:
 
-1. Run `gloamy onboard --channels-only`
+1. Run `owly onboard --channels-only`
 2. Configure Telegram, Discord, Slack, WhatsApp, or another channel
-3. Start `gloamy daemon`
-4. Verify with `gloamy status` and `gloamy channel doctor`
+3. Start `owly daemon`
+4. Verify with `owly status` and `owly channel doctor`
 
 Important operational note:
 
-- `gloamy agent` is for direct CLI use
-- `gloamy daemon` is what you run for persistent channel operation in the foreground
-- `gloamy service` is what you run when you want the OS to manage the daemon and start it on boot
+- `owly agent` is for direct CLI use
+- `owly daemon` is what you run for persistent channel operation in the foreground
+- `owly service` is what you run when you want the OS to manage the daemon and start it on boot
 
 Canonical reference: [`docs/channels-reference.md`](docs/channels-reference.md)
 
@@ -387,13 +387,13 @@ Canonical reference: [`docs/channels-reference.md`](docs/channels-reference.md)
 Default config location:
 
 ```text
-~/.gloamy/config.toml
+~/.owly/config.toml
 ```
 
 Default workspace:
 
 ```text
-~/.gloamy/workspace
+~/.owly/workspace
 ```
 
 Minimal example:
@@ -423,7 +423,7 @@ Canonical reference: [`docs/config-reference.md`](docs/config-reference.md)
 
 ## Provider Model
 
-Gloamy supports:
+Owly supports:
 
 - direct providers such as OpenAI, Anthropic, Gemini, Groq, Mistral, DeepSeek, Venice, GLM, Qwen, and others
 - OpenAI-compatible custom endpoints
@@ -433,9 +433,9 @@ Gloamy supports:
 Examples:
 
 ```bash
-gloamy agent --provider openai --model synthetic-model-037 -m "hello"
-gloamy agent --provider anthropic -m "hello"
-gloamy agent --provider openai-codex --model YOUR_DISCOVERED_MODEL_ID -m "hello"
+owly agent --provider openai --model synthetic-model-037 -m "hello"
+owly agent --provider anthropic -m "hello"
+owly agent --provider openai-codex --model YOUR_DISCOVERED_MODEL_ID -m "hello"
 ```
 
 References:
@@ -445,29 +445,29 @@ References:
 
 ## Authentication
 
-Gloamy stores auth per provider and per profile, so you can keep separate accounts for different workflows and switch between them explicitly.
+Owly stores auth per provider and per profile, so you can keep separate accounts for different workflows and switch between them explicitly.
 
 Supported login flows:
 
 - **OpenAI Codex**
-  - Login with `gloamy auth login --provider openai-codex --device-code`
+  - Login with `owly auth login --provider openai-codex --device-code`
   - Use browser / callback flow if you prefer a normal OAuth redirect
-  - Refresh tokens with `gloamy auth refresh --provider openai-codex --profile default`
+  - Refresh tokens with `owly auth refresh --provider openai-codex --profile default`
 - **Gemini**
-  - Login with `gloamy auth login --provider gemini --profile default`
+  - Login with `owly auth login --provider gemini --profile default`
   - Device-code flow is available for headless setups
-  - Refresh tokens with `gloamy auth refresh --provider gemini --profile default`
+  - Refresh tokens with `owly auth refresh --provider gemini --profile default`
 - **Anthropic**
-  - Paste a subscription or setup token with `gloamy auth paste-token --provider anthropic --profile default --auth-kind authorization`
-  - `--auth-kind` can be omitted when Gloamy can auto-detect the token style
+  - Paste a subscription or setup token with `owly auth paste-token --provider anthropic --profile default --auth-kind authorization`
+  - `--auth-kind` can be omitted when Owly can auto-detect the token style
 
 Useful auth management commands:
 
 ```bash
-gloamy auth status
-gloamy auth list
-gloamy auth use --provider openai-codex --profile work
-gloamy auth logout --provider anthropic --profile default
+owly auth status
+owly auth list
+owly auth use --provider openai-codex --profile work
+owly auth logout --provider anthropic --profile default
 ```
 
 Notes:
@@ -479,7 +479,7 @@ Notes:
 
 ## Security Model
 
-Gloamy is designed to fail closed where practical.
+Owly is designed to fail closed where practical.
 
 Important defaults:
 
@@ -525,18 +525,18 @@ Reference: [`docs/config-reference.md`](docs/config-reference.md)
 ## Commands You Will Actually Use
 
 ```bash
-gloamy status
-gloamy doctor
-gloamy channel doctor
-gloamy agent
-gloamy daemon
-gloamy gateway
-gloamy onboard --interactive
-gloamy onboard --channels-only
-gloamy auth status
-gloamy service install
-gloamy service status
-gloamy service restart
+owly status
+owly doctor
+owly channel doctor
+owly agent
+owly daemon
+owly gateway
+owly onboard --interactive
+owly onboard --channels-only
+owly auth status
+owly service install
+owly service status
+owly service restart
 ```
 
 Canonical command reference: [`docs/commands-reference.md`](docs/commands-reference.md)
@@ -571,7 +571,7 @@ If you are working on docs, start here:
 - [`docs/README.md`](docs/README.md)
 - [`docs/SUMMARY.md`](docs/SUMMARY.md)
 
-If you want Gloamy to stay running after reboot, use `gloamy service install` and `gloamy service start` instead of running `cargo run -- daemon` manually.
+If you want Owly to stay running after reboot, use `owly service install` and `owly service start` instead of running `cargo run -- daemon` manually.
 
 ## Documentation Map
 
@@ -599,7 +599,7 @@ High-signal runtime references:
 
 Official source of truth:
 
-- [https://github.com/iBz-04/gloamy](https://github.com/iBz-04/gloamy)
+- [https://github.com/iBz-04/owly](https://github.com/iBz-04/owly)
 
 If you encounter impersonation or a misleading fork, open an issue in the official repository.
 
@@ -621,9 +621,9 @@ Good entry points:
 
 ## License
 
-Gloamy is licensed under [MIT](LICENSE).
+Owly is licensed under [MIT](LICENSE).
 
 # Contact
 reach me @  `issakaibrahimrayamah@gmail.com`
 
-Ask questions in [GitHub Discussions](https://github.com/iBz-04/gloamy/discussions)
+Ask questions in [GitHub Discussions](https://github.com/iBz-04/owly/discussions)

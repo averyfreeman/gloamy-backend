@@ -1,4 +1,4 @@
-# Gloamy Release Process
+# Owly Release Process
 
 This runbook defines the maintainers' standard release flow for the workflows currently present in this repository.
 

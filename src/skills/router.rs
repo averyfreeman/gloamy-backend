@@ -53,7 +53,7 @@ fn default_catalog_candidates(workspace_dir: &Path) -> Vec<PathBuf> {
     let mut candidates = vec![workspace_dir.join("skills-index.json")];
     if let Ok(home) = std::env::var("HOME") {
         let h = PathBuf::from(home);
-        candidates.push(h.join(".gloamy").join("skills-index.json"));
+        candidates.push(h.join(".owly").join("skills-index.json"));
         candidates.push(
             h.join("build")
                 .join("ai-stuff")
@@ -235,7 +235,7 @@ pub(crate) fn run_route(
 ) -> Result<()> {
     let intent = intent_parts.join(" ").trim().to_string();
     if intent.is_empty() {
-        bail!("Intent cannot be empty. Example: gloamy skills route \"audit openapi contract\"");
+        bail!("Intent cannot be empty. Example: owly skills route \"audit openapi contract\"");
     }
 
     let catalog_path = match catalog {

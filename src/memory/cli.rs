@@ -9,7 +9,7 @@ use anyhow::Context;
 use anyhow::{Result, bail};
 use console::style;
 
-/// Handle `gloamy memory <subcommand>` CLI commands.
+/// Handle `owly memory <subcommand>` CLI commands.
 pub async fn handle_command(command: crate::MemoryCommands, config: &Config) -> Result<()> {
     match command {
         crate::MemoryCommands::List {

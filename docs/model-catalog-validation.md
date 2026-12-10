@@ -19,7 +19,7 @@ Implementation and source audit date: **2026-11-09**. Final native validation: *
 ## Validation results
 
 - `cargo test --locked --no-fail-fast`: **passed**, 22 targets, 6,884 test executions, 11 ignored, zero failures. The final run used two build jobs and a disk-backed `TMPDIR`. An earlier doctest link crashed with a bus error in the memory-backed temporary filesystem; the full rerun passed.
-- `cargo build --locked --bin gloamy`: **passed**.
+- `cargo build --locked --bin owly`: **passed**.
 - Python tests: **11 passed** using an isolated `uv` environment with pytest, pytest-asyncio, LangGraph and langchain-openai. Tests used `-c /dev/null --asyncio-mode=auto` because the pre-existing Python project TOML has an unclosed array. Python syntax compilation also passed.
 - Formatting checks on all 50 changed Rust files: **passed**. Repository-wide `cargo fmt --all -- --check` still reports existing drift in 77 unchanged files; none of the changed files appear in its findings.
 - `cargo clippy --locked --all-targets -- -D warnings`: **failed on 11 pre-existing findings**, concerning sorting, conversions, formatting borrows, return bindings, chunk iteration, loop shape, and a match. The expressions are present in the base revision; this change does not suppress their lints or modify those expressions to bypass the check.

@@ -31,7 +31,7 @@ pub fn handle_command(command: crate::CronCommands, config: &Config) -> Result<(
             if jobs.is_empty() {
                 println!("No scheduled tasks yet.");
                 println!("\nUsage:");
-                println!("  gloamy cron add '0 9 * * *' 'agent -m \"Good morning!\"'");
+                println!("  owly cron add '0 9 * * *' 'agent -m \"Good morning!\"'");
                 return Ok(());
             }
 

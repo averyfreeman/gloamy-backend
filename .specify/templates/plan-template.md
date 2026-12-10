@@ -60,7 +60,7 @@ scripts/              # Install and CI helpers
 specs/[feature]/      # This feature's specification and plan
 ```
 
-Web UI and desktop client source is maintained in the standalone `gloamy-fork-ui` and `gloamy-fork-desktop-ui` repositories; do not add an in-tree `web/` project.
+Web UI and desktop client source is maintained in the standalone `owly-fork-ui` and `owly-fork-desktop-ui` repositories; do not add an in-tree `web/` project.
 
 **Structure Decision**: Extend the existing module and workflow layout; do not create a parallel implementation tree.
 

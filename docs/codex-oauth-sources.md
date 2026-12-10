@@ -26,7 +26,7 @@ whose entries use `slug`, `display_name`, `visibility`, and other Codex model
 metadata. The implementation comments explicitly distinguish this from
 public `/v1/models`. See [Codex model-provider endpoint](https://github.com/openai/codex/blob/main/codex-rs/model-provider/src/models_endpoint.rs), [Codex API models client](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/endpoint/models.rs), and [shared `ModelInfo` response type](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/openai_models.rs).
 
-This is the best account-aware source for Gloamy's existing `openai-codex`
+This is the best account-aware source for Owly's existing `openai-codex`
 OAuth account. Use the selected profile's access token and ChatGPT account ID
 on the server for the fixed Codex origin. The first-party auth provider sends
 `Authorization: Bearer <access-token>` and `ChatGPT-Account-Id: <account-id>`.
@@ -56,15 +56,15 @@ See [Codex App Server auth modes](https://learn.chatgpt.com/docs/app-server#auth
   does not shell out to `codex --version`. The current latest stable official
   CLI release at verification time is `0.167.0` (released November 6, 2026;
   see the [official Codex releases](https://github.com/openai/codex/releases)).
-  There is no official third-party versioning contract. For Gloamy, use a
+  There is no official third-party versioning contract. For Owly, use a
   deliberately pinned Codex compatibility version, update it when reviewing
   this source/response format, and fall back if the backend rejects it or
   returns no usable entries. Do not read the installed CLI version: it may be
-  absent or unrelated to Gloamy's provider.
+  absent or unrelated to Owly's provider.
 - **Originator:** first-party source defaults to `codex_cli_rs` and a UA built
   from the Codex package version, OS, and architecture. Codex source/issues
-  show catalog metadata can vary by `originator`. Gloamy should identify itself
-  truthfully (for example `gloamy`) rather than claim to be the Codex CLI; an
+  show catalog metadata can vary by `originator`. Owly should identify itself
+  truthfully (for example `owly`) rather than claim to be the Codex CLI; an
   unrecognized originator may receive a different catalog. This behavior is
   not specified as a public API contract.
 - **Response:** parse the Codex `models` array. `slug` is the exact model ID;
@@ -80,7 +80,7 @@ See [Codex App Server auth modes](https://learn.chatgpt.com/docs/app-server#auth
 
 The official OpenAI API model directory and `GET /models` reference describe
 API Platform model discovery; they do not establish ChatGPT OAuth support or
-account-aware Codex model availability there. See [OpenAI API models](https://developers.openai.com/api/docs/models) and [Models — List API reference](https://developers.openai.com/api/reference/resources/models/methods/list). Codex App Server's documented `model/list` is another account-aware picker surface for a Codex App Server account, but Gloamy's current `CodexAppServerClient` reads the separately signed-in local CLI account; it does not authenticate that request with the Gloamy `openai-codex` profile. See [Codex App Server model/list](https://learn.chatgpt.com/docs/app-server#list-models-modellist) and [Gloamy's current model-list client](../src/codex_app_server/models.rs).
+account-aware Codex model availability there. See [OpenAI API models](https://developers.openai.com/api/docs/models) and [Models — List API reference](https://developers.openai.com/api/reference/resources/models/methods/list). Codex App Server's documented `model/list` is another account-aware picker surface for a Codex App Server account, but Owly's current `CodexAppServerClient` reads the separately signed-in local CLI account; it does not authenticate that request with the Owly `openai-codex` profile. See [Codex App Server model/list](https://learn.chatgpt.com/docs/app-server#list-models-modellist) and [Owly's current model-list client](../src/codex_app_server/models.rs).
 
 ## Shared-catalog fallback
 

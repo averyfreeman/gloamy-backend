@@ -9,13 +9,13 @@ import time
 import urllib.error
 import urllib.request
 
-daemon = Path(__file__).resolve().parents[1] / "target/debug/gloamyd"
-cli = daemon.with_name("gloamy-cli")
-with tempfile.TemporaryDirectory(prefix="gloamy-memory-settings-") as directory:
+daemon = Path(__file__).resolve().parents[1] / "target/debug/owlyd"
+cli = daemon.with_name("owly-cli")
+with tempfile.TemporaryDirectory(prefix="owly-memory-settings-") as directory:
     path = Path(directory, "config.toml")
     base = [str(daemon), "--config-dir", directory]
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("GLOAMY_", "OPENAI_")) and k not in {"API_KEY", "RUST_LOG"}}
+           if not k.startswith(("OWLY_", "OPENAI_")) and k not in {"API_KEY", "RUST_LOG"}}
     subprocess.run([*base, "desktop-info"], env=env, check=True, capture_output=True)
     config = path.read_text()
     assert "require_pairing = true" in config

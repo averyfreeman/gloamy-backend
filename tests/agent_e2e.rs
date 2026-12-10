@@ -5,22 +5,22 @@
 //! external service dependencies. They complement the unit tests in
 //! `src/agent/tests.rs` by running at the integration test boundary.
 //!
-//! Ref: https://github.com/iBz-04/gloamy/issues/618 (item 6)
+//! Ref: https://github.com/iBz-04/owly/issues/618 (item 6)
 
 use anyhow::Result;
 use async_trait::async_trait;
-use gloamy::agent::agent::Agent;
-use gloamy::agent::dispatcher::{NativeToolDispatcher, XmlToolDispatcher};
-use gloamy::agent::memory_loader::MemoryLoader;
-use gloamy::config::MemoryConfig;
-use gloamy::memory;
-use gloamy::memory::Memory;
-use gloamy::observability::{NoopObserver, Observer};
-use gloamy::providers::traits::ChatMessage;
-use gloamy::providers::{
+use owly::agent::agent::Agent;
+use owly::agent::dispatcher::{NativeToolDispatcher, XmlToolDispatcher};
+use owly::agent::memory_loader::MemoryLoader;
+use owly::config::MemoryConfig;
+use owly::memory;
+use owly::memory::Memory;
+use owly::observability::{NoopObserver, Observer};
+use owly::providers::traits::ChatMessage;
+use owly::providers::{
     ChatRequest, ChatResponse, ConversationMessage, Provider, ProviderRuntimeOptions, ToolCall,
 };
-use gloamy::tools::{Tool, ToolResult};
+use owly::tools::{Tool, ToolResult};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 
@@ -591,7 +591,7 @@ async fn e2e_multi_turn_with_memory_enrichment() {
     let (provider, recorded) =
         RecordingProvider::new(vec![text_response("answer 1"), text_response("answer 2")]);
 
-    let memory_context = "[Memory context]\n- project: gloamy\n\n";
+    let memory_context = "[Memory context]\n- project: owly\n\n";
     let loader = StaticMemoryLoader::new(memory_context);
 
     let mut agent = build_recording_agent(Box::new(provider), vec![], Some(Box::new(loader)));
@@ -608,7 +608,7 @@ async fn e2e_multi_turn_with_memory_enrichment() {
     // Turn 1: user message is enriched
     let req1_user = requests[0].iter().find(|m| m.role == "user").unwrap();
     assert!(req1_user.content.contains("[Memory context]"));
-    assert!(req1_user.content.contains("project: gloamy"));
+    assert!(req1_user.content.contains("project: owly"));
     assert!(req1_user.content.ends_with("first question"));
 
     // Turn 2: both user messages enriched, assistant from turn 1 present
@@ -669,13 +669,13 @@ async fn e2e_empty_memory_context_passthrough() {
 /// Sends a real multi-turn conversation to OpenAI Codex and verifies
 /// the model retains context from earlier messages.
 ///
-/// Requires valid OAuth credentials in `~/.gloamy/`.
+/// Requires valid OAuth credentials in `~/.owly/`.
 /// Run manually: `cargo test e2e_live_openai_codex_multi_turn -- --ignored`
 #[tokio::test]
 #[ignore]
 async fn e2e_live_openai_codex_multi_turn() {
-    use gloamy::providers::openai_codex::OpenAiCodexProvider;
-    use gloamy::providers::traits::Provider;
+    use owly::providers::openai_codex::OpenAiCodexProvider;
+    use owly::providers::traits::Provider;
 
     let provider = OpenAiCodexProvider::new(&ProviderRuntimeOptions::default(), None).unwrap();
     let model = "synthetic-model-039";

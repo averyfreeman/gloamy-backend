@@ -18,7 +18,7 @@
 
 ### User Story 1 - Independent UI checkout
 
-- [x] T006 Create public repository gloamy-fork-ui under the current authenticated GitHub account; preserve web-only history and push the UI tree to its main branch.
+- [x] T006 Create public repository owly-fork-ui under the current authenticated GitHub account; preserve web-only history and push the UI tree to its main branch.
 - [x] T007 Replace the parent web tree with a submodule pinned to the new repository's published commit; keep parent history unchanged.
 - [x] T008 Move UI-only CI checks into the UI repository and update parent checkout/build paths to initialize the pinned submodule.
 - [x] T009 Update parent Docker Compose, root/localized README, and deployment instructions for recursive checkout and UI-to-daemon proxy configuration.

@@ -214,7 +214,7 @@ impl SandboxingStrategy {
 
 ## 5. Agnostic Swaps: Everything Remains Pluggable
 
-### Gloamy's Core Promise: Swap Anything
+### Owly's Core Promise: Swap Anything
 
 ```rust
 // Providers (already pluggable)

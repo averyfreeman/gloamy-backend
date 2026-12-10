@@ -121,7 +121,7 @@ impl NextcloudTalkChannel {
             tracing::warn!(
                 "Nextcloud Talk: ignoring message from unauthorized actor: {actor_id}. \
                 Add to channels.nextcloud_talk.allowed_users in config.toml, \
-                or run `gloamy onboard --channels-only` to configure interactively."
+                or run `owly onboard --channels-only` to configure interactively."
             );
             return messages;
         }

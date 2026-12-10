@@ -12,14 +12,14 @@
 
 ### User Story 1 - Open and use configuration in a desktop window (Priority: P1)
 
-As a Gloamy operator on Apple Silicon macOS, I can launch a desktop app and use the existing configuration screen so I can verify the desktop UI infrastructure without changing the established configuration experience.
+As a Owly operator on Apple Silicon macOS, I can launch a desktop app and use the existing configuration screen so I can verify the desktop UI infrastructure without changing the established configuration experience.
 
 **Independent Test**: Launch the packaged macOS ARM64 app against a local daemon, authenticate, load the existing configuration screen, and save a valid configuration.
 
 **Acceptance Scenarios**:
 
 1. **Given** the desktop app is installed and no daemon is running, **When** the app starts, **Then** it starts a local daemon and opens the existing configuration UI after authentication.
-2. **Given** a reachable local Gloamy daemon is already running, **When** the app starts, **Then** it connects to that daemon without starting a duplicate or claiming ownership.
+2. **Given** a reachable local Owly daemon is already running, **When** the app starts, **Then** it connects to that daemon without starting a duplicate or claiming ownership.
 3. **Given** the user is authenticated, **When** they load and save configuration, **Then** the existing gateway API reads and persists it successfully.
 
 ### User Story 2 - Recover access and pair a desktop or browser client (Priority: P1)
@@ -46,7 +46,7 @@ As an operator, I can choose whether a daemon started by the desktop app remains
 2. **Given** the keep-running preference is Off, **When** the app closes, **Then** it requests graceful shutdown only for a Tauri-managed daemon.
 3. **Given** the keep-running preference is On, **When** the app closes, **Then** the managed daemon continues serving the browser UI.
 4. **Given** the app attached to a daemon it did not start or mark as desktop-managed, **When** the app closes, **Then** it does not stop that daemon.
-5. **Given** a non-Gloamy service occupies the configured local address, **When** the app starts, **Then** it reports a conflict instead of launching a duplicate daemon.
+5. **Given** a non-Owly service occupies the configured local address, **When** the app starts, **Then** it reports a conflict instead of launching a duplicate daemon.
 
 ### User Story 4 - Build for the repository's supported desktop hosts (Priority: P2)
 
@@ -61,7 +61,7 @@ As a maintainer, I can build the same desktop UI infrastructure for all supporte
 
 ### Edge Cases
 
-- A daemon is running but does not support local desktop control: attach only if it is identified as Gloamy; treat it as unmanaged and do not stop it.
+- A daemon is running but does not support local desktop control: attach only if it is identified as Owly; treat it as unmanaged and do not stop it.
 - Two desktop launches race to start a daemon: only one daemon binds the control socket; the other attaches to the valid instance or reports the conflict.
 - A socket path is stale, owned by another user, or has unsafe permissions: refuse to use it and report a local control error.
 - Pairing is disabled: recovery is unavailable and the existing authentication behavior remains in effect.
@@ -74,27 +74,27 @@ As a maintainer, I can build the same desktop UI infrastructure for all supporte
 
 - **FR-001**: The desktop app MUST use the existing Vue/Vite UI and show the existing configuration screen in a Tauri 2 window.
 - **FR-002**: The desktop app and its daemon MUST build for each supported target: `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu`, and `aarch64-unknown-linux-gnu`.
-- **FR-003**: On startup, the desktop host MUST attach to a healthy local Gloamy daemon when one is already running and MUST NOT start a duplicate.
-- **FR-004**: If no healthy local Gloamy daemon is running, the desktop host MUST start its bundled daemon and wait for readiness before opening the authenticated UI.
+- **FR-003**: On startup, the desktop host MUST attach to a healthy local Owly daemon when one is already running and MUST NOT start a duplicate.
+- **FR-004**: If no healthy local Owly daemon is running, the desktop host MUST start its bundled daemon and wait for readiness before opening the authenticated UI.
 - **FR-005**: The daemon MUST provide a local owner-only control path with only status/address, fresh pairing-code, and graceful-shutdown operations; this path MUST NOT be exposed through the network API.
 - **FR-006**: The local control path MUST be restricted to the current operating-system user; invalid or foreign-owned control endpoints MUST be rejected.
 - **FR-007**: The daemon MUST identify whether it was started by the desktop app so that ownership survives the app window closing and reopening.
-- **FR-008**: The desktop preference “Keep daemon running after closing” MUST default to Off and MUST be stored in desktop-app preferences, not in Gloamy runtime configuration.
+- **FR-008**: The desktop preference “Keep daemon running after closing” MUST default to Off and MUST be stored in desktop-app preferences, not in Owly runtime configuration.
 - **FR-009**: On app close with the preference Off, the desktop host MUST request graceful shutdown only for a daemon marked Tauri-managed. With the preference On, it MUST leave that daemon running.
 - **FR-010**: The desktop app MUST NOT stop a daemon it attached to without a Tauri-managed marker.
 - **FR-011**: Pairing recovery MUST issue a fresh, one-time code through the local owner-only control path even when existing clients are paired.
 - **FR-012**: Pairing recovery MUST preserve existing paired clients and MUST not persist or log the plaintext code; successful pairing MUST continue to use the existing pairing flow.
 - **FR-013**: The network API MUST NOT add an unauthenticated operation for generating pairing codes.
 - **FR-014**: The desktop UI MUST expose only the app operations required for daemon status, pairing recovery, and the keep-running preference; it MUST NOT provide arbitrary operating-system command execution.
-- **FR-015**: If a non-Gloamy service occupies the configured address, the app MUST report a conflict and MUST NOT start another daemon.
+- **FR-015**: If a non-Owly service occupies the configured address, the app MUST report a conflict and MUST NOT start another daemon.
 - **FR-016**: Build validation MUST cover native macOS ARM64, Linux x86_64, and Linux ARM64 targets; Linux validation MUST install Tauri’s WebKitGTK 4.1 prerequisites.
 - **FR-017**: User-facing operational, security, and troubleshooting documentation affected by the feature MUST follow the repository’s supported locale policy.
 
 ### Existing Project Impact
 
-- **User-facing surfaces**: Adds a desktop window and desktop-only daemon lifetime and pairing recovery controls. Keeps the existing browser UI, Gloamy runtime configuration schema, provider/channel behavior, and pairing contract. No general CLI behavior change is intended.
+- **User-facing surfaces**: Adds a desktop window and desktop-only daemon lifetime and pairing recovery controls. Keeps the existing browser UI, Owly runtime configuration schema, provider/channel behavior, and pairing contract. No general CLI behavior change is intended.
 - **Brownfield paths**: Adds `web/src-tauri/` as an independent Cargo workspace; integrates with the existing `web/` Vite application and configuration/authentication views; changes daemon lifecycle in `src/daemon/mod.rs`, gateway pairing in `src/gateway/mod.rs`, and code generation in `src/security/pairing.rs`; updates relevant docs and CI workflows.
-- **Compatibility and migration**: No Gloamy configuration migration. Existing paired clients remain valid. A daemon without local desktop control may be attached through its existing health API but is never treated as desktop-managed or shut down by the desktop app.
+- **Compatibility and migration**: No Owly configuration migration. Existing paired clients remain valid. A daemon without local desktop control may be attached through its existing health API but is never treated as desktop-managed or shut down by the desktop app.
 - **Preservation boundary**: Do not add a public HTTP code-generation route, change existing bearer-token validation, stop manually/service-managed daemons, broaden Tauri shell permissions, or add unsupported host architectures.
 
 ### Key Entities

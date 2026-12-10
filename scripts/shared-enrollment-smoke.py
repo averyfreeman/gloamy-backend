@@ -16,11 +16,11 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-DAEMON = Path("target/debug/gloamyd").resolve()
-CLI = DAEMON.with_name("gloamy-cli")
+DAEMON = Path("target/debug/owlyd").resolve()
+CLI = DAEMON.with_name("owly-cli")
 
 def control_status(root):
-    control = root / f"gloamy-{os.geteuid()}" / "control.sock"
+    control = root / f"owly-{os.geteuid()}" / "control.sock"
     with socket.socket(socket.AF_UNIX) as conn:
         conn.settimeout(1)
         conn.connect(str(control))
@@ -167,7 +167,7 @@ def login(base, invitation):
                  code=invitation["code"])
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="gloamy-shared-smoke-", dir="/tmp") as scratch, fixture_model() as (provider, pending, release):
+    with tempfile.TemporaryDirectory(prefix="owly-shared-smoke-", dir="/tmp") as scratch, fixture_model() as (provider, pending, release):
         root = Path(scratch)
         (root / "config.toml").write_text(
             f'default_temperature = 0.0\ndefault_provider = "openai"\n'
@@ -227,7 +227,7 @@ def main():
 
             profile = root / "client.toml"
             cli = [CLI, "--client-config", profile, "--url", base]
-            env = {"PATH": os.defpath, "GLOAMY_PAIRING_CODE": invite(root, first["employee_id"])["code"]}
+            env = {"PATH": os.defpath, "OWLY_PAIRING_CODE": invite(root, first["employee_id"])["code"]}
             subprocess.run([*cli, "login"], env=env, check=True, capture_output=True)
             status = json.loads(subprocess.check_output([*cli, "status"], env={"PATH": os.defpath}))
             assert status["employee_id"] == first["employee_id"]

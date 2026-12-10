@@ -19,6 +19,6 @@ pub async fn handle_spa_fallback() -> impl IntoResponse {
 fn no_embedded_ui_response() -> impl IntoResponse {
     (
         StatusCode::NOT_FOUND,
-        "This gateway serves the API only and does not host a UI. Use a separately maintained Gloamy client to connect to this gateway.",
+        "This gateway serves the API only and does not host a UI. Use a separately maintained Owly client to connect to this gateway.",
     )
 }

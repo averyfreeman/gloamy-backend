@@ -273,7 +273,7 @@ async fn app_server_request_timeout_is_reported() {
 
 #[test]
 fn inference_thread_is_ephemeral_and_has_no_external_tool_roots() {
-    let cwd = PathBuf::from("/tmp/gloamy-codex-test");
+    let cwd = PathBuf::from("/tmp/owly-codex-test");
     let params =
         super::inference::restricted_thread_start_params(" model-a ", "instructions", &cwd);
 
@@ -281,8 +281,8 @@ fn inference_thread_is_ephemeral_and_has_no_external_tool_roots() {
     assert_eq!(params["ephemeral"], true);
     assert_eq!(params["sandbox"], "read-only");
     assert_eq!(params["approvalPolicy"], "never");
-    assert_eq!(params["cwd"], "/tmp/gloamy-codex-test");
-    assert_eq!(params["runtimeWorkspaceRoots"][0], "/tmp/gloamy-codex-test");
+    assert_eq!(params["cwd"], "/tmp/owly-codex-test");
+    assert_eq!(params["runtimeWorkspaceRoots"][0], "/tmp/owly-codex-test");
     assert_eq!(params["environments"], json!([]));
     assert_eq!(params["dynamicTools"], json!([]));
     assert_eq!(params["selectedCapabilityRoots"], json!([]));

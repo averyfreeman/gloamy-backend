@@ -1284,7 +1284,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamy"
+name = "owly"
 version = "0.1.9"
 dependencies = [
  "anyhow",
@@ -1355,10 +1355,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "gloamy-fuzz"
+name = "owly-fuzz"
 version = "0.0.0"
 dependencies = [
- "gloamy",
+ "owly",
  "libfuzzer-sys",
 ]
 

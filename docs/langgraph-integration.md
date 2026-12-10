@@ -1,10 +1,10 @@
 # LangGraph Integration Guide
 
-This guide explains how to use the `gloamy-tools` Python package for consistent tool calling with any OpenAI-compatible LLM provider.
+This guide explains how to use the `owly-tools` Python package for consistent tool calling with any OpenAI-compatible LLM provider.
 
 ## Background
 
-Some LLM providers, including those served through OpenAI-compatible endpoints, have inconsistent tool calling behavior when using text-based tool invocation. Gloamy's Rust core uses structured tool calling via the OpenAI API format, but some models respond better to a different approach.
+Some LLM providers, including those served through OpenAI-compatible endpoints, have inconsistent tool calling behavior when using text-based tool invocation. Owly's Rust core uses structured tool calling via the OpenAI API format, but some models respond better to a different approach.
 
 LangGraph provides a stateful graph execution engine that guarantees consistent tool calling behavior regardless of the underlying model's native capabilities.
 
@@ -14,7 +14,7 @@ LangGraph provides a stateful graph execution engine that guarantees consistent 
 ┌─────────────────────────────────────────────────────────────┐
 │                      Your Application                        │
 ├─────────────────────────────────────────────────────────────┤
-│                   gloamy-tools Agent                       │
+│                   owly-tools Agent                       │
 │                                                              │
 │   ┌─────────────────────────────────────────────────────┐   │
 │   │              LangGraph StateGraph                    │   │
@@ -44,14 +44,14 @@ LangGraph provides a stateful graph execution engine that guarantees consistent 
 ### Installation
 
 ```bash
-pip install gloamy-tools
+pip install owly-tools
 ```
 
 ### Basic Usage
 
 ```python
 import asyncio
-from gloamy_tools import create_agent, shell, file_read, file_write
+from owly_tools import create_agent, shell, file_read, file_write
 from langchain_core.messages import HumanMessage
 
 async def main():
@@ -95,7 +95,7 @@ asyncio.run(main())
 Create your own tools with the `@tool` decorator:
 
 ```python
-from gloamy_tools import tool, create_agent
+from owly_tools import tool, create_agent
 
 @tool
 def get_weather(city: str) -> str:
@@ -161,7 +161,7 @@ agent = create_agent(
 
 ```python
 import os
-from gloamy_tools.integrations import DiscordBot
+from owly_tools.integrations import DiscordBot
 
 bot = DiscordBot(
     token=os.environ["DISCORD_TOKEN"],
@@ -182,15 +182,15 @@ export API_KEY="your-key"
 export BRAVE_API_KEY="your-brave-key"  # Optional, for web search
 
 # Single message
-gloamy-tools "What is the current date?"
+owly-tools "What is the current date?"
 
 # Interactive mode
-gloamy-tools -i
+owly-tools -i
 ```
 
-## Comparison with Rust Gloamy
+## Comparison with Rust Owly
 
-| Aspect | Rust Gloamy | gloamy-tools |
+| Aspect | Rust Owly | owly-tools |
 |--------|---------------|-----------------|
 | **Performance** | Ultra-fast (~10ms startup) | Python startup (~500ms) |
 | **Memory** | <5 MB | ~50 MB |
@@ -199,12 +199,12 @@ gloamy-tools -i
 | **Extensibility** | Rust traits | Python decorators |
 | **Ecosystem** | Rust crates | PyPI packages |
 
-**When to use Rust Gloamy:**
+**When to use Rust Owly:**
 - Production edge deployments
 - Lower-resource Linux arm64 hosts
 - Maximum performance requirements
 
-**When to use gloamy-tools:**
+**When to use owly-tools:**
 - Models with inconsistent native tool calling
 - Python-centric development
 - Rapid prototyping

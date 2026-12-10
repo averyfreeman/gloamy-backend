@@ -1,4 +1,4 @@
-# Gloamy Docs Structure Map
+# Owly Docs Structure Map
 
 This page defines the documentation structure across three axes:
 
@@ -13,7 +13,7 @@ Last refreshed: **November 12, 2026**.
 | Language | Entry point | Canonical tree | Notes |
 |---|---|---|---|
 | English (`en`) | `docs/README.md` | `docs/` | Backend runtime docs are authored in English. |
-| Desktop guides (`en`, `zh-CN`, `ja`, `ru`, `fr`, `vi`) | Desktop repo | `gloamy-fork-desktop-ui/docs/i18n/` | Localized desktop guides live with the desktop client. |
+| Desktop guides (`en`, `zh-CN`, `ja`, `ru`, `fr`, `vi`) | Desktop repo | `owly-fork-desktop-ui/docs/i18n/` | Localized desktop guides live with the desktop client. |
 | Localization index | `docs/i18n/README.md` | `docs/i18n/` | Links to standalone desktop guides. |
 
 ## 2) By Part (Category)

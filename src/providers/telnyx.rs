@@ -26,8 +26,8 @@ use serde::Deserialize;
 /// # Example
 ///
 /// ```rust,ignore
-/// use gloamy::providers::telnyx::TelnyxProvider;
-/// use gloamy::providers::Provider;
+/// use owly::providers::telnyx::TelnyxProvider;
+/// use owly::providers::Provider;
 ///
 /// let provider = TelnyxProvider::new(Some("your-api-key"));
 /// let response = provider.chat("Hello!", "openai/synthetic-model-035", 0.7).await?;
@@ -47,7 +47,7 @@ impl TelnyxProvider {
     ///
     /// The API key can be provided directly or will be resolved from:
     /// 1. `TELNYX_API_KEY` environment variable
-    /// 2. `GLOAMY_API_KEY` environment variable (fallback)
+    /// 2. `OWLY_API_KEY` environment variable (fallback)
     pub fn new(api_key: Option<&str>) -> Self {
         let resolved_key = resolve_telnyx_api_key(api_key);
         Self {
@@ -111,7 +111,7 @@ fn resolve_telnyx_api_key(api_key: Option<&str>) -> Option<String> {
     }
 
     // Fall back to generic env vars
-    for env_var in ["GLOAMY_API_KEY", "API_KEY"] {
+    for env_var in ["OWLY_API_KEY", "API_KEY"] {
         if let Ok(key) = crate::environment::var(env_var) {
             let key = key.trim();
             if !key.is_empty() {
@@ -175,7 +175,7 @@ impl Provider for TelnyxProvider {
     ) -> anyhow::Result<String> {
         let api_key = self.api_key.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "Telnyx API key not set. Set TELNYX_API_KEY environment variable or run `gloamy onboard`."
+                "Telnyx API key not set. Set TELNYX_API_KEY environment variable or run `owly onboard`."
             )
         })?;
 
@@ -233,7 +233,7 @@ impl Provider for TelnyxProvider {
     ) -> anyhow::Result<String> {
         let api_key = self.api_key.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "Telnyx API key not set. Set TELNYX_API_KEY environment variable or run `gloamy onboard`."
+                "Telnyx API key not set. Set TELNYX_API_KEY environment variable or run `owly onboard`."
             )
         })?;
 

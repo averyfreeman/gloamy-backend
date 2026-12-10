@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 const APP_SERVER_TURN_TIMEOUT: Duration = Duration::from_secs(120);
 
 impl CodexAppServerClient {
-    /// Run one Gloamy response through an ephemeral, restricted Codex thread.
+    /// Run one Owly response through an ephemeral, restricted Codex thread.
     pub async fn infer(
         &mut self,
         model: &str,

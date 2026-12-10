@@ -233,7 +233,7 @@ fn managed_chromedriver_path() -> anyhow::Result<PathBuf> {
         .map(|dirs| dirs.home_dir().to_path_buf())
         .context("Unable to resolve home directory for managed chromedriver path")?;
     Ok(home
-        .join(".gloamy")
+        .join(".owly")
         .join("bin")
         .join("chromedriver")
         .join(CHROMEDRIVER_FILENAME))
@@ -281,7 +281,7 @@ async fn install_managed_chromedriver() -> anyhow::Result<Option<PathBuf>> {
     }
 
     let temp_root =
-        std::env::temp_dir().join(format!("gloamy-chromedriver-{}", uuid::Uuid::new_v4()));
+        std::env::temp_dir().join(format!("owly-chromedriver-{}", uuid::Uuid::new_v4()));
     fs::create_dir_all(&temp_root).await.with_context(|| {
         format!(
             "Failed to create temporary directory {}",
@@ -686,7 +686,7 @@ async fn endpoint_reachable(addr: SocketAddr) -> bool {
 async fn sidecar_health_handler() -> Json<Value> {
     Json(json!({
         "ok": true,
-        "service": "gloamy-computer-use-sidecar",
+        "service": "owly-computer-use-sidecar",
     }))
 }
 
@@ -1061,7 +1061,7 @@ fn default_screenshot_path() -> String {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    format!("/tmp/gloamy-screen-{millis}.png")
+    format!("/tmp/owly-screen-{millis}.png")
 }
 
 fn map_mouse_button(raw: Option<&str>) -> &'static str {

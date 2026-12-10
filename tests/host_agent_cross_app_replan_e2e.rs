@@ -1,12 +1,12 @@
 //! End-to-end HostAgent tests for cross-app decomposition and proactive replanning.
 
 use async_trait::async_trait;
-use gloamy::agent::host::HostAgent;
-use gloamy::agent::worker::AppWorker;
-use gloamy::memory::NoneMemory;
-use gloamy::memory::episode::EpisodeManager;
-use gloamy::perception::traits::{PerceptionProvider, ScreenState, WidgetNode};
-use gloamy::tools::traits::ToolResult;
+use owly::agent::host::HostAgent;
+use owly::agent::worker::AppWorker;
+use owly::memory::NoneMemory;
+use owly::memory::episode::EpisodeManager;
+use owly::perception::traits::{PerceptionProvider, ScreenState, WidgetNode};
+use owly::tools::traits::ToolResult;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

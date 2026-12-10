@@ -73,7 +73,7 @@ Next steps (official WebArena flow):
 
 Notes:
 - Upstream recommends AgentLab/BrowserGym for newer experiments.
-- To benchmark Gloamy itself, a Gloamy-compatible WebArena agent adapter is required.
+- To benchmark Owly itself, a Owly-compatible WebArena agent adapter is required.
 EOF
 
 echo

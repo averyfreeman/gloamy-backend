@@ -74,7 +74,7 @@ pub async fn handle_openai_api_credential_put(
     }
 }
 
-/// DELETE /api/integrations/openai-api/credential — remove the key stored in Gloamy config.
+/// DELETE /api/integrations/openai-api/credential — remove the key stored in Owly config.
 pub async fn handle_openai_api_credential_delete(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,

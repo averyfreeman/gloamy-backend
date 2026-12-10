@@ -2,7 +2,7 @@
 
 ## Desktop preference
 
-- `keep_daemon_running: bool`: app-local persisted preference. Defaults to `false`. Does not modify Gloamy runtime configuration.
+- `keep_daemon_running: bool`: app-local persisted preference. Defaults to `false`. Does not modify Owly runtime configuration.
 
 ## Daemon control status
 

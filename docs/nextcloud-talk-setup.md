@@ -1,6 +1,6 @@
 # Nextcloud Talk Setup
 
-This guide covers native Nextcloud Talk integration for Gloamy.
+This guide covers native Nextcloud Talk integration for Owly.
 
 ## 1. What this integration does
 
@@ -10,7 +10,7 @@ This guide covers native Nextcloud Talk integration for Gloamy.
 
 ## 2. Configuration
 
-Add this section in `~/.gloamy/config.toml`:
+Add this section in `~/.owly/config.toml`:
 
 ```toml
 [channels_config.nextcloud_talk]
@@ -29,16 +29,16 @@ Field reference:
 
 Environment override:
 
-- `GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides `webhook_secret` when set.
+- `OWLY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides `webhook_secret` when set.
 
 ## 3. Gateway endpoint
 
 Run the daemon or gateway and expose the webhook endpoint:
 
 ```bash
-gloamy daemon
+owly daemon
 # or
-gloamy gateway --host 127.0.0.1 --port 3000
+owly gateway --host 127.0.0.1 --port 3000
 ```
 
 Configure your Nextcloud Talk bot webhook URL to:
@@ -47,7 +47,7 @@ Configure your Nextcloud Talk bot webhook URL to:
 
 ## 4. Signature verification contract
 
-When `webhook_secret` is configured, Gloamy verifies:
+When `webhook_secret` is configured, Owly verifies:
 
 - header `X-Nextcloud-Talk-Random`
 - header `X-Nextcloud-Talk-Signature`
@@ -60,15 +60,15 @@ If verification fails, the gateway returns `401 Unauthorized`.
 
 ## 5. Message routing behavior
 
-- Gloamy ignores bot-originated webhook events (`actorType = bots`).
-- Gloamy ignores non-message/system events.
+- Owly ignores bot-originated webhook events (`actorType = bots`).
+- Owly ignores non-message/system events.
 - Reply routing uses the Talk room token from the webhook payload.
 
 ## 6. Quick validation checklist
 
 1. Set `allowed_users = ["*"]` for first-time validation.
 2. Send a test message in the target Talk room.
-3. Confirm Gloamy receives and replies in the same room.
+3. Confirm Owly receives and replies in the same room.
 4. Tighten `allowed_users` to explicit actor IDs.
 
 ## 7. Troubleshooting

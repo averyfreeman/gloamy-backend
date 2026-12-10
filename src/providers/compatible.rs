@@ -1109,7 +1109,7 @@ impl Provider for OpenAiCompatibleProvider {
     ) -> anyhow::Result<String> {
         let credential = self.credential.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "{} API key not set. Run `gloamy onboard` or set the appropriate env var.",
+                "{} API key not set. Run `owly onboard` or set the appropriate env var.",
                 self.name
             )
         })?;
@@ -1238,7 +1238,7 @@ impl Provider for OpenAiCompatibleProvider {
     ) -> anyhow::Result<String> {
         let credential = self.credential.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "{} API key not set. Run `gloamy onboard` or set the appropriate env var.",
+                "{} API key not set. Run `owly onboard` or set the appropriate env var.",
                 self.name
             )
         })?;
@@ -1348,7 +1348,7 @@ impl Provider for OpenAiCompatibleProvider {
     ) -> anyhow::Result<ProviderChatResponse> {
         let credential = self.credential.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "{} API key not set. Run `gloamy onboard` or set the appropriate env var.",
+                "{} API key not set. Run `owly onboard` or set the appropriate env var.",
                 self.name
             )
         })?;
@@ -1460,7 +1460,7 @@ impl Provider for OpenAiCompatibleProvider {
     ) -> anyhow::Result<ProviderChatResponse> {
         let credential = self.credential.as_ref().ok_or_else(|| {
             anyhow::anyhow!(
-                "{} API key not set. Run `gloamy onboard` or set the appropriate env var.",
+                "{} API key not set. Run `owly onboard` or set the appropriate env var.",
                 self.name
             )
         })?;
@@ -1755,7 +1755,7 @@ mod tests {
             messages: vec![
                 Message {
                     role: "system".to_string(),
-                    content: MessageContent::Text("You are Gloamy".to_string()),
+                    content: MessageContent::Text("You are Owly".to_string()),
                 },
                 Message {
                     role: "user".to_string(),
@@ -2358,12 +2358,12 @@ mod tests {
             "https://example.com",
             Some("k"),
             AuthStyle::Bearer,
-            "gloamy-test/1.0",
+            "owly-test/1.0",
         );
         let caps = <OpenAiCompatibleProvider as Provider>::capabilities(&p);
         assert!(caps.native_tool_calling);
         assert!(!caps.vision);
-        assert_eq!(p.user_agent.as_deref(), Some("gloamy-test/1.0"));
+        assert_eq!(p.user_agent.as_deref(), Some("owly-test/1.0"));
     }
 
     #[test]
@@ -2373,13 +2373,13 @@ mod tests {
             "https://example.com",
             Some("k"),
             AuthStyle::Bearer,
-            "gloamy-test/vision",
+            "owly-test/vision",
             true,
         );
         let caps = <OpenAiCompatibleProvider as Provider>::capabilities(&p);
         assert!(caps.native_tool_calling);
         assert!(caps.vision);
-        assert_eq!(p.user_agent.as_deref(), Some("gloamy-test/vision"));
+        assert_eq!(p.user_agent.as_deref(), Some("owly-test/vision"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Mattermost Integration Guide
 
-Gloamy supports native integration with Mattermost via its REST API v4. This integration is ideal for self-hosted, private, or air-gapped environments where sovereign communication is a requirement.
+Owly supports native integration with Mattermost via its REST API v4. This integration is ideal for self-hosted, private, or air-gapped environments where sovereign communication is a requirement.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ Gloamy supports native integration with Mattermost via its REST API v4. This int
 2.  **Bot Account**:
     - Go to **Main Menu > Integrations > Bot Accounts**.
     - Click **Add Bot Account**.
-    - Set a username (e.g., `gloamy-bot`).
+    - Set a username (e.g., `owly-bot`).
     - Enable **post:all** and **channel:read** permissions (or appropriate scopes).
     - Save the **Access Token**.
 3.  **Channel ID**:
@@ -39,18 +39,18 @@ mention_only = true
 | `channel_id` | (Optional) The ID of the channel to listen to. Required for `listen` mode. |
 | `allowed_users` | (Optional) A list of Mattermost User IDs permitted to interact with the bot. Use `["*"]` to allow everyone. |
 | `thread_replies` | (Optional) Whether top-level user messages should be answered in a thread. Default: `true`. Existing thread replies always remain in-thread. |
-| `mention_only` | (Optional) When `true`, only messages that explicitly mention the bot username (for example `@gloamy-bot`) are processed. Default: `false`. |
+| `mention_only` | (Optional) When `true`, only messages that explicitly mention the bot username (for example `@owly-bot`) are processed. Default: `false`. |
 
 ## Threaded Conversations
 
-Gloamy supports Mattermost threads in both modes:
-- If a user sends a message in an existing thread, Gloamy always replies within that same thread.
+Owly supports Mattermost threads in both modes:
+- If a user sends a message in an existing thread, Owly always replies within that same thread.
 - If `thread_replies = true` (default), top-level messages are answered by threading on that post.
 - If `thread_replies = false`, top-level messages are answered at channel root level.
 
 ## Mention-Only Mode
 
-When `mention_only = true`, Gloamy applies an extra filter after `allowed_users` authorization:
+When `mention_only = true`, Owly applies an extra filter after `allowed_users` authorization:
 
 - Messages without an explicit bot mention are ignored.
 - Messages with `@bot_username` are processed.

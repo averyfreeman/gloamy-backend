@@ -719,7 +719,7 @@ mod tests {
 
     #[test]
     fn openai_api_key_status_requires_a_configured_credential() {
-        let _env = ["OPENAI_API_KEY", "GLOAMY_API_KEY", "API_KEY"]
+        let _env = ["OPENAI_API_KEY", "OWLY_API_KEY", "API_KEY"]
             .map(crate::environment::test::scoped_remove_var);
         let mut config = Config {
             default_provider: Some("openai".into()),

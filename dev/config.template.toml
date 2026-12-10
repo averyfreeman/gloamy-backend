@@ -1,6 +1,6 @@
 # Replace synthetic model IDs with IDs from provider discovery before using this template.
-workspace_dir = "/gloamy-data/workspace"
-config_path = "/gloamy-data/.gloamy/config.toml"
+workspace_dir = "/owly-data/workspace"
+config_path = "/owly-data/.owly/config.toml"
 # This is the Ollama Base URL, not a secret key
 api_key = "http://host.docker.internal:11434"
 default_provider = "ollama"

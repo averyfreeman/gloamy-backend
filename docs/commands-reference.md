@@ -1,6 +1,6 @@
-# Gloamy Commands Reference
+# Owly Commands Reference
 
-This reference is derived from the current CLI surface (`gloamy --help`).
+This reference is derived from the current CLI surface (`owly --help`).
 
 Last verified: **November 9, 2026**.
 
@@ -31,13 +31,13 @@ Last verified: **November 9, 2026**.
 
 ### `onboard`
 
-- `gloamy onboard`
-- `gloamy onboard --interactive`
-- `gloamy onboard --channels-only`
-- `gloamy onboard --force`
-- `gloamy onboard --api-key <KEY> --provider <ID> --memory <sqlite|lucid|markdown|none>`
-- `gloamy onboard --api-key <KEY> --provider <ID> --model <MODEL_ID> --memory <sqlite|lucid|markdown|none>`
-- `gloamy onboard --api-key <KEY> --provider <ID> --model <MODEL_ID> --memory <sqlite|lucid|markdown|none> --force`
+- `owly onboard`
+- `owly onboard --interactive`
+- `owly onboard --channels-only`
+- `owly onboard --force`
+- `owly onboard --api-key <KEY> --provider <ID> --memory <sqlite|lucid|markdown|none>`
+- `owly onboard --api-key <KEY> --provider <ID> --model <MODEL_ID> --memory <sqlite|lucid|markdown|none>`
+- `owly onboard --api-key <KEY> --provider <ID> --model <MODEL_ID> --memory <sqlite|lucid|markdown|none> --force`
 
 `onboard` safety behavior:
 
@@ -45,13 +45,13 @@ Last verified: **November 9, 2026**.
   - Full onboarding (overwrite `config.toml`)
   - Provider-only update (update provider/model/API key while preserving existing channels, tunnel, memory, hooks, and other settings)
 - In non-interactive environments, existing `config.toml` causes a safe refusal unless `--force` is passed.
-- Use `gloamy onboard --channels-only` when you only need to rotate channel tokens/allowlists.
+- Use `owly onboard --channels-only` when you only need to rotate channel tokens/allowlists.
 
 ### `agent`
 
-- `gloamy agent`
-- `gloamy agent -m "Hello"`
-- `gloamy agent --provider <ID> --model <MODEL> --temperature <0.0-2.0>`
+- `owly agent`
+- `owly agent -m "Hello"`
+- `owly agent --provider <ID> --model <MODEL> --temperature <0.0-2.0>`
 
 Tip:
 
@@ -72,14 +72,14 @@ Runtime notes:
 
 Authentication management for providers and services.
 
-- `gloamy auth login --provider <openai-codex|codex-app-server|gemini> [--profile <NAME>] [--device-code]`
-- `gloamy auth paste-redirect --provider <openai-codex|gemini> [--profile <NAME>]`
-- `gloamy auth paste-token --provider anthropic [--profile <NAME>] [--auth-kind <authorization|api-key>]`
-- `gloamy auth status`
-- `gloamy auth use <provider> <profile>`
-- `gloamy auth refresh [--provider <ID>]`
-- `gloamy auth logout [--provider <ID>]`
-- `gloamy auth list`
+- `owly auth login --provider <openai-codex|codex-app-server|gemini> [--profile <NAME>] [--device-code]`
+- `owly auth paste-redirect --provider <openai-codex|gemini> [--profile <NAME>]`
+- `owly auth paste-token --provider anthropic [--profile <NAME>] [--auth-kind <authorization|api-key>]`
+- `owly auth status`
+- `owly auth use <provider> <profile>`
+- `owly auth refresh [--provider <ID>]`
+- `owly auth logout [--provider <ID>]`
+- `owly auth list`
 
 **Commands:**
 
@@ -88,36 +88,36 @@ Authentication management for providers and services.
 | `auth login` | Start OAuth login for OpenAI Codex, Codex App Server, or Gemini, optionally using device-code mode |
 | `auth paste-redirect` | Finish OAuth by pasting a redirect URL or code when browser callback capture is not available |
 | `auth paste-token` | Store an Anthropic setup token or API key under a named profile |
-| `auth status` | Show Gloamy authentication profiles and Codex App Server account status |
+| `auth status` | Show Owly authentication profiles and Codex App Server account status |
 | `auth use <provider> <profile>` | Set active authentication profile for a provider |
 | `auth refresh` | Refresh authentication for OpenAI Codex, Codex App Server, or Gemini |
-| `auth logout` | Remove a Gloamy auth profile, or sign out from the Codex CLI account for Codex App Server |
-| `auth list` | List stored Gloamy auth profiles and Codex App Server account status |
+| `auth logout` | Remove a Owly auth profile, or sign out from the Codex CLI account for Codex App Server |
+| `auth list` | List stored Owly auth profiles and Codex App Server account status |
 
 **Examples:**
 
 ```bash
-gloamy auth login --provider openai-codex --device-code
-gloamy auth login --provider codex-app-server --device-code
-gloamy auth login --provider gemini --profile default
-gloamy auth paste-token --provider anthropic --profile default --auth-kind authorization
-gloamy auth status
-gloamy auth use --provider openai-codex --profile personal
-gloamy auth refresh --provider gemini --profile default
-gloamy auth logout --provider anthropic --profile default
+owly auth login --provider openai-codex --device-code
+owly auth login --provider codex-app-server --device-code
+owly auth login --provider gemini --profile default
+owly auth paste-token --provider anthropic --profile default --auth-kind authorization
+owly auth status
+owly auth use --provider openai-codex --profile personal
+owly auth refresh --provider gemini --profile default
+owly auth logout --provider anthropic --profile default
 ```
 
 Notes:
 
-- `openai-codex` and Gemini use OAuth-backed Gloamy profiles. `codex-app-server` delegates login and refresh to the local Codex CLI account and does not create a Gloamy profile.
+- `openai-codex` and Gemini use OAuth-backed Owly profiles. `codex-app-server` delegates login and refresh to the local Codex CLI account and does not create a Owly profile.
 - `auth logout --provider codex-app-server` signs out of the Codex CLI account used by other Codex CLI clients as well.
 - Anthropic token auth is stored as a token profile and does not use OAuth refresh.
-- `auth use` selects the active profile for providers with Gloamy-managed profiles; `codex-app-server` uses the Codex CLI's selected account.
+- `auth use` selects the active profile for providers with Owly-managed profiles; `codex-app-server` uses the Codex CLI's selected account.
 
 ### `gateway` / `daemon`
 
-- `gloamy gateway [--host <HOST>] [--port <PORT>]`
-- `gloamy daemon [--host <HOST>] [--port <PORT>]`
+- `owly gateway [--host <HOST>] [--port <PORT>]`
+- `owly daemon [--host <HOST>] [--port <PORT>]`
 
 Notes:
 
@@ -126,16 +126,16 @@ Notes:
 
 ### `estop`
 
-- `gloamy estop` (engage `kill-all`)
-- `gloamy estop --level network-kill`
-- `gloamy estop --level domain-block --domain "*.chase.com" [--domain "*.paypal.com"]`
-- `gloamy estop --level tool-freeze --tool shell [--tool browser]`
-- `gloamy estop status`
-- `gloamy estop resume`
-- `gloamy estop resume --network`
-- `gloamy estop resume --domain "*.chase.com"`
-- `gloamy estop resume --tool shell`
-- `gloamy estop resume --otp <123456>`
+- `owly estop` (engage `kill-all`)
+- `owly estop --level network-kill`
+- `owly estop --level domain-block --domain "*.chase.com" [--domain "*.paypal.com"]`
+- `owly estop --level tool-freeze --tool shell [--tool browser]`
+- `owly estop status`
+- `owly estop resume`
+- `owly estop resume --network`
+- `owly estop resume --domain "*.chase.com"`
+- `owly estop resume --tool shell`
+- `owly estop resume --otp <123456>`
 
 Notes:
 
@@ -145,13 +145,13 @@ Notes:
 
 ### `service`
 
-- `gloamy service install`
-- `gloamy service install --service-init <auto|systemd|openrc>`
-- `gloamy service start`
-- `gloamy service stop`
-- `gloamy service restart`
-- `gloamy service status`
-- `gloamy service uninstall`
+- `owly service install`
+- `owly service install --service-init <auto|systemd|openrc>`
+- `owly service start`
+- `owly service stop`
+- `owly service restart`
+- `owly service status`
+- `owly service uninstall`
 
 **Options:**
 
@@ -162,21 +162,21 @@ Notes:
 **Examples:**
 
 ```bash
-gloamy service --service-init systemd install   # Use systemd explicitly
-gloamy service --service-init openrc install    # Use OpenRC on a supported GNU/Linux host
+owly service --service-init systemd install   # Use systemd explicitly
+owly service --service-init openrc install    # Use OpenRC on a supported GNU/Linux host
 ```
 
 ### `cron`
 
-- `gloamy cron list`
-- `gloamy cron add <expr> [--tz <IANA_TZ>] <command>`
-- `gloamy cron add-at <rfc3339_timestamp> <command>`
-- `gloamy cron add-every <every_ms> <command>`
-- `gloamy cron once <delay> <command>`
-- `gloamy cron remove <id>`
-- `gloamy cron pause <id>`
-- `gloamy cron resume <id>`
-- `gloamy cron update <id> [--expr <new_expr>] [--command <new_cmd>] [--tz <new_tz>]`
+- `owly cron list`
+- `owly cron add <expr> [--tz <IANA_TZ>] <command>`
+- `owly cron add-at <rfc3339_timestamp> <command>`
+- `owly cron add-every <every_ms> <command>`
+- `owly cron once <delay> <command>`
+- `owly cron remove <id>`
+- `owly cron pause <id>`
+- `owly cron resume <id>`
+- `owly cron update <id> [--expr <new_expr>] [--command <new_cmd>] [--tz <new_tz>]`
 
 Notes:
 
@@ -186,18 +186,18 @@ Notes:
 
 ### `models`
 
-- `gloamy models refresh`
-- `gloamy models refresh --provider <ID>`
-- `gloamy models refresh --all`
-- `gloamy models refresh --force`
-- `gloamy models list --provider <ID>`
-- `gloamy models set <model_id>`
+- `owly models refresh`
+- `owly models refresh --provider <ID>`
+- `owly models refresh --all`
+- `owly models refresh --force`
+- `owly models list --provider <ID>`
+- `owly models set <model_id>`
 
 `models refresh` currently supports live catalog refresh for provider IDs: `openrouter`, `openai`, `codex-app-server`, `anthropic`, `groq`, `mistral`, `deepseek`, `xai`, `together-ai`, `gemini`, `ollama`, `llamacpp`, `sglang`, `vllm`, `astrai`, `venice`, `fireworks`, `cohere`, `moonshot`, `glm`, `zai`, `qwen`, and `nvidia`.
 
-`models list` shows eligible curated choices from the current catalog, the configured selection, and any separately cached provider-discovered IDs. Provider refresh is live discovery from that provider or endpoint and is stored in a separate cache. It does not edit the curated `model-catalog.toml`; ordinary catalog loading never contacts a model vendor. When `default_model` is unset, Gloamy selects an eligible recommended model from the local catalog for the configured provider. If none exists, refresh and list that provider, then set an exact returned ID with `gloamy models set <MODEL_ID>`, or provide one directly with `--model`.
+`models list` shows eligible curated choices from the current catalog, the configured selection, and any separately cached provider-discovered IDs. Provider refresh is live discovery from that provider or endpoint and is stored in a separate cache. It does not edit the curated `model-catalog.toml`; ordinary catalog loading never contacts a model vendor. When `default_model` is unset, Owly selects an eligible recommended model from the local catalog for the configured provider. If none exists, refresh and list that provider, then set an exact returned ID with `owly models set <MODEL_ID>`, or provide one directly with `--model`.
 
-For `codex-app-server`, refresh the locally installed Codex model catalog with `gloamy models refresh --force --provider codex-app-server`. The catalog contains the model IDs exposed by that Codex installation and account. Use `gloamy models list --provider codex-app-server` to inspect the cached IDs, then `gloamy models set <MODEL_ID>` to select one. `default` delegates model selection to Codex.
+For `codex-app-server`, refresh the locally installed Codex model catalog with `owly models refresh --force --provider codex-app-server`. The catalog contains the model IDs exposed by that Codex installation and account. Use `owly models list --provider codex-app-server` to inspect the cached IDs, then `owly models set <MODEL_ID>` to select one. `default` delegates model selection to Codex.
 
 **Options:**
 
@@ -206,16 +206,16 @@ For `codex-app-server`, refresh the locally installed Codex model catalog with `
 | `--all` | Refresh all providers that support live model discovery |
 | `--force` | Force refresh bypassing cache |
 
-`models set <model_id>` updates `default_model` in config and activates immediately. Configured model IDs are preserved exactly; Gloamy does not guess by suffix or capitalization.
+`models set <model_id>` updates `default_model` in config and activates immediately. Configured model IDs are preserved exactly; Owly does not guess by suffix or capitalization.
 
 The curated catalog is separate from provider discovery. New processes load `model-catalog.toml` from the active config directory when present, using the bundled catalog only when that file is absent. A present invalid file is an error. A running gateway can reload a validated replacement with authenticated `POST /api/models/catalog/reload`; failure keeps its last valid snapshot. See the [catalog schema and behavior](config-reference.md#curated-model-catalog) and [reload endpoint](gateway-api-reference.md#post-apimodelscatalogreload).
 
 ### `doctor`
 
-- `gloamy doctor`
-- `gloamy doctor models [--provider <ID>] [--use-cache]`
-- `gloamy doctor traces [--limit <N>] [--event <TYPE>] [--contains <TEXT>]`
-- `gloamy doctor traces --id <TRACE_ID>`
+- `owly doctor`
+- `owly doctor models [--provider <ID>] [--use-cache]`
+- `owly doctor traces [--limit <N>] [--event <TYPE>] [--contains <TEXT>]`
+- `owly doctor traces --id <TRACE_ID>`
 
 `doctor traces` reads runtime tool/model diagnostics from `observability.runtime_trace_path`.
 
@@ -237,10 +237,10 @@ The curated catalog is separate from provider discovery. New processes load `mod
 
 ### `channel`
 
-- `gloamy channel list`
-- `gloamy channel start`
-- `gloamy channel doctor`
-- `gloamy channel bind-telegram <IDENTITY>`
+- `owly channel list`
+- `owly channel start`
+- `owly channel doctor`
+- `owly channel bind-telegram <IDENTITY>`
 
 Runtime in-chat commands (Telegram/Discord while channel server is running):
 
@@ -261,14 +261,14 @@ Channel runtime also watches `config.toml` and hot-applies updates to:
 
 ### `integrations`
 
-- `gloamy integrations info <name>`
+- `owly integrations info <name>`
 
 ### `skills`
 
-- `gloamy skills list`
-- `gloamy skills audit <source_or_name>`
-- `gloamy skills install <source>`
-- `gloamy skills remove <name>`
+- `owly skills list`
+- `owly skills audit <source_or_name>`
+- `owly skills install <source>`
+- `owly skills remove <name>`
 
 `<source>` accepts git remotes (`https://...`, `http://...`, `ssh://...`, and `git@host:owner/repo.git`) or a local filesystem path.
 
@@ -282,15 +282,15 @@ Use `skills audit` to manually validate a candidate skill directory (or an insta
 
 Skill manifests (`SKILL.toml`) support `prompts` and `[[tools]]`; both are injected into the agent system prompt at runtime, so the model can follow skill instructions without manually reading skill files.
 
-At runtime, Gloamy merges skills from the configured workspace `skills/` directory and, when you launch it from a project/worktree that contains its own `skills/` directory, that project-local collection as well.
+At runtime, Owly merges skills from the configured workspace `skills/` directory and, when you launch it from a project/worktree that contains its own `skills/` directory, that project-local collection as well.
 
-Gloamy also ships built-in `docx`, `xlsx`, and `pptx` document skills. They are materialized under the user's Gloamy config directory on first run, appear in `gloamy skills list`, and can be audited by name with `gloamy skills audit docx` (or `xlsx` / `pptx`) without a separate install step.
+Owly also ships built-in `docx`, `xlsx`, and `pptx` document skills. They are materialized under the user's Owly config directory on first run, appear in `owly skills list`, and can be audited by name with `owly skills audit docx` (or `xlsx` / `pptx`) without a separate install step.
 
 ### `migrate`
 
-- `gloamy migrate openclaw [--source <path>] [--dry-run]`
+- `owly migrate openclaw [--source <path>] [--dry-run]`
 
-`migrate openclaw` imports memory from an OpenClaw workspace into the current Gloamy workspace.
+`migrate openclaw` imports memory from an OpenClaw workspace into the current Owly workspace.
 
 - Default source path: `~/.openclaw/workspace`
 - Imported sources: `memory/brain.db`, `MEMORY.md`, `memory/*.md`
@@ -302,17 +302,17 @@ This command does not migrate arbitrary workspace files and does not convert Ope
 
 ### `config`
 
-- `gloamy config schema`
+- `owly config schema`
 
 `config schema` prints a JSON Schema (draft 2020-12) for the full `config.toml` contract to stdout.
 
 ### `completions`
 
-- `gloamy completions bash`
-- `gloamy completions fish`
-- `gloamy completions zsh`
-- `gloamy completions powershell`
-- `gloamy completions elvish`
+- `owly completions bash`
+- `owly completions fish`
+- `owly completions zsh`
+- `owly completions powershell`
+- `owly completions elvish`
 
 `completions` is stdout-only by design so scripts can be sourced directly without log/warning contamination.
 
@@ -321,6 +321,6 @@ This command does not migrate arbitrary workspace files and does not convert Ope
 To verify docs against your current binary quickly:
 
 ```bash
-gloamy --help
-gloamy <command> --help
+owly --help
+owly <command> --help
 ```

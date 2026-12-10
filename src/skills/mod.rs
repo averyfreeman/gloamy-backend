@@ -12,11 +12,11 @@ pub(crate) mod profile;
 mod router;
 
 const OPEN_SKILLS_REPO_URL: &str = "https://github.com/besoeasy/open-skills";
-const OPEN_SKILLS_SYNC_MARKER: &str = ".gloamy-open-skills-sync";
+const OPEN_SKILLS_SYNC_MARKER: &str = ".owly-open-skills-sync";
 const OPEN_SKILLS_SYNC_INTERVAL_SECS: u64 = 60 * 60 * 24 * 7;
 const BUNDLED_SKILLS_DIR_NAME: &str = "bundled-skills";
 const BUNDLED_SKILLS_VERSION: &str = "1.0.0";
-const BUNDLED_SKILLS_AUTHOR: &str = "gloamy";
+const BUNDLED_SKILLS_AUTHOR: &str = "owly";
 
 #[derive(Clone, Copy)]
 struct BundledSkillAsset {
@@ -44,7 +44,7 @@ const BUNDLED_SKILL_ASSETS: &[BundledSkillAsset] = &[
 ];
 
 /// A skill is a user-defined or community-built capability.
-/// Skills can live in the configured Gloamy workspace or a project-local
+/// Skills can live in the configured Owly workspace or a project-local
 /// `skills/<name>/SKILL.md` directory discovered from the current working tree.
 /// They can include tool definitions, prompts, and automation scripts.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,7 +64,7 @@ pub struct Skill {
     pub location: Option<PathBuf>,
 }
 
-const INLINE_PROFILE_GUIDANCE: &str = "gloamy:inline-profile-guidance";
+const INLINE_PROFILE_GUIDANCE: &str = "owly:inline-profile-guidance";
 
 impl Skill {
     pub(crate) fn is_inline_profile_guidance(&self) -> bool {
@@ -470,7 +470,7 @@ fn open_skills_enabled_from_sources(
         }
         if !raw.trim().is_empty() {
             tracing::warn!(
-                "Ignoring invalid GLOAMY_OPEN_SKILLS_ENABLED (valid: 1|0|true|false|yes|no|on|off)"
+                "Ignoring invalid OWLY_OPEN_SKILLS_ENABLED (valid: 1|0|true|false|yes|no|on|off)"
             );
         }
     }
@@ -479,7 +479,7 @@ fn open_skills_enabled_from_sources(
 }
 
 fn open_skills_enabled(config_open_skills_enabled: Option<bool>) -> bool {
-    let env_override = crate::environment::var("GLOAMY_OPEN_SKILLS_ENABLED").ok();
+    let env_override = crate::environment::var("OWLY_OPEN_SKILLS_ENABLED").ok();
     open_skills_enabled_from_sources(config_open_skills_enabled, env_override.as_deref())
 }
 
@@ -507,7 +507,7 @@ fn resolve_open_skills_dir_from_sources(
 }
 
 fn resolve_open_skills_dir(config_open_skills_dir: Option<&str>) -> Option<PathBuf> {
-    let env_dir = crate::environment::var("GLOAMY_OPEN_SKILLS_DIR").ok();
+    let env_dir = crate::environment::var("OWLY_OPEN_SKILLS_DIR").ok();
     let home_dir = UserDirs::new().map(|dirs| dirs.home_dir().to_path_buf());
     resolve_open_skills_dir_from_sources(
         env_dir.as_deref(),
@@ -906,7 +906,7 @@ pub fn init_skills_dir(workspace_dir: &Path) -> Result<()> {
     if !readme.exists() {
         std::fs::write(
             &readme,
-            "# Gloamy Skills\n\n\
+            "# Owly Skills\n\n\
              Each subdirectory is a skill. Create a `SKILL.toml` or `SKILL.md` file inside.\n\n\
              ## SKILL.toml format\n\n\
              ```toml\n\
@@ -927,8 +927,8 @@ pub fn init_skills_dir(workspace_dir: &Path) -> Result<()> {
              The agent will read it and follow the instructions.\n\n\
              ## Installing community skills\n\n\
              ```bash\n\
-             gloamy skills install <source>\n\
-             gloamy skills list\n\
+             owly skills install <source>\n\
+             owly skills list\n\
              ```\n",
         )?;
     }
@@ -1141,12 +1141,12 @@ pub fn handle_command(command: crate::SkillCommands, config: &crate::config::Con
             if skills.is_empty() {
                 println!("No skills installed.");
                 println!();
-                println!("  Create one: mkdir -p ~/.gloamy/workspace/skills/my-skill");
+                println!("  Create one: mkdir -p ~/.owly/workspace/skills/my-skill");
                 println!(
-                    "              echo '# My Skill' > ~/.gloamy/workspace/skills/my-skill/SKILL.md"
+                    "              echo '# My Skill' > ~/.owly/workspace/skills/my-skill/SKILL.md"
                 );
                 println!();
-                println!("  Or install: gloamy skills install <source>");
+                println!("  Or install: owly skills install <source>");
             } else {
                 println!("Installed skills ({}):", skills.len());
                 println!();
@@ -1253,9 +1253,7 @@ pub fn handle_command(command: crate::SkillCommands, config: &crate::config::Con
             if let Some(bundled_dir) = ensure_bundled_skills_materialized(config) {
                 let bundled_skill_path = bundled_dir.join(&name);
                 if bundled_skill_path.exists() {
-                    anyhow::bail!(
-                        "Built-in skill '{name}' ships with Gloamy and cannot be removed."
-                    );
+                    anyhow::bail!("Built-in skill '{name}' ships with Owly and cannot be removed.");
                 }
             }
 
@@ -1758,16 +1756,16 @@ description = "Bare minimum"
 
     #[test]
     fn skills_dir_path() {
-        let base = std::path::Path::new("/home/user/.gloamy");
+        let base = std::path::Path::new("/home/user/.owly");
         let dir = skills_dir(base);
-        assert_eq!(dir, PathBuf::from("/home/user/.gloamy/skills"));
+        assert_eq!(dir, PathBuf::from("/home/user/.owly/skills"));
     }
 
     #[test]
     fn bundled_skills_dir_path_uses_config_parent() {
-        let config_path = Path::new("/home/user/.gloamy/config.toml");
+        let config_path = Path::new("/home/user/.owly/config.toml");
         let dir = bundled_skills_dir_from_config_path(config_path);
-        assert_eq!(dir, PathBuf::from("/home/user/.gloamy/bundled-skills"));
+        assert_eq!(dir, PathBuf::from("/home/user/.owly/bundled-skills"));
     }
 
     #[test]
@@ -1835,11 +1833,11 @@ description = "Bare minimum"
     #[test]
     fn load_skills_with_config_reads_open_skills_dir_without_network() {
         let _env_guard = open_skills_env_lock().lock().unwrap();
-        let _enabled_guard = EnvVarGuard::unset("GLOAMY_OPEN_SKILLS_ENABLED");
-        let _dir_guard = EnvVarGuard::unset("GLOAMY_OPEN_SKILLS_DIR");
+        let _enabled_guard = EnvVarGuard::unset("OWLY_OPEN_SKILLS_ENABLED");
+        let _dir_guard = EnvVarGuard::unset("OWLY_OPEN_SKILLS_DIR");
 
         let dir = tempfile::tempdir().unwrap();
-        let config_dir = dir.path().join(".gloamy");
+        let config_dir = dir.path().join(".owly");
         let workspace_dir = dir.path().join("workspace");
         fs::create_dir_all(&config_dir).unwrap();
         fs::create_dir_all(workspace_dir.join("skills")).unwrap();
@@ -1878,7 +1876,7 @@ description = "Bare minimum"
     #[test]
     fn load_skills_with_config_includes_bundled_document_skills() {
         let dir = tempfile::tempdir().unwrap();
-        let config_dir = dir.path().join(".gloamy");
+        let config_dir = dir.path().join(".owly");
         let workspace_dir = dir.path().join("workspace");
         fs::create_dir_all(&config_dir).unwrap();
         fs::create_dir_all(workspace_dir.join("skills")).unwrap();
@@ -1899,7 +1897,7 @@ description = "Bare minimum"
     #[test]
     fn workspace_skills_override_bundled_skills_by_name() {
         let dir = tempfile::tempdir().unwrap();
-        let config_dir = dir.path().join(".gloamy");
+        let config_dir = dir.path().join(".owly");
         let workspace_dir = dir.path().join("workspace");
         let override_dir = workspace_dir.join("skills/docx");
         fs::create_dir_all(&config_dir).unwrap();
@@ -1933,7 +1931,7 @@ version = "9.9.9"
     fn load_skills_with_runtime_context_includes_project_local_skills() {
         let _cwd_guard = current_dir_lock().lock().unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let config_dir = dir.path().join(".gloamy");
+        let config_dir = dir.path().join(".owly");
         let workspace_dir = dir.path().join("workspace");
         let project_dir = dir.path().join("project");
         let project_skill_dir = project_dir.join("skills/mac_use");

@@ -83,7 +83,7 @@ impl GitHubScout {
         );
         headers.insert(
             reqwest::header::USER_AGENT,
-            "Gloamy-SkillForge/0.1".parse().expect("valid header"),
+            "Owly-SkillForge/0.1".parse().expect("valid header"),
         );
         if let Some(ref t) = token {
             if let Ok(val) = format!("Bearer {t}").parse() {
@@ -100,7 +100,7 @@ impl GitHubScout {
 
         Self {
             client,
-            queries: vec!["gloamy skill".into(), "ai agent skill".into()],
+            queries: vec!["owly skill".into(), "ai agent skill".into()],
         }
     }
 

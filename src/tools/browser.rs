@@ -830,7 +830,7 @@ impl BrowserTool {
             },
             "metadata": {
                 "session_name": self.session_name,
-                "source": "gloamy.browser",
+                "source": "owly.browser",
                 "version": env!("CARGO_PKG_VERSION"),
             }
         });
@@ -934,7 +934,7 @@ impl BrowserTool {
             },
             "metadata": {
                 "session_name": self.session_name,
-                "source": "gloamy.browser",
+                "source": "owly.browser",
                 "version": env!("CARGO_PKG_VERSION"),
             }
         });

@@ -10,7 +10,7 @@ Use this with:
 
 ## Branching Model
 
-Gloamy uses a single default branch: `main`. All contributor PRs target `main` directly. There is no `dev` or promotion branch.
+Owly uses a single default branch: `main`. All contributor PRs target `main` directly. There is no `dev` or promotion branch.
 
 Current maintainers with PR approval authority: `theonlyhennygod` and `jordanthejet`.
 
@@ -84,7 +84,7 @@ Notes:
 
 ### 2) PR from fork -> `main`
 
-1. External contributor opens PR from `fork/<branch>` into `gloamy:main`.
+1. External contributor opens PR from `fork/<branch>` into `owly:main`.
 2. Immediately on `opened`:
    - `pull_request_target` workflows start with base-repo context and base-repo token:
      - `pr-intake-checks.yml`

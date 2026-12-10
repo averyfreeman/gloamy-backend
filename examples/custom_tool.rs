@@ -1,4 +1,4 @@
-//! Example: Implementing a custom Tool for Gloamy
+//! Example: Implementing a custom Tool for Owly
 //!
 //! This shows how to add a new tool the agent can use.
 //! Tools are the agent's hands — they let it interact with the world.

@@ -1,4 +1,4 @@
-# Gloamy Docs Summary (Unified TOC)
+# Owly Docs Summary (Unified TOC)
 
 This file is the canonical table of contents for the documentation system.
 
@@ -45,7 +45,7 @@ Last refreshed: **November 12, 2026**.
 
 - [operations/README.md](operations/README.md)
 - [operations-runbook.md](operations-runbook.md)
-- [Desktop app guide](https://github.com/search?q=gloamy-fork-desktop-ui&type=repositories)
+- [Desktop app guide](https://github.com/search?q=owly-fork-desktop-ui&type=repositories)
 - [docker-deployment.md](docker-deployment.md)
 - [release-process.md](release-process.md)
 - [troubleshooting.md](troubleshooting.md)

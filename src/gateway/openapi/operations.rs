@@ -287,7 +287,7 @@ pub(super) fn extend_document(document: &mut Value) {
             "configured": { "type": "boolean" },
             "source": { "type": "string", "enum": ["none", "config", "environment"] },
             "selected": { "type": "boolean", "description": "Whether OpenAI API-key authentication is the configured default provider" },
-            "stored": { "type": "boolean", "description": "Whether an OpenAI credential is stored in Gloamy configuration and can be removed here" },
+            "stored": { "type": "boolean", "description": "Whether an OpenAI credential is stored in Owly configuration and can be removed here" },
             "restart_required": { "type": "boolean" }
         }
     });
@@ -328,7 +328,7 @@ fn extend_openai_api_credential_operations(paths: &mut Value) {
     });
     paths[path]["delete"] = json!({
         "operationId": "deleteOpenAiApiCredential",
-        "summary": "Remove the OpenAI API key stored in Gloamy configuration",
+        "summary": "Remove the OpenAI API key stored in Owly configuration",
         "security": security(),
         "responses": {
             "200": json_response("Stored credential removed; environment credentials may remain", status),
@@ -405,7 +405,7 @@ fn extend_owner_operations(document: &mut Value) {
     components["securitySchemes"]["ownerBearerAuth"] = json!({
         "type": "http",
         "scheme": "bearer",
-        "description": "Short-lived host-owner settings token issued through local gloamyd control."
+        "description": "Short-lived host-owner settings token issued through local owlyd control."
     });
     components["schemas"]["OwnerCodeExchangeRequest"] = json!({
         "type": "object",

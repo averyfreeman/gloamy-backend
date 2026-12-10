@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This document analyzes what needs to be connected to implement **failure cause attribution** (Research Recommendation #2) in Gloamy's GUI verification system. The goal is to distinguish between:
+This document analyzes what needs to be connected to implement **failure cause attribution** (Research Recommendation #2) in Owly's GUI verification system. The goal is to distinguish between:
 
 - **Agent errors** (wrong action, bad reasoning, hallucination)
 - **Environment blocks** (login walls, CAPTCHAs, out-of-stock, network failures)

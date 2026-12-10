@@ -1,11 +1,11 @@
 [Unit]
-Description=Gloamy Headless AI Daemon (gloamyd)
+Description=Owly Headless AI Daemon (owlyd)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=%h/.cargo/bin/gloamyd daemon
+ExecStart=%h/.cargo/bin/owlyd daemon
 Restart=on-failure
 RestartSec=5
 Environment=RUST_LOG=info

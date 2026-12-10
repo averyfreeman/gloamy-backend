@@ -7,9 +7,9 @@ Use this document when you want the agent to switch proxy scope quickly and safe
 ## 0. Summary
 
 - **Purpose:** provide copy-ready agent tool calls for proxy scope management and rollback.
-- **Audience:** operators and maintainers running Gloamy in proxied networks.
+- **Audience:** operators and maintainers running Owly in proxied networks.
 - **Scope:** `proxy_config` actions, mode selection, verification flow, and troubleshooting.
-- **Non-goals:** generic network debugging outside Gloamy runtime behavior.
+- **Non-goals:** generic network debugging outside Owly runtime behavior.
 
 ---
 
@@ -17,15 +17,15 @@ Use this document when you want the agent to switch proxy scope quickly and safe
 
 Use this section for quick operational routing.
 
-### 1.1 Proxy only Gloamy internal traffic
+### 1.1 Proxy only Owly internal traffic
 
-1. Use scope `gloamy`.
+1. Use scope `owly`.
 2. Set `http_proxy`/`https_proxy` or `all_proxy`.
 3. Validate with `{"action":"get"}`.
 
 Go to:
 
-- [Section 4](#4-mode-a--proxy-only-for-gloamy-internals)
+- [Section 4](#4-mode-a--proxy-only-for-owly-internals)
 
 ### 1.2 Proxy only selected services
 
@@ -37,20 +37,20 @@ Go to:
 
 - [Section 5](#5-mode-b--proxy-only-for-specific-services)
 
-### 1.3 Apply a Gloamy-managed proxy overlay
+### 1.3 Apply a Owly-managed proxy overlay
 
 1. Use scope `environment`.
-2. Apply with `{"action":"apply_env"}`. This updates Gloamy's HTTP clients and the environment passed to child commands only when the proxy variables are allowed by the shell environment allowlist.
+2. Apply with `{"action":"apply_env"}`. This updates Owly's HTTP clients and the environment passed to child commands only when the proxy variables are allowed by the shell environment allowlist.
 3. Verify env snapshot via `{"action":"get"}`.
 
 Go to:
 
-- [Section 6](#6-mode-c--gloamy-wide-proxy-overlay)
+- [Section 6](#6-mode-c--owly-wide-proxy-overlay)
 
 ### 1.4 Emergency rollback
 
 1. Disable proxy.
-2. If needed, clear Gloamy's proxy overlay.
+2. If needed, clear Owly's proxy overlay.
 3. Re-check runtime and environment snapshots.
 
 Go to:
@@ -63,9 +63,9 @@ Go to:
 
 | Scope | Affects | Changes parent process env | Typical use |
 |---|---|---|---|
-| `gloamy` | Gloamy internal HTTP clients | No | Normal runtime proxying |
+| `owly` | Owly internal HTTP clients | No | Normal runtime proxying |
 | `services` | Only selected service keys/selectors | No | Fine-grained routing for specific providers/tools/channels |
-| `environment` | Gloamy HTTP clients + allowlisted child commands | No | Gloamy-wide proxying, including approved tools that need proxy variables |
+| `environment` | Owly HTTP clients + allowlisted child commands | No | Owly-wide proxying, including approved tools that need proxy variables |
 
 ---
 
@@ -88,20 +88,20 @@ Tool calls:
 
 ---
 
-## 4. Mode A — Proxy Only for Gloamy Internals
+## 4. Mode A — Proxy Only for Owly Internals
 
-Use when Gloamy provider/channel/tool HTTP traffic should use proxy, without exporting process-level proxy env vars.
+Use when Owly provider/channel/tool HTTP traffic should use proxy, without exporting process-level proxy env vars.
 
 Tool calls:
 
 ```json
-{"action":"set","enabled":true,"scope":"gloamy","http_proxy":"http://127.0.0.1:7890","https_proxy":"http://127.0.0.1:7890","no_proxy":["localhost","127.0.0.1"]}
+{"action":"set","enabled":true,"scope":"owly","http_proxy":"http://127.0.0.1:7890","https_proxy":"http://127.0.0.1:7890","no_proxy":["localhost","127.0.0.1"]}
 {"action":"get"}
 ```
 
 Expected behavior:
 
-- Runtime proxy is active for Gloamy HTTP clients.
+- Runtime proxy is active for Owly HTTP clients.
 - `HTTP_PROXY` / `HTTPS_PROXY` process env exports are not required.
 
 ---
@@ -131,9 +131,9 @@ Expected behavior:
 
 ---
 
-## 6. Mode C — Gloamy-wide Proxy Overlay
+## 6. Mode C — Owly-wide Proxy Overlay
 
-Use when Gloamy's HTTP clients and approved child commands should use the configured proxy. Gloamy keeps this in a managed overlay; the parent process environment is unchanged.
+Use when Owly's HTTP clients and approved child commands should use the configured proxy. Owly keeps this in a managed overlay; the parent process environment is unchanged.
 
 ### 6.1 Configure and apply environment scope
 
@@ -146,7 +146,7 @@ Use when Gloamy's HTTP clients and approved child commands should use the config
 Expected behavior:
 
 - Runtime proxy is active.
-- Gloamy's proxy overlay is active for Gloamy HTTP clients.
+- Owly's proxy overlay is active for Owly HTTP clients.
 - Approved child commands receive proxy variables only when the shell environment allowlist includes them.
 - The parent process environment is unchanged.
 
@@ -161,7 +161,7 @@ Expected behavior:
 {"action":"get"}
 ```
 
-### 7.2 Disable proxy and clear the Gloamy overlay
+### 7.2 Disable proxy and clear the Owly overlay
 
 ```json
 {"action":"disable","clear_env":true}
@@ -175,7 +175,7 @@ Expected behavior:
 {"action":"get"}
 ```
 
-`clear_env` clears Gloamy's overlay and disables the currently active environment-scope proxy for Gloamy clients. It does not remove or rewrite inherited process variables. Run `apply_env` to reapply the persisted environment-scope proxy.
+`clear_env` clears Owly's overlay and disables the currently active environment-scope proxy for Owly clients. It does not remove or rewrite inherited process variables. Run `apply_env` to reapply the persisted environment-scope proxy.
 
 ---
 

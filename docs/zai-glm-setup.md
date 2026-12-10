@@ -1,11 +1,11 @@
 # Z.AI GLM Setup
 
-Gloamy supports Z.AI's GLM models through OpenAI-compatible endpoints.
-This guide covers practical setup options that match current Gloamy provider behavior.
+Owly supports Z.AI's GLM models through OpenAI-compatible endpoints.
+This guide covers practical setup options that match current Owly provider behavior.
 
 ## Overview
 
-Gloamy supports these Z.AI aliases and endpoints out of the box:
+Owly supports these Z.AI aliases and endpoints out of the box:
 
 | Alias | Endpoint | Notes |
 |-------|----------|-------|
@@ -19,14 +19,14 @@ If you need a custom base URL, see `docs/custom-providers.md`.
 ### Quick Start
 
 ```bash
-gloamy onboard \
+owly onboard \
   --provider "zai" \
   --api-key "YOUR_ZAI_API_KEY"
 ```
 
 ### Manual Configuration
 
-Edit `~/.gloamy/config.toml`:
+Edit `~/.owly/config.toml`:
 
 ```toml
 api_key = "YOUR_ZAI_API_KEY"
@@ -35,15 +35,15 @@ default_model = "MODEL_ID_FROM_ZAI_DISCOVERY"
 default_temperature = 0.7
 ```
 
-The model value above is a placeholder. Model IDs and availability vary by account, endpoint, and region. Gloamy does not currently include a verified curated recommendation for this provider. With an API key configured, discover IDs and choose one exactly as returned:
+The model value above is a placeholder. Model IDs and availability vary by account, endpoint, and region. Owly does not currently include a verified curated recommendation for this provider. With an API key configured, discover IDs and choose one exactly as returned:
 
 ```bash
-gloamy models refresh --provider zai
-gloamy models list --provider zai
-gloamy models set MODEL_ID_FROM_ZAI_DISCOVERY
+owly models refresh --provider zai
+owly models list --provider zai
+owly models set MODEL_ID_FROM_ZAI_DISCOVERY
 ```
 
-Alternatively, pass the chosen ID to `gloamy onboard --provider zai --model <MODEL_ID>`. Gloamy preserves that explicit choice even when it is outside the curated catalog.
+Alternatively, pass the chosen ID to `owly onboard --provider zai --model <MODEL_ID>`. Owly preserves that explicit choice even when it is outside the curated catalog.
 
 ## Verify Setup
 
@@ -72,14 +72,14 @@ Expected response:
 }
 ```
 
-### Test with Gloamy CLI
+### Test with Owly CLI
 
 ```bash
 # Test agent directly
-echo "Hello" | gloamy agent
+echo "Hello" | owly agent
 
 # Check status
-gloamy status
+owly status
 ```
 
 ## Environment Variables
@@ -138,6 +138,6 @@ For the eight-month curated eligibility rule, exact catalog file schema, and mis
 
 ## Related Documentation
 
-- [Gloamy README](../README.md)
+- [Owly README](../README.md)
 - [Custom Provider Endpoints](./custom-providers.md)
 - [PR Workflow](./pr-workflow.md)

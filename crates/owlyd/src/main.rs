@@ -1,8 +1,8 @@
-//! Headless daemon entrypoint (`gloamyd`) for Gloamy.
+//! Headless daemon entrypoint (`owlyd`) for Owly.
 
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
-use gloamy::{
+use owly::{
     ChannelCommands, Config, CronCommands, ServiceCommands,
     config::provider_migration::{MigrationPlan, ProviderChoice},
     daemon::control::ControlRequest,
@@ -11,9 +11,9 @@ use gloamy::{
 use tracing_subscriber::{EnvFilter, fmt};
 
 #[derive(Parser, Debug)]
-#[command(name = "gloamyd")]
+#[command(name = "owlyd")]
 #[command(version)]
-#[command(about = "Gloamy headless daemon (gateway, channels, cron, and OS service manager).")]
+#[command(about = "Owly headless daemon (gateway, channels, cron, and OS service manager).")]
 struct DaemonCli {
     #[arg(long, global = true)]
     config_dir: Option<String>,
@@ -138,7 +138,7 @@ async fn main() -> Result<()> {
     if matches!(cli.command, DaemonCommands::Openapi) {
         println!(
             "{}",
-            serde_json::to_string_pretty(&gloamy::gateway::openapi::openapi_document())?
+            serde_json::to_string_pretty(&owly::gateway::openapi::openapi_document())?
         );
         return Ok(());
     }
@@ -160,7 +160,7 @@ async fn main() -> Result<()> {
         DaemonCommands::Gateway { host, port } => {
             let host = host.unwrap_or_else(|| config.gateway.host.clone());
             let port = port.unwrap_or(config.gateway.port);
-            gloamy::gateway::run_gateway(&host, port, config).await
+            owly::gateway::run_gateway(&host, port, config).await
         }
         DaemonCommands::Daemon {
             host,
@@ -171,9 +171,9 @@ async fn main() -> Result<()> {
             let host = host.unwrap_or_else(|| config.gateway.host.clone());
             let port = port.unwrap_or(config.gateway.port);
             if shared {
-                gloamy::daemon::shared::run(config, host, port).await
+                owly::daemon::shared::run(config, host, port).await
             } else {
-                gloamy::daemon::run(config, host, port, desktop_managed).await
+                owly::daemon::run(config, host, port, desktop_managed).await
             }
         }
         DaemonCommands::Invite { employee_id } => {
@@ -185,19 +185,17 @@ async fn main() -> Result<()> {
         DaemonCommands::OwnerCode => owner_code(&config).await,
         DaemonCommands::MigrateProvider { .. } => unreachable!("handled before config loading"),
         DaemonCommands::Channel { channel_command } => {
-            gloamy::channels::handle_command(channel_command, &config).await
+            owly::channels::handle_command(channel_command, &config).await
         }
-        DaemonCommands::Cron { cron_command } => {
-            gloamy::cron::handle_command(cron_command, &config)
-        }
+        DaemonCommands::Cron { cron_command } => owly::cron::handle_command(cron_command, &config),
         DaemonCommands::Service {
             service_init,
             service_command,
         } => {
             let init_sys = service_init.parse()?;
-            gloamy::service::handle_command(&service_command, &config, init_sys)
+            owly::service::handle_command(&service_command, &config, init_sys)
         }
-        DaemonCommands::Doctor => gloamy::doctor::run(&config),
+        DaemonCommands::Doctor => owly::doctor::run(&config),
         DaemonCommands::DesktopInfo => {
             let payload = serde_json::json!({
                 "gateway_host": config.gateway.host,
@@ -213,8 +211,8 @@ async fn main() -> Result<()> {
 fn validate_startup_provider(config: &Config) -> Result<()> {
     let provider = config.default_provider.as_deref().unwrap_or("openai");
     anyhow::ensure!(
-        gloamy::config::provider_migration::is_supported_provider(provider),
-        "The configured default provider is outside this release's supported choices. The original config was not changed. Run `gloamyd migrate-provider --to openai` or `gloamyd migrate-provider --to openai-codex` to review a backed-up migration."
+        owly::config::provider_migration::is_supported_provider(provider),
+        "The configured default provider is outside this release's supported choices. The original config was not changed. Run `owlyd migrate-provider --to openai` or `owlyd migrate-provider --to openai-codex` to review a backed-up migration."
     );
     Ok(())
 }
@@ -265,7 +263,7 @@ async fn employee_control(config: &Config, request: ControlRequest) -> Result<()
         .config_path
         .parent()
         .context("missing shared gateway config directory")?;
-    let response = gloamy::daemon::control::request_shared(directory, request).await?;
+    let response = owly::daemon::control::request_shared(directory, request).await?;
     if !response.ok {
         anyhow::bail!(
             "{}",
@@ -286,7 +284,7 @@ async fn owner_code(config: &Config) -> Result<()> {
         .parent()
         .context("missing shared gateway config directory")?;
     let response =
-        gloamy::daemon::control::request_shared(directory, ControlRequest::IssueOwnerCode).await?;
+        owly::daemon::control::request_shared(directory, ControlRequest::IssueOwnerCode).await?;
     if !response.ok {
         anyhow::bail!(
             "{}",
@@ -300,7 +298,7 @@ async fn owner_code(config: &Config) -> Result<()> {
         .context("daemon did not return an owner code")?;
     let expires_at = response.expires_at.unwrap_or_else(|| "soon".to_owned());
     println!(
-        "Owner code: {code}\nExpires at: {expires_at}\nPaste this code into the Gloamy OpenAI settings screen."
+        "Owner code: {code}\nExpires at: {expires_at}\nPaste this code into the Owly OpenAI settings screen."
     );
     Ok(())
 }
@@ -311,7 +309,7 @@ mod tests {
 
     #[test]
     fn desktop_launcher_can_start_the_daemon_with_its_existing_arguments() {
-        let cli = DaemonCli::try_parse_from(["gloamyd", "daemon", "--desktop-managed"])
+        let cli = DaemonCli::try_parse_from(["owlyd", "daemon", "--desktop-managed"])
             .expect("the packaged desktop launcher uses --desktop-managed");
         assert!(matches!(
             cli.command,
@@ -326,15 +324,14 @@ mod tests {
 
     #[test]
     fn host_owner_code_command_is_available_for_shared_settings() {
-        let cli = DaemonCli::try_parse_from(["gloamyd", "owner-code"]).unwrap();
+        let cli = DaemonCli::try_parse_from(["owlyd", "owner-code"]).unwrap();
         assert!(matches!(cli.command, DaemonCommands::OwnerCode));
     }
 
     #[test]
     fn provider_migration_command_requires_a_supported_target() {
-        let cli =
-            DaemonCli::try_parse_from(["gloamyd", "migrate-provider", "--to", "openai-codex"])
-                .unwrap();
+        let cli = DaemonCli::try_parse_from(["owlyd", "migrate-provider", "--to", "openai-codex"])
+            .unwrap();
         assert!(matches!(
             cli.command,
             DaemonCommands::MigrateProvider {
@@ -343,8 +340,7 @@ mod tests {
             }
         ));
         assert!(
-            DaemonCli::try_parse_from(["gloamyd", "migrate-provider", "--to", "anthropic"])
-                .is_err()
+            DaemonCli::try_parse_from(["owlyd", "migrate-provider", "--to", "anthropic"]).is_err()
         );
     }
 

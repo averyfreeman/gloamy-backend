@@ -1,6 +1,6 @@
 # Channels Reference
 
-This document is the canonical reference for channel configuration in Gloamy.
+This document is the canonical reference for channel configuration in Owly.
 
 For encrypted Matrix rooms, also read the dedicated runbook:
 - [Matrix E2EE Guide](./matrix-e2ee-guide.md)
@@ -22,13 +22,13 @@ This is the most common symptom (same class as issue #499). Check these in order
 3. **Token/account mismatch**: token is valid but belongs to another Matrix account.
 4. **E2EE device identity gap**: `whoami` does not return `device_id` and config does not provide one.
 5. **Key sharing/trust gap**: room keys were not shared to the bot device, so encrypted events cannot be decrypted.
-6. **Stale runtime state**: config changed but `gloamy daemon` was not restarted.
+6. **Stale runtime state**: config changed but `owly daemon` was not restarted.
 
 ---
 
 ## 1. Configuration Namespace
 
-All channel settings live under `channels_config` in `~/.gloamy/config.toml`.
+All channel settings live under `channels_config` in `~/.owly/config.toml`.
 
 ```toml
 [channels_config]
@@ -39,7 +39,7 @@ Each channel is enabled by creating its sub-table (for example, `[channels_confi
 
 ## In-Chat Runtime Model Switching (Telegram / Discord)
 
-When running `gloamy channel start` (or daemon mode), Telegram and Discord now support sender-scoped runtime switching:
+When running `owly channel start` (or daemon mode), Telegram and Discord now support sender-scoped runtime switching:
 
 - `/models` — show available providers and current selection
 - `/models <provider>` — switch provider for the current sender session
@@ -51,12 +51,12 @@ Notes:
 
 - Switching provider or model clears only that sender's in-memory conversation history to avoid cross-model context contamination.
 - `/new` clears the sender's conversation history without changing provider or model selection.
-- Model cache previews come from `gloamy models refresh --provider <ID>`.
+- Model cache previews come from `owly models refresh --provider <ID>`.
 - These are runtime chat commands, not CLI subcommands.
 
 ## Inbound Image Marker Protocol
 
-Gloamy supports multimodal input through inline message markers:
+Owly supports multimodal input through inline message markers:
 
 - Syntax: ``[IMAGE:<source>]``
 - `<source>` can be:
@@ -88,7 +88,7 @@ cargo check --features channel-matrix
 cargo check --features channel-lark
 ```
 
-If `[channels_config.matrix]`, `[channels_config.lark]`, or `[channels_config.feishu]` is present but the corresponding feature is not compiled in, `gloamy channel list`, `gloamy channel doctor`, and `gloamy channel start` will report that the channel is intentionally skipped for this build.
+If `[channels_config.matrix]`, `[channels_config.lark]`, or `[channels_config.feishu]` is present but the corresponding feature is not compiled in, `owly channel list`, `owly channel doctor`, and `owly channel start` will report that the channel is intentionally skipped for this build.
 
 ---
 
@@ -166,7 +166,7 @@ Telegram notes:
 - `interrupt_on_new_message = true` preserves interrupted user turns in conversation history, then restarts generation on the newest message.
 - Interruption scope is strict: same sender in the same chat. Messages from different chats are processed independently.
 - When `transcription.enabled = true`, Telegram voice messages are transcribed before they enter the agent loop.
-- Transcription, text-to-speech, and embedding model IDs are explicit configuration. Gloamy does not choose an unverified built-in default; configure the exact ID exposed by the endpoint before enabling each feature.
+- Transcription, text-to-speech, and embedding model IDs are explicit configuration. Owly does not choose an unverified built-in default; configure the exact ID exposed by the endpoint before enabling each feature.
 - When `tts.enabled = true`, Telegram can send synthesized voice replies through `sendVoice`.
 - `tts.voice_reply_mode = "voice_only"` suppresses the text reply for inbound voice messages and sends only the synthesized voice note.
 - `tts.voice_reply_mode = "voice_plus_text"` keeps the normal text reply and adds a synthesized voice note after it.
@@ -213,7 +213,7 @@ allowed_users = ["*"]
 [channels_config.matrix]
 homeserver = "https://matrix.example.com"
 access_token = "syt_..."
-user_id = "@gloamy:matrix.example.com"   # optional, recommended for E2EE
+user_id = "@owly:matrix.example.com"   # optional, recommended for E2EE
 device_id = "DEVICEID123"                  # optional, recommended for E2EE
 room_id = "!room:matrix.example.com"       # or room alias (#ops:matrix.example.com)
 allowed_users = ["*"]
@@ -235,7 +235,7 @@ ignore_stories = true
 
 ### 4.7 WhatsApp
 
-Gloamy supports two WhatsApp backends:
+Owly supports two WhatsApp backends:
 
 - **Cloud API mode** (`phone_number_id` + `access_token` + `verify_token`)
 - **WhatsApp Web mode** (`session_path`, requires build flag `--features whatsapp-web`)
@@ -255,7 +255,7 @@ WhatsApp Web mode:
 
 ```toml
 [channels_config.whatsapp]
-session_path = "~/.gloamy/state/whatsapp-web/session.db"
+session_path = "~/.owly/state/whatsapp-web/session.db"
 pair_phone = "15551234567"         # optional; omit to use QR flow
 pair_code = ""                     # optional custom pair code
 allowed_numbers = ["*"]
@@ -302,9 +302,9 @@ allowed_senders = ["*"]
 [channels_config.irc]
 server = "irc.libera.chat"
 port = 6697
-nickname = "gloamy-bot"
-username = "gloamy"              # optional
-channels = ["#gloamy"]
+nickname = "owly-bot"
+username = "owly"              # optional
+channels = ["#owly"]
 allowed_users = ["*"]
 server_password = ""                # optional
 nickserv_password = ""              # optional
@@ -362,7 +362,7 @@ via the `SecretStore` when `secrets.encrypt = true` (the default).
 Interactive onboarding support:
 
 ```bash
-gloamy onboard --interactive
+owly onboard --interactive
 ```
 
 The wizard now includes dedicated **Lark** and **Feishu** steps with:
@@ -410,7 +410,7 @@ Notes:
 - Inbound webhook endpoint: `POST /nextcloud-talk`.
 - Signature verification uses `X-Nextcloud-Talk-Random` and `X-Nextcloud-Talk-Signature`.
 - If `webhook_secret` is set, invalid signatures are rejected with `401`.
-- `GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides config secret.
+- `OWLY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides config secret.
 - See [nextcloud-talk-setup.md](./nextcloud-talk-setup.md) for a full runbook.
 
 ### Retired adapters
@@ -436,7 +436,7 @@ allowed_agents = ["*"]
 
 Notes:
 
-- **Internal channel** for inter-agent communication within a Gloamy deployment.
+- **Internal channel** for inter-agent communication within a Owly deployment.
 - Enables agent-to-agent messaging for coordination and delegation.
 - Used for multi-agent workflows where one agent needs to message another.
 - Webhook endpoint: `POST /clawdtalk`.
@@ -450,8 +450,8 @@ Notes:
 2. Run:
 
 ```bash
-gloamy onboard --channels-only
-gloamy daemon
+owly onboard --channels-only
+owly daemon
 ```
 
 1. Send a message from an expected sender.
@@ -470,7 +470,7 @@ If a channel appears connected but does not respond:
 4. Confirm transport mode assumptions:
    - polling/websocket channels do not need public inbound HTTP
    - webhook channels do need reachable HTTPS callback
-5. Restart `gloamy daemon` after config changes.
+5. Restart `owly daemon` after config changes.
 
 For Matrix encrypted rooms specifically, use:
 - [Matrix E2EE Guide](./matrix-e2ee-guide.md)
@@ -484,13 +484,13 @@ Use this appendix for fast triage. Match log keywords first, then follow the tro
 ### 7.1 Recommended capture command
 
 ```bash
-RUST_LOG=info gloamy daemon 2>&1 | tee /tmp/gloamy.log
+RUST_LOG=info owly daemon 2>&1 | tee /tmp/owly.log
 ```
 
 Then filter channel/gateway events:
 
 ```bash
-rg -n "Matrix|Telegram|Discord|Slack|Mattermost|Signal|WhatsApp|Email|IRC|Lark|DingTalk|QQ|iMessage|Nostr|Webhook|Channel" /tmp/gloamy.log
+rg -n "Matrix|Telegram|Discord|Slack|Mattermost|Signal|WhatsApp|Email|IRC|Lark|DingTalk|QQ|iMessage|Nostr|Webhook|Channel" /tmp/owly.log
 ```
 
 ### 7.2 Keyword table

@@ -47,18 +47,18 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact: gloamy
+            artifact: owly
             ext: tar.gz
           - os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
-            artifact: gloamy
+            artifact: owly
             ext: tar.gz
             cross_compiler: gcc-aarch64-linux-gnu
             linker_env: CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER
             linker: aarch64-linux-gnu-gcc
           - os: macos-15-intel
             target: aarch64-apple-darwin
-            artifact: gloamy
+            artifact: owly
             ext: tar.gz
     steps:
       - uses: actions/checkout@v4
@@ -85,12 +85,12 @@ jobs:
       - name: Package release artifact
         run: |
           cd target/${{ matrix.target }}/release
-          tar czf ../../../gloamy-${{ matrix.target }}.${{ matrix.ext }} ${{ matrix.artifact }}
+          tar czf ../../../owly-${{ matrix.target }}.${{ matrix.ext }} ${{ matrix.artifact }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: gloamy-${{ matrix.target }}
-          path: gloamy-${{ matrix.target }}.${{ matrix.ext }}
+          name: owly-${{ matrix.target }}
+          path: owly-${{ matrix.target }}.${{ matrix.ext }}
           retention-days: 7
 
   publish:

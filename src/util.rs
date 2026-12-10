@@ -1,4 +1,4 @@
-//! Utility functions for `Gloamy`.
+//! Utility functions for `Owly`.
 //!
 //! This module contains reusable helper functions used across the codebase.
 
@@ -40,7 +40,7 @@ pub(crate) fn floor_char_boundary(text: &str, index: usize) -> usize {
 ///
 /// # Examples
 /// ```ignore
-/// use gloamy::util::truncate_with_ellipsis;
+/// use owly::util::truncate_with_ellipsis;
 ///
 /// // ASCII string - no truncation needed
 /// assert_eq!(truncate_with_ellipsis("hello", 10), "hello");

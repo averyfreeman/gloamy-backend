@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.gloamy.daemon</string>
+    <string>com.owly.daemon</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/usr/local/bin/gloamyd</string>
+        <string>/usr/local/bin/owlyd</string>
         <string>daemon</string>
     </array>
     <key>RunAtLoad</key>
@@ -14,8 +14,8 @@
     <key>KeepAlive</key>
     <true/>
     <key>StandardOutPath</key>
-    <string>/tmp/gloamyd.out.log</string>
+    <string>/tmp/owlyd.out.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/gloamyd.err.log</string>
+    <string>/tmp/owlyd.err.log</string>
 </dict>
 </plist>

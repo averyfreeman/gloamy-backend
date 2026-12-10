@@ -1,6 +1,6 @@
 # Custom Provider Configuration
 
-Gloamy supports custom API endpoints for both OpenAI-compatible and Anthropic-compatible providers.
+Owly supports custom API endpoints for both OpenAI-compatible and Anthropic-compatible providers.
 
 ## Provider Types
 
@@ -28,7 +28,7 @@ default_model = "your-model-name"
 
 ### Config File
 
-Edit `~/.gloamy/config.toml`:
+Edit `~/.owly/config.toml`:
 
 ```toml
 api_key = "your-api-key"
@@ -42,13 +42,13 @@ For `custom:` and `anthropic-custom:` providers, use the generic key env vars:
 
 ```bash
 export API_KEY="your-api-key"
-# or: export GLOAMY_API_KEY="your-api-key"
-gloamy agent
+# or: export OWLY_API_KEY="your-api-key"
+owly agent
 ```
 
 ## llama.cpp Server (Recommended Local Setup)
 
-Gloamy includes a first-class local provider for `llama-server`:
+Owly includes a first-class local provider for `llama-server`:
 
 - Provider ID: `llamacpp` (alias: `llama.cpp`)
 - Default endpoint: `http://localhost:8080/v1`
@@ -60,7 +60,7 @@ Start a local server with a model file or repository available on the host:
 llama-server -m /path/to/model.gguf --host 127.0.0.1 --port 8033
 ```
 
-Then configure Gloamy:
+Then configure Owly:
 
 ```toml
 default_provider = "llamacpp"
@@ -72,17 +72,17 @@ default_temperature = 0.7
 Quick validation:
 
 ```bash
-gloamy models refresh --provider llamacpp
-gloamy agent -m "hello"
+owly models refresh --provider llamacpp
+owly agent -m "hello"
 ```
 
-You do not need to export `GLOAMY_API_KEY=dummy` for this flow.
+You do not need to export `OWLY_API_KEY=dummy` for this flow.
 
 Replace the model path with a file you have installed. Query the local endpoint's `/v1/models` response and set `default_model` to its exact ID; model discovery does not add entries to the curated catalog.
 
 ## SGLang Server
 
-Gloamy includes a first-class local provider for [SGLang](https://github.com/sgl-project/sglang):
+Owly includes a first-class local provider for [SGLang](https://github.com/sgl-project/sglang):
 
 - Provider ID: `sglang`
 - Default endpoint: `http://localhost:30000/v1`
@@ -94,7 +94,7 @@ Start a local server (example):
 python -m sglang.launch_server --model-path /path/to/model-directory --port 30000
 ```
 
-Then configure Gloamy:
+Then configure Owly:
 
 ```toml
 default_provider = "sglang"
@@ -105,17 +105,17 @@ default_temperature = 0.7
 Quick validation:
 
 ```bash
-gloamy models refresh --provider sglang
-gloamy agent -m "hello"
+owly models refresh --provider sglang
+owly agent -m "hello"
 ```
 
-You do not need to export `GLOAMY_API_KEY=dummy` for this flow.
+You do not need to export `OWLY_API_KEY=dummy` for this flow.
 
 Use the exact model ID returned by the configured SGLang endpoint. Replace the example model path with a model directory installed on the host.
 
 ## vLLM Server
 
-Gloamy includes a first-class local provider for [vLLM](https://docs.vllm.ai/):
+Owly includes a first-class local provider for [vLLM](https://docs.vllm.ai/):
 
 - Provider ID: `vllm`
 - Default endpoint: `http://localhost:8000/v1`
@@ -127,7 +127,7 @@ Start a local server (example):
 vllm serve /path/to/model-directory
 ```
 
-Then configure Gloamy:
+Then configure Owly:
 
 ```toml
 default_provider = "vllm"
@@ -140,11 +140,11 @@ Use the exact ID exposed by the local vLLM `/v1/models` endpoint.
 Quick validation:
 
 ```bash
-gloamy models refresh --provider vllm
-gloamy agent -m "hello"
+owly models refresh --provider vllm
+owly agent -m "hello"
 ```
 
-You do not need to export `GLOAMY_API_KEY=dummy` for this flow.
+You do not need to export `OWLY_API_KEY=dummy` for this flow.
 
 ## Testing Configuration
 
@@ -152,10 +152,10 @@ Verify your custom endpoint:
 
 ```bash
 # Interactive mode
-gloamy agent
+owly agent
 
 # Single message test
-gloamy agent -m "test message"
+owly agent -m "test message"
 ```
 
 ## Troubleshooting

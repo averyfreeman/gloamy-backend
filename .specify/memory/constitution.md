@@ -1,8 +1,8 @@
-# Gloamy Constitution
+# Owly Constitution
 
 ## Project Identity
 
-Gloamy is a Rust-first autonomous agent runtime for CLI use, model providers, communication channels, tools, memory, gateways, and service workflows. The Web UI and Tauri desktop client are maintained in the standalone `gloamy-fork-ui` and `gloamy-fork-desktop-ui` repositories.
+Owly is a Rust-first autonomous agent runtime for CLI use, model providers, communication channels, tools, memory, gateways, and service workflows. The Web UI and Tauri desktop client are maintained in the standalone `owly-fork-ui` and `owly-fork-desktop-ui` repositories.
 
 ## Core Principles
 
@@ -29,7 +29,7 @@ The supported generic host architectures are exactly `linux-amd64`, `linux-arm64
 ## Code Boundaries
 
 - `src/` contains the Rust application, configuration, providers, channels, tools, gateway, memory, security, runtime, and CLI modules.
-- Web UI and Tauri desktop client source lives in the standalone `gloamy-fork-ui` and `gloamy-fork-desktop-ui` repositories.
+- Web UI and Tauri desktop client source lives in the standalone `owly-fork-ui` and `owly-fork-desktop-ui` repositories.
 - `docs/` contains user, operations, architecture, and contributor documentation.
 - `scripts/` contains repository maintenance, install, and CI helper scripts.
 - `.github/workflows/` contains CI and release automation; its supported target matrix MUST match this constitution.

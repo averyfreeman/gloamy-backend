@@ -128,19 +128,19 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --release --locked --target "$TARGET" \
-            -p gloamy -p gloamyd -p gloamy-cli --features gloamy/whatsapp-web
+            -p owly -p owlyd -p owly-cli --features owly/whatsapp-web
           bin_dir="target/$TARGET/release"
-          for bin in gloamy gloamyd gloamy-cli; do
+          for bin in owly owlyd owly-cli; do
             version=$("$bin_dir/$bin" --version)
             [[ "${version##* }" == "$RELEASE_VERSION" ]]
           done
-          "$bin_dir/gloamyd" openapi | python3 -c 'import json, sys; assert json.load(sys.stdin) == json.load(open("docs/openapi.json"))'
-          tar -czf "gloamy-$TARGET.tar.gz" -C "$bin_dir" gloamy gloamyd gloamy-cli
+          "$bin_dir/owlyd" openapi | python3 -c 'import json, sys; assert json.load(sys.stdin) == json.load(open("docs/openapi.json"))'
+          tar -czf "owly-$TARGET.tar.gz" -C "$bin_dir" owly owlyd owly-cli
 
       - uses: actions/upload-artifact@v4
         with:
-          name: gloamy-${{ matrix.target }}
-          path: gloamy-${{ matrix.target }}.tar.gz
+          name: owly-${{ matrix.target }}
+          path: owly-${{ matrix.target }}.tar.gz
           retention-days: 14
 
   publish:
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-          pattern: gloamy-*
+          pattern: owly-*
           merge-multiple: true
 
       - name: Verify archives and publish stable release
@@ -167,9 +167,9 @@ jobs:
           set -euo pipefail
           cd artifacts
           archives=(
-            gloamy-aarch64-apple-darwin.tar.gz
-            gloamy-aarch64-unknown-linux-gnu.tar.gz
-            gloamy-x86_64-unknown-linux-gnu.tar.gz
+            owly-aarch64-apple-darwin.tar.gz
+            owly-aarch64-unknown-linux-gnu.tar.gz
+            owly-x86_64-unknown-linux-gnu.tar.gz
           )
           sha256sum "${archives[@]}" > SHA256SUMS
           flags=(--target "$SOURCE_SHA")

@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn default_runtime_experts_register_runtime_context_expert() {
-        let experts = default_runtime_experts(PathBuf::from("/tmp/gloamy_grounding_test"));
+        let experts = default_runtime_experts(PathBuf::from("/tmp/owly_grounding_test"));
         let names: Vec<String> = experts
             .iter()
             .map(|expert| expert.name().to_string())

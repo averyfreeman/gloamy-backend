@@ -12,7 +12,7 @@
 //! Run manually: `cargo test provider_vision -- --ignored --nocapture`
 
 use anyhow::Result;
-use gloamy::providers::{ChatMessage, ChatRequest, ProviderRuntimeOptions};
+use owly::providers::{ChatMessage, ChatRequest, ProviderRuntimeOptions};
 
 /// Tests that provider supports vision input.
 ///
@@ -26,7 +26,7 @@ use gloamy::providers::{ChatMessage, ChatRequest, ProviderRuntimeOptions};
 async fn provider_vision_support() -> Result<()> {
     // Use Gemini provider (OpenAI Codex is rate-limited until 21 Feb)
     println!("Creating Gemini provider...");
-    let provider = gloamy::providers::create_provider("gemini", None)?;
+    let provider = owly::providers::create_provider("gemini", None)?;
     let provider_name = "gemini";
     let model = "synthetic-model-023";
 
@@ -148,12 +148,12 @@ async fn openai_codex_second_vision_support() -> Result<()> {
     let opts = ProviderRuntimeOptions {
         auth_profile_override: Some("second".to_string()),
         provider_api_url: None,
-        gloamy_dir: None,
+        owly_dir: None,
         secrets_encrypt: false,
         reasoning_enabled: None,
     };
 
-    let provider = gloamy::providers::create_provider_with_options("openai-codex", None, &opts)?;
+    let provider = owly::providers::create_provider_with_options("openai-codex", None, &opts)?;
     let provider_name = "openai-codex:second";
     let model = "synthetic-model-039";
 

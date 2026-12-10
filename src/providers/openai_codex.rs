@@ -10,9 +10,9 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 const DEFAULT_CODEX_RESPONSES_URL: &str = "https://chatgpt.com/backend-api/codex/responses";
-const CODEX_RESPONSES_URL_ENV: &str = "GLOAMY_CODEX_RESPONSES_URL";
-const CODEX_BASE_URL_ENV: &str = "GLOAMY_CODEX_BASE_URL";
-const DEFAULT_CODEX_INSTRUCTIONS: &str = "You are Gloamy, a concise and helpful coding assistant.";
+const CODEX_RESPONSES_URL_ENV: &str = "OWLY_CODEX_RESPONSES_URL";
+const CODEX_BASE_URL_ENV: &str = "OWLY_CODEX_BASE_URL";
+const DEFAULT_CODEX_INSTRUCTIONS: &str = "You are Owly, a concise and helpful coding assistant.";
 
 pub struct OpenAiCodexProvider {
     auth: AuthService,
@@ -90,10 +90,7 @@ impl OpenAiCodexProvider {
         options: &ProviderRuntimeOptions,
         gateway_api_key: Option<&str>,
     ) -> anyhow::Result<Self> {
-        let state_dir = options
-            .gloamy_dir
-            .clone()
-            .unwrap_or_else(default_gloamy_dir);
+        let state_dir = options.owly_dir.clone().unwrap_or_else(default_owly_dir);
         let auth = AuthService::new(&state_dir, options.secrets_encrypt);
         let responses_url = resolve_responses_url(options)?;
 
@@ -120,10 +117,10 @@ impl OpenAiCodexProvider {
     }
 }
 
-fn default_gloamy_dir() -> PathBuf {
+fn default_owly_dir() -> PathBuf {
     directories::UserDirs::new().map_or_else(
-        || PathBuf::from(".gloamy"),
-        |dirs| dirs.home_dir().join(".gloamy"),
+        || PathBuf::from(".owly"),
+        |dirs| dirs.home_dir().join(".owly"),
     )
 }
 
@@ -312,7 +309,7 @@ fn clamp_reasoning_effort(model: &str, effort: &str) -> String {
 }
 
 fn resolve_reasoning_effort(model_id: &str) -> String {
-    let raw = crate::environment::var("GLOAMY_CODEX_REASONING_EFFORT")
+    let raw = crate::environment::var("OWLY_CODEX_REASONING_EFFORT")
         .ok()
         .and_then(|value| first_nonempty(Some(&value)))
         .unwrap_or_else(|| "xhigh".to_string())
@@ -554,7 +551,7 @@ impl OpenAiCodexProvider {
         } else {
             Some(oauth_access_token.ok_or_else(|| {
                 anyhow::anyhow!(
-                    "OpenAI Codex auth profile not found. Run `gloamy auth login openai-codex`."
+                    "OpenAI Codex auth profile not found. Run `owly auth login openai-codex`."
                 )
             })?)
         };
@@ -563,7 +560,7 @@ impl OpenAiCodexProvider {
         } else {
             Some(account_id.ok_or_else(|| {
                 anyhow::anyhow!(
-                    "OpenAI Codex account id not found in auth profile/token. Run `gloamy auth login openai-codex` again."
+                    "OpenAI Codex account id not found in auth profile/token. Run `owly auth login openai-codex` again."
                 )
             })?)
         };
@@ -730,7 +727,7 @@ mod tests {
 
     #[test]
     fn default_state_dir_is_non_empty() {
-        let path = default_gloamy_dir();
+        let path = default_owly_dir();
         assert!(!path.as_os_str().is_empty());
     }
 
@@ -1029,7 +1026,7 @@ data: [DONE]
     fn capabilities_includes_vision() {
         let options = ProviderRuntimeOptions {
             provider_api_url: None,
-            gloamy_dir: None,
+            owly_dir: None,
             secrets_encrypt: false,
             auth_profile_override: None,
             reasoning_enabled: None,

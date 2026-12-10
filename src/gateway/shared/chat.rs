@@ -160,7 +160,7 @@ pub(super) async fn send(
     } else {
         providers::openai_codex::OpenAiCodexProvider::new(
             &ProviderRuntimeOptions {
-                gloamy_dir: Some(crate::auth::state_dir_from_config(&config)),
+                owly_dir: Some(crate::auth::state_dir_from_config(&config)),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
                 ..ProviderRuntimeOptions::default()

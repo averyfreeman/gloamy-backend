@@ -381,7 +381,7 @@ mod tests {
     async fn new_does_not_panic_inside_tokio_runtime() {
         let outcome = std::panic::catch_unwind(|| {
             PostgresMemory::new(
-                "postgres://gloamy:password@127.0.0.1:1/gloamy",
+                "postgres://owly:password@127.0.0.1:1/owly",
                 "public",
                 "memories",
                 Some(1),

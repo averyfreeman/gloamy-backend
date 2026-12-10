@@ -1,20 +1,20 @@
 [workspace]
 members = [
     ".",
-    "crates/gloamy-protocol",
-    "crates/gloamyd",
-    "crates/gloamy-cli",
+    "crates/owly-protocol",
+    "crates/owlyd",
+    "crates/owly-cli",
 ]
 resolver = "2"
 
 [package]
-name = "gloamy"
+name = "owly"
 version = "0.4.0"
 edition = "2024"
 authors = ["iBz-04", "averyfreeman"]
 license = "MIT OR Apache-2.0"
 description = "Rust-first autonomous agent runtime for CLI, channels, and gateway workflows."
-repository = "https://github.com/averyfreeman/gloamy-backend"
+repository = "https://github.com/averyfreeman/owly-backend"
 readme = "README.md"
 keywords = ["agent-runtime", "llm", "automation", "cli", "gateway", "assistant"]
 categories = ["command-line-utilities", "network-programming", "asynchronous"]
@@ -153,7 +153,7 @@ http-body-util = "0.1"
 
 # OpenTelemetry — OTLP trace + metrics export.
 # Use the blocking HTTP exporter client to avoid Tokio-reactor panics in
-# OpenTelemetry background batch threads when Gloamy emits spans/metrics from
+# OpenTelemetry background batch threads when Owly emits spans/metrics from
 # non-Tokio contexts.
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "metrics"], optional = true }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "metrics"], optional = true }

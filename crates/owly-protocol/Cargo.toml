@@ -1,9 +1,9 @@
 [package]
-name = "gloamy-protocol"
+name = "owly-protocol"
 version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "Shared HTTP/WebSocket protocol DTOs and client config for gloamyd and gloamy-cli."
+description = "Shared HTTP/WebSocket protocol DTOs and client config for owlyd and owly-cli."
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }

@@ -1,4 +1,4 @@
-# Development Environment for Gloamy Agentic Testing
+# Development Environment for Owly Agentic Testing
 #
 # Use this for:
 # - Running the agent in a sandboxed environment
@@ -8,37 +8,37 @@
 # Usage:
 #   cd dev && ./cli.sh up
 #   or from root: ./dev/cli.sh up
-name: gloamy-dev
+name: owly-dev
 services:
   # ── The Agent (Development Image) ──
   # Builds from source using the 'dev' stage of the root Dockerfile
-  gloamy-dev:
+  owly-dev:
     build:
       context: ..
       dockerfile: Dockerfile
       target: dev
-    container_name: gloamy-dev
+    container_name: owly-dev
     restart: unless-stopped
     environment:
-      - GLOAMY_GATEWAY_PORT=42617
-      - SANDBOX_HOST=gloamy-sandbox
+      - OWLY_GATEWAY_PORT=42617
+      - SANDBOX_HOST=owly-sandbox
     secrets:
-      - source: gloamy_env
-        target: gloamy_env
+      - source: owly_env
+        target: owly_env
     entrypoint: ["/bin/bash", "-lc"]
     command:
       - |
-        if [ -f /run/secrets/gloamy_env ]; then
+        if [ -f /run/secrets/owly_env ]; then
           set -a
-          . /run/secrets/gloamy_env
+          . /run/secrets/owly_env
           set +a
         fi
-        exec gloamy gateway --port "${GLOAMY_GATEWAY_PORT:-42617}" --host "[::]"
+        exec owly gateway --port "${OWLY_GATEWAY_PORT:-42617}" --host "[::]"
     volumes:
-      # Mount single config file (avoids shadowing other files in .gloamy)
-      - ../target/.gloamy/config.toml:/gloamy-data/.gloamy/config.toml
+      # Mount single config file (avoids shadowing other files in .owly)
+      - ../target/.owly/config.toml:/owly-data/.owly/config.toml
       # Mount shared workspace
-      - ../playground:/gloamy-data/workspace
+      - ../playground:/owly-data/workspace
     ports:
       - "127.0.0.1:42617:42617"
     networks:
@@ -50,7 +50,7 @@ services:
     build:
       context: sandbox # Context relative to dev/
       dockerfile: Dockerfile
-    container_name: gloamy-sandbox
+    container_name: owly-sandbox
     hostname: dev-box
     command: ["tail", "-f", "/dev/null"]
     working_dir: /home/developer/workspace
@@ -68,5 +68,5 @@ networks:
     driver: bridge
 
 secrets:
-  gloamy_env:
+  owly_env:
     file: ../.env

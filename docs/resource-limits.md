@@ -1,4 +1,4 @@
-# Resource Limits for Gloamy
+# Resource Limits for Owly
 
 > ⚠️ **Status: Proposal / Roadmap**
 >
@@ -6,7 +6,7 @@
 > For current runtime behavior, see [config-reference.md](config-reference.md), [operations-runbook.md](operations-runbook.md), and [troubleshooting.md](troubleshooting.md).
 
 ## Problem
-Gloamy has rate limiting (20 actions/hour) but no resource caps. A runaway agent could:
+Owly has rate limiting (20 actions/hour) but no resource caps. A runaway agent could:
 - Exhaust available memory
 - Spin CPU at 100%
 - Fill disk with logs/output
@@ -16,7 +16,7 @@ Gloamy has rate limiting (20 actions/hour) but no resource caps. A runaway agent
 ## Proposed Solutions
 
 ### Option 1: cgroups v2 (Linux, Recommended)
-Automatically create a cgroup for gloamy with limits.
+Automatically create a cgroup for owly with limits.
 
 ```bash
 # Create systemd service with limits

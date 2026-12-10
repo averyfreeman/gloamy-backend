@@ -64,7 +64,7 @@ Parser behavior:
 
 | Type | Fields | Notes |
 |---|---|---|
-| `manual` | none | Triggered by tool `sop_execute` (not a `gloamy sop run` CLI command). |
+| `manual` | none | Triggered by tool `sop_execute` (not a `owly sop run` CLI command). |
 | `webhook` | `path` | Exact match against request path (`/sop/...` or `/webhook`). |
 | `mqtt` | `topic`, optional `condition` | Parsed for compatibility; no MQTT event listener is available in this release. |
 | `cron` | `expression` | Supports 5, 6, or 7 fields (5-field gets seconds prepended internally). |
@@ -82,8 +82,8 @@ Parser behavior:
 Use:
 
 ```bash
-gloamy sop validate
-gloamy sop validate <name>
+owly sop validate
+owly sop validate <name>
 ```
 
 Validation warns on empty names/descriptions, missing triggers, missing steps, and step numbering gaps.

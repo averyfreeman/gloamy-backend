@@ -1,6 +1,6 @@
 //! Provider backed by the locally installed Codex App Server.
 //!
-//! Codex owns OAuth credentials and inference. Gloamy sends messages over a
+//! Codex owns OAuth credentials and inference. Owly sends messages over a
 //! short-lived local JSON-RPC process and never reads Codex's credential files.
 
 use crate::codex_app_server::CodexAppServerClient;
@@ -9,8 +9,8 @@ use crate::providers::traits::{ChatMessage, Provider, ProviderCapabilities};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 
-const DEFAULT_INSTRUCTIONS: &str = "You are Gloamy, a concise and helpful assistant.";
-const APP_SERVER_BOUNDARY_INSTRUCTIONS: &str = "Do not access files, run commands, or use network tools directly. If Gloamy tool instructions are present, request those tools through their documented Gloamy tool-call format.";
+const DEFAULT_INSTRUCTIONS: &str = "You are Owly, a concise and helpful assistant.";
+const APP_SERVER_BOUNDARY_INSTRUCTIONS: &str = "Do not access files, run commands, or use network tools directly. If Owly tool instructions are present, request those tools through their documented Owly tool-call format.";
 
 pub struct CodexAppServerProvider;
 
@@ -80,7 +80,7 @@ fn build_app_server_request(messages: &[ChatMessage]) -> (String, Vec<Value>) {
         let role = match message.role.as_str() {
             "user" => "User",
             "assistant" => "Assistant",
-            "tool" => "Gloamy tool result",
+            "tool" => "Owly tool result",
             other => other,
         };
         let mut text_item = format!("{role}:\n{text}");
@@ -120,7 +120,7 @@ mod tests {
             ChatMessage::system("Follow the system direction."),
             ChatMessage::user("Inspect [IMAGE:https://example.com/image.png]"),
             ChatMessage::assistant("Earlier response."),
-            ChatMessage::tool("Gloamy result."),
+            ChatMessage::tool("Owly result."),
             ChatMessage::user("Continue."),
         ];
 
@@ -134,7 +134,7 @@ mod tests {
             json!({ "type": "image", "url": "https://example.com/image.png" })
         );
         assert_eq!(input[2]["text"], "\n\nAssistant:\nEarlier response.");
-        assert_eq!(input[3]["text"], "\n\nGloamy tool result:\nGloamy result.");
+        assert_eq!(input[3]["text"], "\n\nOwly tool result:\nOwly result.");
         assert_eq!(input[4]["text"], "\n\nUser:\nContinue.");
     }
 }

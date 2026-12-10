@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${GLOAMY_URL:-http://127.0.0.1:42617}"
-CODE="${GLOAMY_PAIRING_CODE:-}"
+BASE_URL="${OWLY_URL:-http://127.0.0.1:42617}"
+CODE="${OWLY_PAIRING_CODE:-}"
 
 echo "[1/6] Checking /health..."
 curl -fsS "$BASE_URL/health" | grep -q '"status"'
@@ -19,7 +19,7 @@ if [[ -n "$CODE" ]]; then
   TOKEN="$(printf '%s' "$LOGIN_JSON" | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
   AUTH_HEADER=(-H "Authorization: Bearer $TOKEN")
 else
-  echo "[3/6] Skipping /api/auth/login (set GLOAMY_PAIRING_CODE to test authenticated endpoints)"
+  echo "[3/6] Skipping /api/auth/login (set OWLY_PAIRING_CODE to test authenticated endpoints)"
   AUTH_HEADER=()
 fi
 
@@ -38,10 +38,10 @@ if [[ ${#AUTH_HEADER[@]} -gt 0 ]]; then
   curl -fsS -X POST "$BASE_URL/api/auth/logout" "${AUTH_HEADER[@]}" | grep -q '"logged_out":true'
 fi
 
-if [[ -n "${GLOAMY_DAEMON_CONFIG_DIR:-}" ]]; then
+if [[ -n "${OWLY_DAEMON_CONFIG_DIR:-}" ]]; then
   echo "[6/6] Exercising host-owner code exchange and revocation..."
-  DAEMON_BIN="${GLOAMYD_BIN:-gloamyd}"
-  OWNER_CODE_OUTPUT="$("$DAEMON_BIN" --config-dir "$GLOAMY_DAEMON_CONFIG_DIR" owner-code)"
+  DAEMON_BIN="${OWLYD_BIN:-owlyd}"
+  OWNER_CODE_OUTPUT="$("$DAEMON_BIN" --config-dir "$OWLY_DAEMON_CONFIG_DIR" owner-code)"
   OWNER_CODE="$(printf '%s' "$OWNER_CODE_OUTPUT" | python3 -c 'import re,sys; text=sys.stdin.read(); match=re.search(r"Owner code: ([0-9a-f]+)", text); assert match, "owner code missing"; print(match.group(1))')"
   OWNER_SESSION="$(curl -fsS -X POST "$BASE_URL/api/auth/owner/exchange" \
     -H "Content-Type: application/json" \
@@ -56,7 +56,7 @@ if [[ -n "${GLOAMY_DAEMON_CONFIG_DIR:-}" ]]; then
   curl -fsS -X POST "$BASE_URL/api/auth/owner/logout" -H "Authorization: Bearer $OWNER_TOKEN" |
     grep -q '"logged_out":true'
 else
-  echo "[6/6] Skipping host-owner code exchange (set GLOAMY_DAEMON_CONFIG_DIR for a shared daemon)"
+  echo "[6/6] Skipping host-owner code exchange (set OWLY_DAEMON_CONFIG_DIR for a shared daemon)"
 fi
 
 echo "API smoke checks passed."

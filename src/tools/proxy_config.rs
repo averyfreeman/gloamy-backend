@@ -61,7 +61,7 @@ impl ProxyConfigTool {
     fn parse_scope(raw: &str) -> Option<ProxyScope> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "environment" | "env" => Some(ProxyScope::Environment),
-            "gloamy" | "internal" | "core" => Some(ProxyScope::Gloamy),
+            "owly" | "internal" | "core" => Some(ProxyScope::Owly),
             "services" | "service" => Some(ProxyScope::Services),
             _ => None,
         }
@@ -179,7 +179,7 @@ impl ProxyConfigTool {
                 .as_str()
                 .ok_or_else(|| anyhow::anyhow!("'scope' must be a string"))?;
             proxy.scope = Self::parse_scope(scope).ok_or_else(|| {
-                anyhow::anyhow!("Invalid scope '{scope}'. Use environment|gloamy|services")
+                anyhow::anyhow!("Invalid scope '{scope}'. Use environment|owly|services")
             })?;
         }
 
@@ -308,7 +308,7 @@ impl ProxyConfigTool {
         Ok(ToolResult {
             success: true,
             output: serde_json::to_string_pretty(&json!({
-                "message": "Gloamy proxy overlay applied to Gloamy HTTP clients and allowlisted child commands",
+                "message": "Owly proxy overlay applied to Owly HTTP clients and allowlisted child commands",
                 "proxy": Self::proxy_json(&proxy),
                 "proxy_overlay": Self::env_snapshot(),
             }))?,
@@ -322,7 +322,7 @@ impl ProxyConfigTool {
         Ok(ToolResult {
             success: true,
             output: serde_json::to_string_pretty(&json!({
-                "message": "Gloamy proxy overlay cleared; inherited process environment is unchanged",
+                "message": "Owly proxy overlay cleared; inherited process environment is unchanged",
                 "proxy_overlay": Self::env_snapshot(),
             }))?,
             error: None,
@@ -337,7 +337,7 @@ impl Tool for ProxyConfigTool {
     }
 
     fn description(&self) -> &str {
-        "Manage Gloamy proxy settings (scope: environment | gloamy | services). Environment scope uses a Gloamy-managed overlay for Gloamy HTTP clients and allowlisted child commands; it never changes the parent process environment."
+        "Manage Owly proxy settings (scope: environment | owly | services). Environment scope uses a Owly-managed overlay for Owly HTTP clients and allowlisted child commands; it never changes the parent process environment."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -355,7 +355,7 @@ impl Tool for ProxyConfigTool {
                 },
                 "scope": {
                     "type": "string",
-                    "description": "Proxy scope: environment | gloamy | services"
+                    "description": "Proxy scope: environment | owly | services"
                 },
                 "http_proxy": {
                     "type": ["string", "null"],

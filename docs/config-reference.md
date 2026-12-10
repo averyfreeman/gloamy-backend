@@ -1,4 +1,4 @@
-# Gloamy Config Reference (Operator-Oriented)
+# Owly Config Reference (Operator-Oriented)
 
 This is a high-signal reference for common config sections and defaults.
 
@@ -6,17 +6,17 @@ Last verified: **December 6, 2026**.
 
 Config path resolution at startup:
 
-1. `GLOAMY_WORKSPACE` override (if set)
-2. persisted `~/.gloamy/active_workspace.toml` marker (if present)
-3. default `~/.gloamy/config.toml`
+1. `OWLY_WORKSPACE` override (if set)
+2. persisted `~/.owly/active_workspace.toml` marker (if present)
+3. default `~/.owly/config.toml`
 
-Gloamy logs the resolved config on startup at `INFO` level:
+Owly logs the resolved config on startup at `INFO` level:
 
 - `Config loaded` with fields: `path`, `workspace`, `source`, `initialized`
 
 Schema export command:
 
-- `gloamy config schema` (prints JSON Schema draft 2020-12 to stdout)
+- `owly config schema` (prints JSON Schema draft 2020-12 to stdout)
 
 ## Core Keys
 
@@ -26,18 +26,18 @@ Schema export command:
 | `default_model` | unset | exact model ID routed through selected provider |
 | `default_temperature` | `0.7` | model temperature |
 
-When `default_model` is unset, Gloamy uses that provider's eligible recommended model from its curated catalog. If none is available, startup or a request reports that a model ID is required; discover IDs with `gloamy models refresh --provider <ID>` and `gloamy models list --provider <ID>`. Existing configured model IDs are kept as-is.
+When `default_model` is unset, Owly uses that provider's eligible recommended model from its curated catalog. If none is available, startup or a request reports that a model ID is required; discover IDs with `owly models refresh --provider <ID>` and `owly models list --provider <ID>`. Existing configured model IDs are kept as-is.
 
-For this `gloamyd` release, the daemon supports `default_provider = "openai"` (API key) and `default_provider = "openai-codex"` (ChatGPT sign-in). Codex App Server orchestration is deferred. `gloamyd gateway` and `gloamyd daemon` refuse to start when another provider is selected and leave the config untouched.
+For this `owlyd` release, the daemon supports `default_provider = "openai"` (API key) and `default_provider = "openai-codex"` (ChatGPT sign-in). Codex App Server orchestration is deferred. `owlyd gateway` and `owlyd daemon` refuse to start when another provider is selected and leave the config untouched.
 
 Review and explicitly migrate an older config with one of these commands:
 
 ```bash
-gloamyd migrate-provider --to openai
-gloamyd migrate-provider --to openai-codex
+owlyd migrate-provider --to openai
+owlyd migrate-provider --to openai-codex
 ```
 
-The command displays a redacted change summary and prompts for confirmation; `--yes` accepts the displayed plan for scripted use. It creates a uniquely named `config.toml.pre-provider-migration-<timestamp>.bak` before writing. It clears the provider-specific `default_model` and previous provider’s `api_url` when switching providers. Check `GLOAMY_PROVIDER` if an environment override still selects an unsupported provider after migration. When the old default provider is unsupported, its generic `api_key` is removed from the active config and remains only in the backup; a separate `openai_api_key` is preserved. Unrelated TOML settings are retained. Declining the prompt leaves the original file unchanged.
+The command displays a redacted change summary and prompts for confirmation; `--yes` accepts the displayed plan for scripted use. It creates a uniquely named `config.toml.pre-provider-migration-<timestamp>.bak` before writing. It clears the provider-specific `default_model` and previous provider’s `api_url` when switching providers. Check `OWLY_PROVIDER` if an environment override still selects an unsupported provider after migration. When the old default provider is unsupported, its generic `api_key` is removed from the active config and remains only in the backup; a separate `openai_api_key` is preserved. Unrelated TOML settings are retained. Declining the prompt leaves the original file unchanged.
 
 ## Codex OAuth Selection from Integrations
 
@@ -52,8 +52,8 @@ The dialog uses account-aware discovery when available, then eligible `openai-co
 The local gateway exposes the stored backend, running backend, available choices and current revision through `GET /api/settings/memory`. Edit this setting in the **Memory backend settings** panel or with the thin CLI:
 
 ```sh
-gloamy config memory
-gloamy config set-memory --backend markdown --revision REVISION_FROM_READ
+owly config memory
+owly config set-memory --backend markdown --revision REVISION_FROM_READ
 ```
 
 Saving edits only `memory.backend` in the existing TOML. The daemon serializes this edit with its other config writes and rejects a stale revision with HTTP 409. If the running backend differs from the stored selection, restart the daemon to load the saved configuration. An explicit storage-provider override still takes precedence at startup. Changing the backend does not migrate existing memory records. Configure remote storage backends separately on the host. The shared employee gateway does not expose this operation.
@@ -96,7 +96,7 @@ The daemon validates a complete replacement before publishing an immutable snaps
 |---|---|---|
 | `backend` | `none` | Observability backend: `none`, `noop`, `log`, `prometheus`, `otel`, `opentelemetry`, or `otlp` |
 | `otel_endpoint` | `http://localhost:4318` | OTLP HTTP endpoint used when backend is `otel` |
-| `otel_service_name` | `gloamy` | Service name emitted to OTLP collector |
+| `otel_service_name` | `owly` | Service name emitted to OTLP collector |
 | `runtime_trace_mode` | `none` | Runtime trace storage mode: `none`, `rolling`, or `full` |
 | `runtime_trace_path` | `state/runtime-trace.jsonl` | Runtime trace JSONL path (relative to workspace unless absolute) |
 | `runtime_trace_max_entries` | `200` | Maximum retained events when `runtime_trace_mode = "rolling"` |
@@ -107,9 +107,9 @@ Notes:
 - Alias values `opentelemetry` and `otlp` map to the same OTel backend.
 - Runtime traces are intended for debugging tool-call failures and malformed model tool payloads. They can contain model output text, so keep this disabled by default on shared hosts.
 - Query runtime traces with:
-  - `gloamy doctor traces --limit 20`
-  - `gloamy doctor traces --event tool_call_result --contains \"error\"`
-  - `gloamy doctor traces --id <trace-id>`
+  - `owly doctor traces --limit 20`
+  - `owly doctor traces --event tool_call_result --contains \"error\"`
+  - `owly doctor traces --id <trace-id>`
 
 Example:
 
@@ -117,7 +117,7 @@ Example:
 [observability]
 backend = "otel"
 otel_endpoint = "http://localhost:4318"
-otel_service_name = "gloamy"
+otel_service_name = "owly"
 runtime_trace_mode = "rolling"
 runtime_trace_path = "state/runtime-trace.jsonl"
 runtime_trace_max_entries = 200
@@ -127,14 +127,14 @@ runtime_trace_max_entries = 200
 
 Provider selection can also be controlled by environment variables. Precedence is:
 
-1. `GLOAMY_PROVIDER` (explicit override, always wins when non-empty)
+1. `OWLY_PROVIDER` (explicit override, always wins when non-empty)
 2. `PROVIDER` (legacy fallback, only applied when config provider is unset or still `openai`)
 3. `default_provider` in `config.toml`
 
 Operational note for container users:
 
 - If your `config.toml` sets an explicit custom provider like `custom:https://.../v1`, a default `PROVIDER=openai` from Docker/container env will no longer replace it.
-- Use `GLOAMY_PROVIDER` when you intentionally want runtime env to override a non-default configured provider.
+- Use `OWLY_PROVIDER` when you intentionally want runtime env to override a non-default configured provider.
 
 ## `[agent]`
 
@@ -173,7 +173,7 @@ Notes:
 - Domain patterns support wildcard `*`.
 - Category presets expand to curated domain sets during validation.
 - Invalid domain globs or unknown categories fail fast at startup.
-- When `enabled = true` and no OTP secret exists, Gloamy generates one and prints an enrollment URI once.
+- When `enabled = true` and no OTP secret exists, Owly generates one and prints an enrollment URI once.
 
 Example:
 
@@ -193,14 +193,14 @@ gated_domain_categories = ["banking"]
 | Key | Default | Purpose |
 |---|---|---|
 | `enabled` | `false` | Enable emergency-stop state machine and CLI |
-| `state_file` | `~/.gloamy/estop-state.json` | Persistent estop state path |
+| `state_file` | `~/.owly/estop-state.json` | Persistent estop state path |
 | `require_otp_to_resume` | `true` | Require OTP validation before resume operations |
 
 Notes:
 
 - Estop state is persisted atomically and reloaded on startup.
 - Corrupted/unreadable estop state falls back to fail-closed `kill_all`.
-- Use CLI command `gloamy estop` to engage and `gloamy estop resume` to clear levels.
+- Use CLI command `owly estop` to engage and `owly estop resume` to clear levels.
 
 ## `[agents.<name>]`
 
@@ -263,15 +263,15 @@ Notes:
 
 Notes:
 
-- Security-first default: Gloamy does **not** clone or sync `open-skills` unless `open_skills_enabled = true`.
+- Security-first default: Owly does **not** clone or sync `open-skills` unless `open_skills_enabled = true`.
 - Environment overrides:
-  - `GLOAMY_OPEN_SKILLS_ENABLED` accepts `1/0`, `true/false`, `yes/no`, `on/off`.
-  - `GLOAMY_OPEN_SKILLS_DIR` overrides the repository path when non-empty.
-  - `GLOAMY_SKILLS_PROMPT_MODE` accepts `full` or `compact`.
-- Precedence for enable flag: `GLOAMY_OPEN_SKILLS_ENABLED` → `skills.open_skills_enabled` in `config.toml` → default `false`.
+  - `OWLY_OPEN_SKILLS_ENABLED` accepts `1/0`, `true/false`, `yes/no`, `on/off`.
+  - `OWLY_OPEN_SKILLS_DIR` overrides the repository path when non-empty.
+  - `OWLY_SKILLS_PROMPT_MODE` accepts `full` or `compact`.
+- Precedence for enable flag: `OWLY_OPEN_SKILLS_ENABLED` → `skills.open_skills_enabled` in `config.toml` → default `false`.
 - `prompt_injection_mode = "compact"` is recommended on low-context local models to reduce startup prompt size while keeping skill files available on demand.
-- Skill loading and `gloamy skills install` both apply a static security audit. Skills that contain symlinks, script-like files, high-risk shell payload snippets, or unsafe markdown link traversal are rejected.
-- Gloamy ships built-in `docx`, `xlsx`, and `pptx` document skills independently of `open_skills_enabled`. On first runtime load, Gloamy materializes them under the config directory (next to `config.toml`) in `bundled-skills/<name>/SKILL.md` so they can be listed, audited, and read on demand in compact prompt mode.
+- Skill loading and `owly skills install` both apply a static security audit. Skills that contain symlinks, script-like files, high-risk shell payload snippets, or unsafe markdown link traversal are rejected.
+- Owly ships built-in `docx`, `xlsx`, and `pptx` document skills independently of `open_skills_enabled`. On first runtime load, Owly materializes them under the config directory (next to `config.toml`) in `bundled-skills/<name>/SKILL.md` so they can be listed, audited, and read on demand in compact prompt mode.
 
 ## `[composio]`
 
@@ -285,7 +285,7 @@ Notes:
 
 - Backward compatibility: legacy `enable = true` is accepted as an alias for `enabled = true`.
 - If `enabled = false` or `api_key` is missing, the `composio` tool is not registered.
-- Gloamy requests Composio v3 tools with `toolkit_versions=latest` and executes tools with `version="latest"` to avoid stale default tool revisions.
+- Owly requests Composio v3 tools with `toolkit_versions=latest` and executes tools with `version="latest"` to avoid stale default tool revisions.
 - Typical flow: call `connect`, complete browser OAuth, then run `execute` for the desired tool action.
 - If Composio returns a missing connected-account reference error, call `list_accounts` (optionally with `app`) and pass the returned `connected_account_id` to `execute`.
 
@@ -392,11 +392,11 @@ Notes:
 Notes:
 
 - When `backend = "computer_use"`, the agent delegates browser actions to the sidecar at `computer_use.endpoint`.
-- When `backend = "auto"`, Gloamy routes computer-use-only actions (`mouse_*`, `key_*`, `screen_capture`) to the sidecar and uses browser automation backends for normal page actions.
-- At startup (`gloamy agent`, `gloamy daemon`, `gloamy gateway`, and `gloamy channel start`), Gloamy bootstraps browser services automatically:
+- When `backend = "auto"`, Owly routes computer-use-only actions (`mouse_*`, `key_*`, `screen_capture`) to the sidecar and uses browser automation backends for normal page actions.
+- At startup (`owly agent`, `owly daemon`, `owly gateway`, and `owly channel start`), Owly bootstraps browser services automatically:
   - warms the `agent-browser` backend
   - starts an embedded local computer-use sidecar when `computer_use.endpoint` is a loopback `http://.../v1/actions` address
-  - starts local WebDriver when `native_webdriver_url` points to loopback `http://host:port`; on macOS, if `chromedriver` is missing, Gloamy attempts a managed install under `~/.gloamy/bin/chromedriver/chromedriver` before launching it
+  - starts local WebDriver when `native_webdriver_url` points to loopback `http://host:port`; on macOS, if `chromedriver` is missing, Owly attempts a managed install under `~/.owly/bin/chromedriver/chromedriver` before launching it
 - `allow_remote_endpoint = false` (default) rejects any non-loopback endpoint to prevent accidental public exposure.
 - Use `window_allowlist` to restrict which OS windows the sidecar can interact with.
 
@@ -552,7 +552,7 @@ Upgrade strategy:
 
 1. Keep hints stable (`hint:reasoning`, `hint:semantic`).
 2. Update only `model = "...new-version..."` in the route entries.
-3. Validate with `gloamy doctor` before restart/rollout.
+3. Validate with `owly doctor` before restart/rollout.
 
 When `embedding_provider` is not `none`, configure `embedding_model` explicitly. Verify the selected model ID and output dimensions with the provider or endpoint you use.
 
@@ -631,7 +631,7 @@ Notes:
 - When a timeout occurs, users receive: `⚠️ Request timed out while waiting for the model. Please try again.`
 - Telegram-only interruption behavior is controlled with `channels_config.telegram.interrupt_on_new_message` (default `false`).
   When enabled, a newer message from the same sender in the same chat cancels the in-flight request and preserves interrupted user context.
-- While `gloamy channel start` is running, updates to `default_provider`, `default_model`, `default_temperature`, `api_key`, `api_url`, and `reliability.*` are hot-applied from `config.toml` on the next inbound message.
+- While `owly channel start` is running, updates to `default_provider`, `default_model`, `default_temperature`, `api_key`, `api_url`, and `reliability.*` are hot-applied from `config.toml` on the next inbound message.
 
 ## `[transcription]`
 
@@ -663,7 +663,7 @@ Notes:
 
 - `response_format = "opus"` is the safe default for Telegram voice replies.
 - `voice_only` and `voice_plus_text` only auto-trigger when the inbound message was voice on channels that expose voice-origin context.
-- `always` synthesizes voice for every channel reply; if synthesis fails, Gloamy falls back to the normal text reply.
+- `always` synthesizes voice for every channel reply; if synthesis fails, Owly falls back to the normal text reply.
 - TTS authentication is resolved from `TTS_API_KEY`, then `config.api_key`, then `OPENAI_API_KEY` or `GROQ_API_KEY`.
 
 ### `[channels_config.nostr]`
@@ -723,33 +723,33 @@ Native Nextcloud Talk bot integration (webhook receive + OCS send API).
 Notes:
 
 - Webhook endpoint is `POST /nextcloud-talk`.
-- `GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides `webhook_secret` when set.
+- `OWLY_NEXTCLOUD_TALK_WEBHOOK_SECRET` overrides `webhook_secret` when set.
 - See [nextcloud-talk-setup.md](nextcloud-talk-setup.md) for setup and troubleshooting.
 
 ## Environment Variables
 
-Gloamy recognizes several environment variables for runtime configuration. Precedence: environment variables override config file values.
+Owly recognizes several environment variables for runtime configuration. Precedence: environment variables override config file values.
 
 ### Core Environment Variables
 
 | Variable | Purpose | Config Override |
 |----------|---------|-----------------|
-| `GLOAMY_WORKSPACE` | Override workspace directory path | `workspace_dir` |
-| `GLOAMY_CONFIG_DIR` | Override config directory path (default: `~/.gloamy`) | Config file location |
-| `GLOAMY_PROVIDER` | Override default provider | `default_provider` |
+| `OWLY_WORKSPACE` | Override workspace directory path | `workspace_dir` |
+| `OWLY_CONFIG_DIR` | Override config directory path (default: `~/.owly`) | Config file location |
+| `OWLY_PROVIDER` | Override default provider | `default_provider` |
 | `PROVIDER` | Legacy fallback for provider (only when config unset) | `default_provider` |
 
-Environment precedence is: real process environment, workspace `.env`, then values from `config.toml` and application defaults. The workspace `.env` file is parsed into an in-memory source; Gloamy does not export its values back into the parent process. Child commands receive only variables permitted by the shell environment allowlist.
+Environment precedence is: real process environment, workspace `.env`, then values from `config.toml` and application defaults. The workspace `.env` file is parsed into an in-memory source; Owly does not export its values back into the parent process. Child commands receive only variables permitted by the shell environment allowlist.
 
-Proxy settings with `scope = "environment"` use a Gloamy-managed overlay. It applies to Gloamy's HTTP clients and to proxy variables explicitly allowed for child commands. It does not change the environment of the running Gloamy process or its parent shell. `proxy_config` actions `apply_env` and `clear_env` apply or clear this overlay.
+Proxy settings with `scope = "environment"` use a Owly-managed overlay. It applies to Owly's HTTP clients and to proxy variables explicitly allowed for child commands. It does not change the environment of the running Owly process or its parent shell. `proxy_config` actions `apply_env` and `clear_env` apply or clear this overlay.
 
 ### Skills Environment Variables
 
 | Variable | Purpose | Values |
 |----------|---------|--------|
-| `GLOAMY_OPEN_SKILLS_ENABLED` | Override `skills.open_skills_enabled` | `1/0`, `true/false`, `yes/no`, `on/off` |
-| `GLOAMY_OPEN_SKILLS_DIR` | Override open-skills repository path | Absolute or relative path |
-| `GLOAMY_SKILLS_PROMPT_MODE` | Override skill prompt injection mode | `full` (default) or `compact` |
+| `OWLY_OPEN_SKILLS_ENABLED` | Override `skills.open_skills_enabled` | `1/0`, `true/false`, `yes/no`, `on/off` |
+| `OWLY_OPEN_SKILLS_DIR` | Override open-skills repository path | Absolute or relative path |
+| `OWLY_SKILLS_PROMPT_MODE` | Override skill prompt injection mode | `full` (default) or `compact` |
 
 **Notes:**
 
@@ -760,7 +760,7 @@ Proxy settings with `scope = "environment"` use a Gloamy-managed overlay. It app
 
 | Variable | Purpose | Config Section |
 |----------|---------|----------------|
-| `GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET` | Override Nextcloud Talk webhook secret | `[channels_config.nextcloud_talk]` |
+| `OWLY_NEXTCLOUD_TALK_WEBHOOK_SECRET` | Override Nextcloud Talk webhook secret | `[channels_config.nextcloud_talk]` |
 
 ### Provider API Keys
 
@@ -784,7 +784,7 @@ Standard provider API keys can be set via environment:
 
 | Variable | Purpose |
 |----------|---------|
-| `GLOAMY_SERVICE_LOG_LEVEL` | Log level for service/daemon mode (`error`, `warn`, `info`, `debug`, `trace`) |
+| `OWLY_SERVICE_LOG_LEVEL` | Log level for service/daemon mode (`error`, `warn`, `info`, `debug`, `trace`) |
 
 ### Precedence Rules
 
@@ -792,7 +792,7 @@ Standard provider API keys can be set via environment:
 2. Config file value
 3. Default value (lowest)
 
-Example: If `config.toml` sets `default_provider = "ollama"` but `GLOAMY_PROVIDER=openai` is set, the runtime uses OpenAI.
+Example: If `config.toml` sets `default_provider = "ollama"` but `OWLY_PROVIDER=openai` is set, the runtime uses OpenAI.
 
 ## Security-Relevant Defaults
 
@@ -805,10 +805,10 @@ Example: If `config.toml` sets `default_provider = "ollama"` but `GLOAMY_PROVIDE
 After editing config:
 
 ```bash
-gloamy status
-gloamy doctor
-gloamy channel doctor
-gloamy service restart
+owly status
+owly doctor
+owly channel doctor
+owly service restart
 ```
 
 ## Related Docs

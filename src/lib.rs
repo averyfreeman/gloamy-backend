@@ -136,8 +136,8 @@ ID to the channel allowlist so the agent will respond to messages \
 from that identity.
 
 Examples:
-  gloamy channel bind-telegram gloamy_user
-  gloamy channel bind-telegram 123456789")]
+  owly channel bind-telegram owly_user
+  owly channel bind-telegram 123456789")]
     BindTelegram {
         /// Telegram identity to allow (username without '@' or numeric user ID)
         identity: String,
@@ -187,7 +187,7 @@ pub enum SkillCommands {
 /// Migration subcommands
 #[derive(Subcommand, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MigrateCommands {
-    /// Import memory from an `OpenClaw` workspace into this `Gloamy` workspace
+    /// Import memory from an `OpenClaw` workspace into this `Owly` workspace
     Openclaw {
         /// Optional path to `OpenClaw` workspace (defaults to ~/.openclaw/workspace)
         #[arg(long)]
@@ -213,8 +213,8 @@ Times are evaluated in UTC by default; use --tz with an IANA \
 timezone name to override.
 
 Examples:
-  gloamy cron add '0 9 * * 1-5' 'Good morning' --tz America/New_York
-  gloamy cron add '*/30 * * * *' 'Check system health'")]
+  owly cron add '0 9 * * 1-5' 'Good morning' --tz America/New_York
+  owly cron add '*/30 * * * *' 'Check system health'")]
     Add {
         /// Cron expression
         expression: String,
@@ -231,8 +231,8 @@ Add a one-shot task that fires at a specific UTC timestamp.
 The timestamp must be in RFC 3339 format (e.g. 2025-01-15T14:00:00Z).
 
 Examples:
-  gloamy cron add-at 2025-01-15T14:00:00Z 'Send reminder'
-  gloamy cron add-at 2025-12-31T23:59:00Z 'Happy New Year!'")]
+  owly cron add-at 2025-01-15T14:00:00Z 'Send reminder'
+  owly cron add-at 2025-12-31T23:59:00Z 'Happy New Year!'")]
     AddAt {
         /// One-shot timestamp in RFC3339 format
         at: String,
@@ -246,8 +246,8 @@ Add a task that repeats at a fixed interval.
 Interval is specified in milliseconds. For example, 60000 = 1 minute.
 
 Examples:
-  gloamy cron add-every 60000 'Ping heartbeat'     # every minute
-  gloamy cron add-every 3600000 'Hourly report'    # every hour")]
+  owly cron add-every 60000 'Ping heartbeat'     # every minute
+  owly cron add-every 3600000 'Hourly report'    # every hour")]
     AddEvery {
         /// Interval in milliseconds
         every_ms: u64,
@@ -262,9 +262,9 @@ Accepts human-readable durations: s (seconds), m (minutes), \
 h (hours), d (days).
 
 Examples:
-  gloamy cron once 30m 'Run backup in 30 minutes'
-  gloamy cron once 2h 'Follow up on deployment'
-  gloamy cron once 1d 'Daily check'")]
+  owly cron once 30m 'Run backup in 30 minutes'
+  owly cron once 2h 'Follow up on deployment'
+  owly cron once 1d 'Daily check'")]
     Once {
         /// Delay duration
         delay: String,
@@ -283,9 +283,9 @@ Update one or more fields of an existing scheduled task.
 Only the fields you specify are changed; others remain unchanged.
 
 Examples:
-  gloamy cron update <task-id> --expression '0 8 * * *'
-  gloamy cron update <task-id> --tz Europe/London --name 'Morning check'
-  gloamy cron update <task-id> --command 'Updated message'")]
+  owly cron update <task-id> --expression '0 8 * * *'
+  owly cron update <task-id> --tz Europe/London --name 'Morning check'
+  owly cron update <task-id> --command 'Updated message'")]
     Update {
         /// Task ID
         id: String,

@@ -66,7 +66,7 @@ impl ScreenshotTool {
                 output: String::new(),
                 error: Some(format!(
                     "Screenshot refused: macOS Screen Recording permission is not granted \
-                     to the process running gloamy. `screencapture` would return a black \
+                     to the process running owly. `screencapture` would return a black \
                      frame. {}",
                     crate::perception::macos_trust::SCREEN_RECORDING_REMEDIATION
                 )),

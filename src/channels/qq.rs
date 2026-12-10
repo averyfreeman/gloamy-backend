@@ -332,8 +332,8 @@ impl Channel for QQChannel {
                 "intents": intents,
                 "properties": {
                     "os": "linux",
-                    "browser": "gloamy",
-                    "device": "gloamy",
+                    "browser": "owly",
+                    "device": "owly",
                 }
             }
         });

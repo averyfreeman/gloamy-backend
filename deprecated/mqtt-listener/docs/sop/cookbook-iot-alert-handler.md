@@ -1,6 +1,6 @@
 # Archived example: IoT Alert Handler (MQTT)
 
-This example is retained for reference. The MQTT listener is not compiled or available in the current Gloamy release.
+This example is retained for reference. The MQTT listener is not compiled or available in the current Owly release.
 
 `SOP.toml`:
 

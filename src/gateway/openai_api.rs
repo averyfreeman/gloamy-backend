@@ -66,7 +66,7 @@ fn resolve_credential(config: &Config) -> (Option<String>, &'static str) {
 
     let selected_openai = is_openai_selected(config);
     if selected_openai {
-        for name in ["GLOAMY_API_KEY", "API_KEY"] {
+        for name in ["OWLY_API_KEY", "API_KEY"] {
             if let Ok(credential) = crate::environment::var(name) {
                 let credential = credential.trim();
                 if !credential.is_empty() {
@@ -280,7 +280,7 @@ mod tests {
     async fn status_reports_environment_source_and_stored_config_independently() {
         let _env_lock = crate::environment::test::lock();
         crate::environment::test::remove_var("OPENAI_API_KEY");
-        crate::environment::test::remove_var("GLOAMY_API_KEY");
+        crate::environment::test::remove_var("OWLY_API_KEY");
         crate::environment::test::remove_var("API_KEY");
         crate::environment::test::set_var("OPENAI_API_KEY", "environment-openai-key");
         let mut config = Config::default();
@@ -300,7 +300,7 @@ mod tests {
     async fn clearing_legacy_openai_key_does_not_keep_reporting_it_as_configured() {
         let _env_lock = crate::environment::test::lock();
         crate::environment::test::remove_var("OPENAI_API_KEY");
-        crate::environment::test::remove_var("GLOAMY_API_KEY");
+        crate::environment::test::remove_var("OWLY_API_KEY");
         crate::environment::test::remove_var("API_KEY");
         let temp = tempfile::tempdir().unwrap();
         let mut config = Config::default();
@@ -361,7 +361,7 @@ mod tests {
     async fn clearing_openai_key_preserves_the_selected_provider_credential() {
         let _env_lock = crate::environment::test::lock();
         crate::environment::test::remove_var("OPENAI_API_KEY");
-        crate::environment::test::remove_var("GLOAMY_API_KEY");
+        crate::environment::test::remove_var("OWLY_API_KEY");
         crate::environment::test::remove_var("API_KEY");
         let temp = tempfile::tempdir().unwrap();
         let mut config = Config::default();

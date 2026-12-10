@@ -21,7 +21,7 @@ const CATALOG_FILE: &str = "model-catalog.toml";
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelEntry {
-    /// Stable provider key used by Gloamy.
+    /// Stable provider key used by Owly.
     pub provider: String,
     /// Exact provider model identifier.
     pub id: String,

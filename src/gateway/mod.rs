@@ -398,7 +398,7 @@ async fn run_gateway_inner(
         &providers::ProviderRuntimeOptions {
             auth_profile_override: None,
             provider_api_url: config.api_url.clone(),
-            gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+            owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
             secrets_encrypt: config.secrets.encrypt,
             reasoning_enabled: config.runtime.reasoning_enabled,
         },
@@ -485,23 +485,22 @@ async fn run_gateway_inner(
 
     // WhatsApp app secret for webhook signature verification
     // Priority: environment variable > config file
-    let whatsapp_app_secret: Option<Arc<str>> =
-        crate::environment::var("GLOAMY_WHATSAPP_APP_SECRET")
-            .ok()
-            .and_then(|secret| {
-                let secret = secret.trim();
-                (!secret.is_empty()).then(|| secret.to_owned())
+    let whatsapp_app_secret: Option<Arc<str>> = crate::environment::var("OWLY_WHATSAPP_APP_SECRET")
+        .ok()
+        .and_then(|secret| {
+            let secret = secret.trim();
+            (!secret.is_empty()).then(|| secret.to_owned())
+        })
+        .or_else(|| {
+            config.channels_config.whatsapp.as_ref().and_then(|wa| {
+                wa.app_secret
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|secret| !secret.is_empty())
+                    .map(ToOwned::to_owned)
             })
-            .or_else(|| {
-                config.channels_config.whatsapp.as_ref().and_then(|wa| {
-                    wa.app_secret
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|secret| !secret.is_empty())
-                        .map(ToOwned::to_owned)
-                })
-            })
-            .map(Arc::from);
+        })
+        .map(Arc::from);
 
     // Nextcloud Talk channel (if configured)
     let nextcloud_talk_channel: Option<Arc<NextcloudTalkChannel>> =
@@ -516,7 +515,7 @@ async fn run_gateway_inner(
     // Nextcloud Talk webhook secret for signature verification
     // Priority: environment variable > config file
     let nextcloud_talk_webhook_secret: Option<Arc<str>> =
-        crate::environment::var("GLOAMY_NEXTCLOUD_TALK_WEBHOOK_SECRET")
+        crate::environment::var("OWLY_NEXTCLOUD_TALK_WEBHOOK_SECRET")
             .ok()
             .and_then(|secret| {
                 let secret = secret.trim();
@@ -574,7 +573,7 @@ async fn run_gateway_inner(
         }
     }
 
-    println!("🦀 Gloamy Gateway listening on http://{display_addr}");
+    println!("🦀 Owly Gateway listening on http://{display_addr}");
     if let Some(ref url) = tunnel_url {
         println!("  🌐 Public URL: {url}");
     }
@@ -860,7 +859,7 @@ fn provider_for_request(state: &AppState) -> Result<Arc<dyn Provider>> {
             &providers::ProviderRuntimeOptions {
                 auth_profile_override: None,
                 provider_api_url: config.api_url.clone(),
-                gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+                owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
             },
@@ -2010,7 +2009,7 @@ mod tests {
 
         let body = response.into_body().collect().await.unwrap().to_bytes();
         let text = String::from_utf8(body.to_vec()).unwrap();
-        assert!(text.contains("gloamy_heartbeat_ticks_total 1"));
+        assert!(text.contains("owly_heartbeat_ticks_total 1"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Hooks System
 
-Lifecycle hooks for extending Gloamy behavior at key execution points.
+Lifecycle hooks for extending Owly behavior at key execution points.
 
 Last verified: **April 8, 2026**.
 
@@ -88,8 +88,8 @@ Implement the `HookHandler` trait:
 
 ```rust
 use async_trait::async_trait;
-use gloamy::hooks::{HookHandler, HookResult};
-use gloamy::tools::traits::ToolResult;
+use owly::hooks::{HookHandler, HookResult};
+use owly::tools::traits::ToolResult;
 use std::time::Duration;
 
 pub struct MyCustomHook;
@@ -166,7 +166,7 @@ Hooks complement the agent system by:
 Enable debug logging for hook execution:
 
 ```bash
-RUST_LOG=gloamy::hooks=debug gloamy daemon
+RUST_LOG=owly::hooks=debug owly daemon
 ```
 
 Common log patterns:
@@ -201,7 +201,7 @@ async fn before_tool_call(&self, name: String, args: Value) -> HookResult<(Strin
 ```rust
 async fn on_message_sending(&self, channel: String, recipient: String, content: String) 
     -> HookResult<(String, String, String)> {
-    let tagged = format!("[via Gloamy] {}", content);
+    let tagged = format!("[via Owly] {}", content);
     HookResult::Continue((channel, recipient, tagged))
 }
 ```

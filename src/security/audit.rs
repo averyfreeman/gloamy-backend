@@ -164,8 +164,8 @@ pub struct CommandExecutionLog<'a> {
 
 impl AuditLogger {
     /// Create a new audit logger
-    pub fn new(config: AuditConfig, gloamy_dir: PathBuf) -> Result<Self> {
-        let log_path = gloamy_dir.join(&config.log_path);
+    pub fn new(config: AuditConfig, owly_dir: PathBuf) -> Result<Self> {
+        let log_path = owly_dir.join(&config.log_path);
         Ok(Self {
             log_path,
             config,

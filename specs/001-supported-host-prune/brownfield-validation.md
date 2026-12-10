@@ -38,7 +38,7 @@
 ## Configuration and Scope Drift
 
 - `Config::load_or_init` uses `serde_ignored` and emits `Unknown config key ignored` warnings for removed legacy keys, so hardware settings do not silently reactivate tools.
-- The Cargo workspace no longer includes `crates/robot`; `Cargo.lock` no longer contains `gloamy-robot`, `probe-rs`, `nusb`, `rppal`, or `tokio-serial` packages. `flake.lock` and `fuzz/Cargo.lock` remain as reproducibility metadata.
+- The Cargo workspace no longer includes `crates/robot`; `Cargo.lock` no longer contains `owly-robot`, `probe-rs`, `nusb`, `rppal`, or `tokio-serial` packages. `flake.lock` and `fuzz/Cargo.lock` remain as reproducibility metadata.
 - Remaining Windows strings in source are limited to security input/command filtering or generic shell/browser data; direct Windows service, browser-launch, screenshot, and secret-permission implementations were removed. Transitive Windows crates in `Cargo.lock` are dependency metadata, not supported product targets.
 - Read-only Markdown link scan checked 55 changed or new Markdown files; all local path targets resolved.
 

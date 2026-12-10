@@ -43,7 +43,7 @@ pub async fn run(config: Config, host: String, port: u16) -> Result<()> {
     )
     .await?;
 
-    println!("Gloamy shared gateway listening on http://{addr}");
+    println!("Owly shared gateway listening on http://{addr}");
     let result = axum::serve(
         listener,
         gateway::shared::router(sessions, owner_access, config),

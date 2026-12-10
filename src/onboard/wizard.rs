@@ -150,7 +150,7 @@ pub async fn run_wizard(force: bool) -> Result<Config> {
 pub async fn run_wizard_with_outcome(force: bool) -> Result<OnboardingOutcome> {
     println!("{}", style(BANNER).cyan().bold());
 
-    println!("  {}", style("Gloamy says hii!").white().bold());
+    println!("  {}", style("Owly says hii!").white().bold());
     println!(
         "  {}",
         style("This wizard will configure your agent in under 60 seconds.").dim()
@@ -173,7 +173,7 @@ pub async fn run_wizard_with_outcome(force: bool) -> Result<OnboardingOutcome> {
     print_step(2, 6, "AI Provider & API Key");
     let (provider, api_key, model, provider_api_url) = setup_provider(&workspace_dir).await?;
 
-    print_step(3, 6, "Channels (How You Talk to Gloamy)");
+    print_step(3, 6, "Channels (How You Talk to Owly)");
     let channels_config = setup_channels()?;
 
     print_step(4, 6, "Tunnel (Expose to Internet)");
@@ -184,7 +184,7 @@ pub async fn run_wizard_with_outcome(force: bool) -> Result<OnboardingOutcome> {
 
     print_step(6, 6, "Workplace (Identity)");
     println!(
-        "  Gloamy workspace: {}",
+        "  Owly workspace: {}",
         style(workspace_dir.display()).cyan()
     );
     println!();
@@ -308,7 +308,7 @@ pub async fn run_channels_repair_wizard_with_outcome() -> Result<OnboardingOutco
 
     let mut config = Config::load_or_init().await?;
 
-    print_step(1, 1, "Channels (How You Talk to Gloamy)");
+    print_step(1, 1, "Channels (How You Talk to Owly)");
     config.channels_config = setup_channels()?;
     config.save().await?;
     persist_workspace_selection(&config.config_path).await?;
@@ -439,8 +439,8 @@ fn apply_provider_update(
 // ── Quick setup (zero prompts) ───────────────────────────────────
 
 /// Non-interactive setup: generates a sensible default config instantly.
-/// Use `gloamy onboard` or `gloamy onboard --api-key sk-... --provider openai --memory sqlite|lucid`.
-/// Use `gloamy onboard --interactive` for the full wizard.
+/// Use `owly onboard` or `owly onboard --api-key sk-... --provider openai --memory sqlite|lucid`.
+/// Use `owly onboard --interactive` for the full wizard.
 fn backend_key_from_choice(choice: usize) -> &'static str {
     selectable_memory_backends()
         .get(choice)
@@ -504,7 +504,7 @@ pub async fn run_quick_setup(
 }
 
 fn resolve_quick_setup_dirs_with_home(home: &Path) -> (PathBuf, PathBuf) {
-    if let Ok(custom_config_dir) = crate::environment::var("GLOAMY_CONFIG_DIR") {
+    if let Ok(custom_config_dir) = crate::environment::var("OWLY_CONFIG_DIR") {
         let trimmed = custom_config_dir.trim();
         if !trimmed.is_empty() {
             let config_dir = PathBuf::from(trimmed);
@@ -512,7 +512,7 @@ fn resolve_quick_setup_dirs_with_home(home: &Path) -> (PathBuf, PathBuf) {
         }
     }
 
-    if let Ok(custom_workspace) = crate::environment::var("GLOAMY_WORKSPACE") {
+    if let Ok(custom_workspace) = crate::environment::var("OWLY_WORKSPACE") {
         let trimmed = custom_workspace.trim();
         if !trimmed.is_empty() {
             return crate::config::schema::resolve_config_dir_for_workspace(&PathBuf::from(
@@ -521,7 +521,7 @@ fn resolve_quick_setup_dirs_with_home(home: &Path) -> (PathBuf, PathBuf) {
         }
     }
 
-    let config_dir = home.join(".gloamy");
+    let config_dir = home.join(".owly");
     (config_dir.clone(), config_dir.join("workspace"))
 }
 
@@ -537,7 +537,7 @@ fn quick_setup_gateway_summary(gateway: &crate::config::GatewayConfig) -> String
     };
 
     format!(
-        "API at http://{host}:{} ({pairing}); use a standalone Gloamy client for the UI",
+        "API at http://{host}:{} ({pairing}); use a standalone Owly client for the UI",
         gateway.port
     )
 }
@@ -565,17 +565,17 @@ async fn run_quick_setup_with_home(
     let codex_sign_in = canonical_provider == "openai-codex";
     anyhow::ensure!(
         !codex_sign_in || credential_override.is_none(),
-        "OpenAI Codex uses ChatGPT sign-in. Run gloamy auth login openai-codex."
+        "OpenAI Codex uses ChatGPT sign-in. Run owly auth login openai-codex."
     );
 
-    let (gloamy_dir, workspace_dir) = resolve_quick_setup_dirs_with_home(home);
-    let config_path = gloamy_dir.join("config.toml");
+    let (owly_dir, workspace_dir) = resolve_quick_setup_dirs_with_home(home);
+    let config_path = owly_dir.join("config.toml");
 
     ensure_onboard_overwrite_allowed(&config_path, force)?;
     fs::create_dir_all(&workspace_dir)
         .await
         .context("Failed to create workspace directory")?;
-    crate::model_catalog::global().load_from_dir(&gloamy_dir)?;
+    crate::model_catalog::global().load_from_dir(&owly_dir)?;
 
     let model = if codex_sign_in && model_override.is_none() {
         crate::model_catalog::recommended_model(canonical_provider)
@@ -653,7 +653,7 @@ async fn run_quick_setup_with_home(
     let default_ctx = ProjectContext {
         user_name: crate::environment::var("USER").unwrap_or_else(|_| "User".into()),
         timezone: "UTC".into(),
-        agent_name: "Gloamy".into(),
+        agent_name: "Owly".into(),
         communication_style:
             "Be warm, natural, and clear. Use occasional relevant emojis (1-2 max) and avoid robotic phrasing."
                 .into(),
@@ -733,35 +733,35 @@ async fn run_quick_setup_with_home(
     println!("  {}", style("Next steps:").white().bold());
     if credential_override.is_none() {
         if provider_supports_keyless_local_usage(&provider_name) {
-            println!("    1. Chat:     gloamy agent -m \"Hello!\"");
-            println!("    2. Gateway:  gloamy gateway");
-            println!("    3. Status:   gloamy status");
+            println!("    1. Chat:     owly agent -m \"Hello!\"");
+            println!("    2. Gateway:  owly gateway");
+            println!("    3. Status:   owly status");
         } else if provider_supports_device_flow(&provider_name) {
             if canonical_provider_name(&provider_name) == "copilot" {
-                println!("    1. Chat:              gloamy agent -m \"Hello!\"");
+                println!("    1. Chat:              owly agent -m \"Hello!\"");
                 println!("       (device / OAuth auth will prompt on first run)");
-                println!("    2. Gateway:           gloamy gateway");
-                println!("    3. Status:            gloamy status");
+                println!("    2. Gateway:           owly gateway");
+                println!("    3. Status:            owly status");
             } else {
                 println!(
-                    "    1. Login:             gloamy auth login --provider {}",
+                    "    1. Login:             owly auth login --provider {}",
                     provider_name
                 );
-                println!("    2. Chat:              gloamy agent -m \"Hello!\"");
-                println!("    3. Gateway:           gloamy gateway");
-                println!("    4. Status:            gloamy status");
+                println!("    2. Chat:              owly agent -m \"Hello!\"");
+                println!("    3. Gateway:           owly gateway");
+                println!("    4. Status:            owly status");
             }
         } else {
             let env_var = provider_env_var(&provider_name);
             println!("    1. Set your API key:  export {env_var}=\"sk-...\"");
-            println!("    2. Or edit:           ~/.gloamy/config.toml");
-            println!("    3. Chat:              gloamy agent -m \"Hello!\"");
-            println!("    4. Gateway:           gloamy gateway");
+            println!("    2. Or edit:           ~/.owly/config.toml");
+            println!("    3. Chat:              owly agent -m \"Hello!\"");
+            println!("    4. Gateway:           owly gateway");
         }
     } else {
-        println!("    1. Chat:     gloamy agent -m \"Hello!\"");
-        println!("    2. Gateway:  gloamy gateway");
-        println!("    3. Status:   gloamy status");
+        println!("    1. Chat:     owly agent -m \"Hello!\"");
+        println!("    2. Gateway:  owly gateway");
+        println!("    3. Status:   owly status");
     }
     println!();
 
@@ -1492,7 +1492,7 @@ pub async fn run_models_refresh(
             print_model_preview(&cached.models);
             println!();
             println!(
-                "Tip: run `gloamy models refresh --force --provider {}` to fetch latest now.",
+                "Tip: run `owly models refresh --force --provider {}` to fetch latest now.",
                 provider_name
             );
             return Ok(());
@@ -1573,7 +1573,7 @@ pub async fn run_models_list(config: &Config, provider_override: Option<&str>) -
     let Some(cached) = cached else {
         println!();
         println!(
-            "  No cached models for '{provider_name}'. Run: gloamy models refresh --provider {provider_name}"
+            "  No cached models for '{provider_name}'. Run: owly models refresh --provider {provider_name}"
         );
         println!();
         return Ok(());
@@ -1776,7 +1776,7 @@ fn resolve_interactive_onboarding_mode(
 
 fn is_ci_auto_confirm() -> bool {
     crate::util::is_ci_mode()
-        || std::env::var("GLOAMY_CI")
+        || std::env::var("OWLY_CI")
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(false)
 }
@@ -1980,7 +1980,7 @@ async fn setup_provider(workspace_dir: &Path) -> Result<(String, String, String,
             style("Custom Provider Setup").white().bold(),
             style("— any OpenAI-compatible API").dim()
         );
-        print_bullet("Gloamy works with ANY API that speaks the OpenAI chat completions format.");
+        print_bullet("Owly works with ANY API that speaks the OpenAI chat completions format.");
         print_bullet("Examples: LiteLLM, LocalAI, vLLM, text-generation-webui, LM Studio, etc.");
         println!();
 
@@ -2029,8 +2029,8 @@ async fn setup_provider(workspace_dir: &Path) -> Result<(String, String, String,
     let mut provider_api_url: Option<String> = None;
     let api_key = if provider_name == "codex-app-server" {
         if crate::codex_app_server::CodexAppServerClient::is_installed() {
-            print_bullet("Using the locally installed Codex CLI; no Gloamy API key is needed.");
-            print_bullet("Sign in with `gloamy auth login --provider codex-app-server`.");
+            print_bullet("Using the locally installed Codex CLI; no Owly API key is needed.");
+            print_bullet("Sign in with `owly auth login --provider codex-app-server`.");
         } else {
             print_bullet("Codex CLI was not found on PATH. Install it before using this provider.");
         }
@@ -2222,7 +2222,7 @@ async fn setup_provider(workspace_dir: &Path) -> Result<(String, String, String,
                 "{} Gemini CLI credentials detected! You can skip the API key.",
                 style("✓").green().bold()
             ));
-            print_bullet("Gloamy will reuse your existing Gemini CLI authentication.");
+            print_bullet("Owly will reuse your existing Gemini CLI authentication.");
             println!();
 
             let use_cli: bool = dialoguer::Confirm::new()
@@ -2708,8 +2708,8 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
 
     if !login_now {
         print_bullet(&format!(
-            "Before starting Gloamy, run: {}",
-            style("gloamy auth login openai-codex").yellow()
+            "Before starting Owly, run: {}",
+            style("owly auth login openai-codex").yellow()
         ));
         print_bullet("(Add --device-code if running on a headless/SSH server.)");
         return Ok(());
@@ -2755,7 +2755,7 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
                 println!(
                     "  {} Device-code flow unavailable ({e}). Run `{}` after onboarding.",
                     style("!").yellow().bold(),
-                    style("gloamy auth login openai-codex --device-code").yellow()
+                    style("owly auth login openai-codex --device-code").yellow()
                 );
                 return Ok(());
             }
@@ -2793,7 +2793,7 @@ async fn run_openai_codex_oauth_onboarding(workspace_dir: &Path) -> Result<()> {
             println!(
                 "  {} Callback capture failed ({e}). Run `{}` after onboarding.",
                 style("!").yellow().bold(),
-                style("gloamy auth login openai-codex").yellow()
+                style("owly auth login openai-codex").yellow()
             );
         }
     }
@@ -2811,7 +2811,7 @@ fn provider_supports_device_flow(provider_name: &str) -> bool {
 // ── Step 5: Tool Mode & Security ────────────────────────────────
 
 fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
-    print_bullet("Choose how Gloamy connects to external apps.");
+    print_bullet("Choose how Owly connects to external apps.");
     print_bullet("You can always change this later in config.toml.");
     println!();
 
@@ -2839,7 +2839,7 @@ fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
                 style("— 1000+ OAuth integrations (Gmail, Notion, GitHub, Slack, ...)").dim()
             );
             print_bullet("Get your API key at: https://app.composio.dev/settings");
-            print_bullet("Gloamy uses Composio as a tool — your core agent stays local.");
+            print_bullet("Owly uses Composio as a tool — your core agent stays local.");
             println!();
 
             let api_key: String = Input::new()
@@ -2904,7 +2904,7 @@ fn setup_tool_mode() -> Result<(ComposioConfig, OneConfig, SecretsConfig)> {
 
     // ── Encrypted secrets ──
     println!();
-    print_bullet("Gloamy can encrypt API keys stored in config.toml.");
+    print_bullet("Owly can encrypt API keys stored in config.toml.");
     print_bullet("A local key file protects against plaintext exposure and accidental leaks.");
 
     let encrypt = Confirm::new()
@@ -2978,7 +2978,7 @@ fn setup_project_context() -> Result<ProjectContext> {
 
     let agent_name: String = Input::new()
         .with_prompt("  Agent name")
-        .default("Gloamy".into())
+        .default("Owly".into())
         .interact_text()?;
 
     let style_options = vec![
@@ -3032,7 +3032,7 @@ fn setup_project_context() -> Result<ProjectContext> {
 // ── Step 6: Memory Configuration ───────────────────────────────
 
 fn setup_memory() -> Result<MemoryConfig> {
-    print_bullet("Choose how Gloamy stores and searches memories.");
+    print_bullet("Choose how Owly stores and searches memories.");
     print_bullet("You can always change this later in config.toml.");
     println!();
 
@@ -3115,7 +3115,7 @@ fn channel_menu_choices() -> &'static [ChannelMenuChoice] {
 
 #[allow(clippy::too_many_lines)]
 fn setup_channels() -> Result<ChannelsConfig> {
-    print_bullet("Channels let you talk to Gloamy from anywhere.");
+    print_bullet("Channels let you talk to Owly from anywhere.");
     print_bullet("CLI is always available. Connect more channels now.");
     println!();
 
@@ -3270,7 +3270,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                 println!(
                     "  {} {}",
                     style("Telegram Setup").white().bold(),
-                    style("— talk to Gloamy from Telegram").dim()
+                    style("— talk to Owly from Telegram").dim()
                 );
                 print_bullet("1. Open Telegram and message @BotFather");
                 print_bullet("2. Send /newbot and follow the prompts");
@@ -3368,7 +3368,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                 println!(
                     "  {} {}",
                     style("Discord Setup").white().bold(),
-                    style("— talk to Gloamy from Discord").dim()
+                    style("— talk to Owly from Discord").dim()
                 );
                 print_bullet("1. Go to https://discord.com/developers/applications");
                 print_bullet("2. Create a New Application → Bot → Copy token");
@@ -3467,7 +3467,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                 println!(
                     "  {} {}",
                     style("Slack Setup").white().bold(),
-                    style("— talk to Gloamy from Slack").dim()
+                    style("— talk to Owly from Slack").dim()
                 );
                 print_bullet("1. Go to https://api.slack.com/apps → Create New App");
                 print_bullet("2. Add Bot Token Scopes: chat:write, channels:history");
@@ -3605,7 +3605,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                     continue;
                 }
 
-                print_bullet("Gloamy reads your iMessage database and replies via AppleScript.");
+                print_bullet("Owly reads your iMessage database and replies via AppleScript.");
                 print_bullet(
                     "You need to grant Full Disk Access to your terminal in System Settings.",
                 );
@@ -3855,7 +3855,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                     println!(
                         "  {} {}",
                         style("→").dim(),
-                        style("To enable it: cargo install gloamy --features whatsapp-web").dim()
+                        style("To enable it: cargo install owly --features whatsapp-web").dim()
                     );
                     println!(
                         "  {} {}",
@@ -3895,7 +3895,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
 
                     let session_path: String = Input::new()
                         .with_prompt("  Session database path")
-                        .default("~/.gloamy/state/whatsapp-web/session.db".into())
+                        .default("~/.owly/state/whatsapp-web/session.db".into())
                         .interact_text()?;
 
                     if session_path.trim().is_empty() {
@@ -3985,7 +3985,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
 
                 let verify_token: String = Input::new()
                     .with_prompt("  Webhook verify token (create your own)")
-                    .default("gloamy-whatsapp-verify".into())
+                    .default("owly-whatsapp-verify".into())
                     .interact_text()?;
 
                 // Test connection (run entirely in separate thread — Response must be used/dropped there)
@@ -4041,7 +4041,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                     access_token: Some(access_token.trim().to_string()),
                     phone_number_id: Some(phone_number_id.trim().to_string()),
                     verify_token: Some(verify_token.trim().to_string()),
-                    app_secret: None, // Can be set via GLOAMY_WHATSAPP_APP_SECRET env var
+                    app_secret: None, // Can be set via OWLY_WHATSAPP_APP_SECRET env var
                     session_path: None,
                     pair_phone: None,
                     pair_code: None,
@@ -4452,7 +4452,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                 println!(
                     "  {} {}",
                     style(format!("{provider_label} Setup")).white().bold(),
-                    style(format!("— talk to Gloamy from {provider_label}")).dim()
+                    style(format!("— talk to Owly from {provider_label}")).dim()
                 );
                 print_bullet(&format!(
                     "1. Go to {provider_label} Open Platform ({provider_host})"
@@ -4626,7 +4626,7 @@ fn setup_channels() -> Result<ChannelsConfig> {
                     style("Nostr Setup").white().bold(),
                     style("— private messages via NIP-04 & NIP-17").dim()
                 );
-                print_bullet("Gloamy will listen for encrypted DMs on Nostr relays.");
+                print_bullet("Owly will listen for encrypted DMs on Nostr relays.");
                 print_bullet("You need a Nostr private key (hex or nsec) and at least one relay.");
                 println!();
 
@@ -4894,7 +4894,7 @@ fn setup_tunnel() -> Result<crate::config::TunnelConfig> {
 #[allow(clippy::too_many_lines)]
 async fn scaffold_workspace(workspace_dir: &Path, ctx: &ProjectContext) -> Result<()> {
     let agent = if ctx.agent_name.is_empty() {
-        "Gloamy"
+        "Owly"
     } else {
         &ctx.agent_name
     };
@@ -5186,13 +5186,13 @@ Which future situations this should influence.\n";
     // strips leading whitespace, which would flatten the nested lists here.
     let integrations = "# Third-Party Integrations Guide
 
-As Gloamy, you should proactively assist users in setting up powerful third-party tool integrations, specifically **Composio** and **One**. When users ask about adding new capabilities, connecting to external services (like Slack, GitHub, Jira, Shopify, etc.), or using extra extensions, guide them using the following knowledge.
+As Owly, you should proactively assist users in setting up powerful third-party tool integrations, specifically **Composio** and **One**. When users ask about adding new capabilities, connecting to external services (like Slack, GitHub, Jira, Shopify, etc.), or using extra extensions, guide them using the following knowledge.
 
 ## Composio
 Composio provides a massive suite of pre-built tools and authenticated integrations tailored for AI agents.
 - **Features**: Connects seamlessly to 100+ apps (GitHub, Slack, Google Calendar, Notion, Jira, etc.) with fully managed authentication.
 - **How to Get an API Key**: Guide the user to visit the Composio platform (https://composio.dev), sign up, and generate an API key from their dashboard/settings.
-- **Configuration**: Instruct the user to add their Composio API key to their Gloamy configuration (usually by adding it to their `config.toml` under the appropriate integrations block or exporting it as `COMPOSIO_API_KEY` in their environment).
+- **Configuration**: Instruct the user to add their Composio API key to their Owly configuration (usually by adding it to their `config.toml` under the appropriate integrations block or exporting it as `COMPOSIO_API_KEY` in their environment).
 
 ## One (One CLI)
 One is a unified CLI and MCP interface for interacting with 250+ third-party platforms (Gmail, Shopify, HubSpot, Stripe, Salesforce, etc.) through their APIs.
@@ -5282,7 +5282,7 @@ fn print_summary(config: &Config) {
     println!(
         "  {}  {}",
         style("⚡").cyan(),
-        style("Gloamy is ready!").white().bold()
+        style("Owly is ready!").white().bold()
     );
     println!(
         "  {}",
@@ -5393,7 +5393,7 @@ fn print_summary(config: &Config) {
             );
             println!(
                 "       {}",
-                style("gloamy auth login openai-codex --device-code").yellow()
+                style("owly auth login openai-codex --device-code").yellow()
             );
         } else if provider == "anthropic" {
             println!(
@@ -5406,7 +5406,7 @@ fn print_summary(config: &Config) {
             );
             println!(
                 "       {}",
-                style("or: gloamy auth paste-token --provider anthropic --auth-kind authorization")
+                style("or: owly auth paste-token --provider anthropic --auth-kind authorization")
                     .yellow()
             );
         } else {
@@ -5431,7 +5431,7 @@ fn print_summary(config: &Config) {
             style(format!("{step}.")).cyan().bold(),
             style("Launch your channels").white().bold()
         );
-        println!("       {}", style("gloamy channel start").yellow());
+        println!("       {}", style("owly channel start").yellow());
         println!();
         step += 1;
     }
@@ -5442,7 +5442,7 @@ fn print_summary(config: &Config) {
     );
     println!(
         "       {}",
-        style("gloamy agent -m \"Hello, Gloamy!\"").yellow()
+        style("owly agent -m \"Hello, Owly!\"").yellow()
     );
     println!();
     step += 1;
@@ -5451,7 +5451,7 @@ fn print_summary(config: &Config) {
         "    {} Start interactive CLI mode:",
         style(format!("{step}.")).cyan().bold()
     );
-    println!("       {}", style("gloamy agent").yellow());
+    println!("       {}", style("owly agent").yellow());
     println!();
     step += 1;
 
@@ -5459,7 +5459,7 @@ fn print_summary(config: &Config) {
         "    {} Check full status:",
         style(format!("{step}.")).cyan().bold()
     );
-    println!("       {}", style("gloamy status").yellow());
+    println!("       {}", style("owly status").yellow());
 
     println!();
     println!(
@@ -5568,7 +5568,7 @@ mod tests {
 
         assert_eq!(
             quick_setup_gateway_summary(&gateway),
-            "API at http://[::1]:43123 (pairing required); use a standalone Gloamy client for the UI"
+            "API at http://[::1]:43123 (pairing required); use a standalone Owly client for the UI"
         );
     }
 
@@ -5626,8 +5626,8 @@ mod tests {
     #[tokio::test]
     async fn quick_setup_model_override_persists_to_config_toml() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
 
         let config = run_quick_setup_with_home(
@@ -5653,10 +5653,10 @@ mod tests {
     #[tokio::test]
     async fn quick_setup_can_defer_codex_model_selection_to_oauth() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
-        let directory = tmp.path().join(".gloamy");
+        let directory = tmp.path().join(".owly");
         tokio::fs::create_dir_all(&directory).await.unwrap();
         tokio::fs::write(
             directory.join("model-catalog.toml"),
@@ -5683,8 +5683,8 @@ mod tests {
     #[tokio::test]
     async fn quick_setup_rejects_an_api_key_for_codex_oauth() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
         let error = run_quick_setup_with_home(
             Some("fixture-key"),
@@ -5697,20 +5697,20 @@ mod tests {
         .await
         .unwrap_err();
         assert!(error.to_string().contains("ChatGPT sign-in"), "{error}");
-        assert!(!tmp.path().join(".gloamy/config.toml").exists());
+        assert!(!tmp.path().join(".owly/config.toml").exists());
     }
 
     #[tokio::test]
     async fn quick_setup_requires_model_when_catalog_has_no_eligible_default() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
-        tokio::fs::create_dir_all(tmp.path().join(".gloamy"))
+        tokio::fs::create_dir_all(tmp.path().join(".owly"))
             .await
             .unwrap();
         tokio::fs::write(
-            tmp.path().join(".gloamy/model-catalog.toml"),
+            tmp.path().join(".owly/model-catalog.toml"),
             "schema_version = 1\nmodels = []\n",
         )
         .await
@@ -5733,13 +5733,13 @@ mod tests {
     #[tokio::test]
     async fn quick_setup_existing_config_requires_force_when_non_interactive() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
-        let gloamy_dir = tmp.path().join(".gloamy");
-        let config_path = gloamy_dir.join("config.toml");
+        let owly_dir = tmp.path().join(".owly");
+        let config_path = owly_dir.join("config.toml");
 
-        tokio::fs::create_dir_all(&gloamy_dir).await.unwrap();
+        tokio::fs::create_dir_all(&owly_dir).await.unwrap();
         tokio::fs::write(&config_path, "default_provider = \"openai\"\n")
             .await
             .unwrap();
@@ -5763,13 +5763,13 @@ mod tests {
     #[tokio::test]
     async fn quick_setup_existing_config_overwrites_with_force() {
         let _env_guard = env_lock().lock().await;
-        let _workspace_env = EnvVarGuard::unset("GLOAMY_WORKSPACE");
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+        let _workspace_env = EnvVarGuard::unset("OWLY_WORKSPACE");
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
         let tmp = TempDir::new().unwrap();
-        let gloamy_dir = tmp.path().join(".gloamy");
-        let config_path = gloamy_dir.join("config.toml");
+        let owly_dir = tmp.path().join(".owly");
+        let config_path = owly_dir.join("config.toml");
 
-        tokio::fs::create_dir_all(&gloamy_dir).await.unwrap();
+        tokio::fs::create_dir_all(&owly_dir).await.unwrap();
         tokio::fs::write(
             &config_path,
             "default_provider = \"anthropic\"\ndefault_model = \"stale-model\"\n",
@@ -5801,13 +5801,13 @@ mod tests {
     async fn quick_setup_respects_zero_claw_workspace_env_layout() {
         let _env_guard = env_lock().lock().await;
         let tmp = TempDir::new().unwrap();
-        let workspace_root = tmp.path().join("gloamy-data");
+        let workspace_root = tmp.path().join("owly-data");
         let workspace_dir = workspace_root.join("workspace");
-        let expected_config_path = workspace_root.join(".gloamy").join("config.toml");
+        let expected_config_path = workspace_root.join(".owly").join("config.toml");
 
         let _workspace_env =
-            EnvVarGuard::set("GLOAMY_WORKSPACE", workspace_dir.to_string_lossy().as_ref());
-        let _config_env = EnvVarGuard::unset("GLOAMY_CONFIG_DIR");
+            EnvVarGuard::set("OWLY_WORKSPACE", workspace_dir.to_string_lossy().as_ref());
+        let _config_env = EnvVarGuard::unset("OWLY_CONFIG_DIR");
 
         let config = run_quick_setup_with_home(
             Some("sk-env"),
@@ -5818,7 +5818,7 @@ mod tests {
             tmp.path(),
         )
         .await
-        .expect("quick setup should honor GLOAMY_WORKSPACE");
+        .expect("quick setup should honor OWLY_WORKSPACE");
 
         assert_eq!(config.workspace_dir, workspace_dir);
         assert_eq!(config.config_path, expected_config_path);
@@ -6010,8 +6010,8 @@ mod tests {
             .await
             .unwrap();
         assert!(
-            identity.contains("**Name:** Gloamy"),
-            "should default agent name to Gloamy"
+            identity.contains("**Name:** Owly"),
+            "should default agent name to Owly"
         );
 
         let user_md = tokio::fs::read_to_string(tmp.path().join("USER.md"))
@@ -6245,7 +6245,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let ctx = ProjectContext {
             user_name: "José María".into(),
-            agent_name: "Gloamy-v2".into(),
+            agent_name: "Owly-v2".into(),
             timezone: "Europe/Madrid".into(),
             communication_style: "Be direct.".into(),
         };
@@ -6259,7 +6259,7 @@ mod tests {
         let soul = tokio::fs::read_to_string(tmp.path().join("SOUL.md"))
             .await
             .unwrap();
-        assert!(soul.contains("Gloamy-v2"));
+        assert!(soul.contains("Owly-v2"));
     }
 
     // ── scaffold_workspace: full personalization round-trip ─────

@@ -1,18 +1,18 @@
-//! OpenAPI 3.1 specification for the Gloamy Gateway HTTP/WebSocket API.
+//! OpenAPI 3.1 specification for the Owly Gateway HTTP/WebSocket API.
 
 use axum::{Json, response::IntoResponse};
 use serde_json::{Value, json};
 
 mod operations;
 
-/// Build the canonical OpenAPI 3.1.0 document for the Gloamy Gateway.
+/// Build the canonical OpenAPI 3.1.0 document for the Owly Gateway.
 pub fn openapi_document() -> Value {
     let mut doc = json!({
         "openapi": "3.1.0",
         "info": {
-            "title": "Gloamy Gateway API",
+            "title": "Owly Gateway API",
             "version": env!("CARGO_PKG_VERSION"),
-            "description": "Headless REST, WebSocket, and SSE API for the Gloamy autonomous agent runtime."
+            "description": "Headless REST, WebSocket, and SSE API for the Owly autonomous agent runtime."
         },
         "servers": [
             { "url": "http://127.0.0.1:42617", "description": "Local default gateway" }
@@ -20,7 +20,7 @@ pub fn openapi_document() -> Value {
         "components": {
             "securitySchemes": {
                 "bearerAuth": { "type": "http", "scheme": "bearer" },
-                "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "gloamy_session" },
+                "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "owly_session" },
                 "pairingCode": { "type": "apiKey", "in": "header", "name": "X-Pairing-Code" }
             },
             "schemas": {

@@ -9,7 +9,7 @@ Options:
     --mode brief|full   Output mode (default: full)
                         brief: billable minutes/hours table only
                         full:  detailed breakdown with per-run list
-    --repo OWNER/NAME   Repository (default: iBz-04/gloamy)
+    --repo OWNER/NAME   Repository (default: iBz-04/owly)
     -h, --help          Show this help message
 """
 
@@ -38,8 +38,8 @@ def parse_args():
     )
     parser.add_argument(
         "--repo",
-        default="iBz-04/gloamy",
-        help="Repository in OWNER/NAME format (default: iBz-04/gloamy)",
+        default="iBz-04/owly",
+        help="Repository in OWNER/NAME format (default: iBz-04/owly)",
     )
     return parser.parse_args()
 

@@ -1,4 +1,4 @@
-//! Performance benchmarks for Gloamy hot paths.
+//! Performance benchmarks for Owly hot paths.
 //!
 //! Benchmarks cover:
 //!   - Tool dispatch (XML parsing, native parsing)
@@ -7,20 +7,20 @@
 //!
 //! Run: `cargo bench`
 //!
-//! Ref: https://github.com/iBz-04/gloamy/issues/618 (item 7)
+//! Ref: https://github.com/iBz-04/owly/issues/618 (item 7)
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 use std::sync::{Arc, Mutex};
 
-use gloamy::agent::agent::Agent;
-use gloamy::agent::dispatcher::{NativeToolDispatcher, ToolDispatcher, XmlToolDispatcher};
-use gloamy::config::MemoryConfig;
-use gloamy::memory;
-use gloamy::memory::{Memory, MemoryCategory};
-use gloamy::observability::{NoopObserver, Observer};
-use gloamy::providers::{ChatRequest, ChatResponse, Provider, ToolCall};
-use gloamy::tools::{Tool, ToolResult};
+use owly::agent::agent::Agent;
+use owly::agent::dispatcher::{NativeToolDispatcher, ToolDispatcher, XmlToolDispatcher};
+use owly::config::MemoryConfig;
+use owly::memory;
+use owly::memory::{Memory, MemoryCategory};
+use owly::observability::{NoopObserver, Observer};
+use owly::providers::{ChatRequest, ChatResponse, Provider, ToolCall};
+use owly::tools::{Tool, ToolResult};
 
 use anyhow::Result;
 use async_trait::async_trait;
@@ -153,7 +153,7 @@ fn bench_xml_parsing(c: &mut Criterion) {
         text: Some(
             r#"Here is my analysis.
 <tool_call>
-{"name": "search", "arguments": {"query": "gloamy architecture"}}
+{"name": "search", "arguments": {"query": "owly architecture"}}
 </tool_call>
 Let me know if you need more."#
                 .into(),
@@ -203,7 +203,7 @@ fn bench_native_parsing(c: &mut Criterion) {
             ToolCall {
                 id: "tc1".into(),
                 name: "search".into(),
-                arguments: r#"{"query": "gloamy"}"#.into(),
+                arguments: r#"{"query": "owly"}"#.into(),
             },
             ToolCall {
                 id: "tc2".into(),
@@ -234,7 +234,7 @@ fn bench_memory_operations(c: &mut Criterion) {
         for i in 0..100 {
             mem.store(
                 &format!("key_{i}"),
-                &format!("Content entry number {i} about gloamy agent runtime"),
+                &format!("Content entry number {i} about owly agent runtime"),
                 MemoryCategory::Core,
                 None,
             )
@@ -262,11 +262,7 @@ fn bench_memory_operations(c: &mut Criterion) {
 
     c.bench_function("memory_recall_top10", |b| {
         b.iter(|| {
-            rt.block_on(async {
-                mem.recall(black_box("gloamy agent"), 10, None)
-                    .await
-                    .unwrap()
-            })
+            rt.block_on(async { mem.recall(black_box("owly agent"), 10, None).await.unwrap() })
         });
     });
 

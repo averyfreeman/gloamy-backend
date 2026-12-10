@@ -33,54 +33,54 @@ impl PrometheusObserver {
         let registry = Registry::new();
 
         let agent_starts = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_agent_starts_total", "Total agent invocations"),
+            prometheus::Opts::new("owly_agent_starts_total", "Total agent invocations"),
             &["provider", "model"],
         )
         .expect("valid metric");
 
         let llm_requests = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_llm_requests_total", "Total LLM provider requests"),
+            prometheus::Opts::new("owly_llm_requests_total", "Total LLM provider requests"),
             &["provider", "model", "success"],
         )
         .expect("valid metric");
 
         let tokens_input_total = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_tokens_input_total", "Total input tokens consumed"),
+            prometheus::Opts::new("owly_tokens_input_total", "Total input tokens consumed"),
             &["provider", "model"],
         )
         .expect("valid metric");
 
         let tokens_output_total = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_tokens_output_total", "Total output tokens consumed"),
+            prometheus::Opts::new("owly_tokens_output_total", "Total output tokens consumed"),
             &["provider", "model"],
         )
         .expect("valid metric");
 
         let tool_calls = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_tool_calls_total", "Total tool calls"),
+            prometheus::Opts::new("owly_tool_calls_total", "Total tool calls"),
             &["tool", "success"],
         )
         .expect("valid metric");
 
         let channel_messages = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_channel_messages_total", "Total channel messages"),
+            prometheus::Opts::new("owly_channel_messages_total", "Total channel messages"),
             &["channel", "direction"],
         )
         .expect("valid metric");
 
         let heartbeat_ticks =
-            prometheus::IntCounter::new("gloamy_heartbeat_ticks_total", "Total heartbeat ticks")
+            prometheus::IntCounter::new("owly_heartbeat_ticks_total", "Total heartbeat ticks")
                 .expect("valid metric");
 
         let errors = IntCounterVec::new(
-            prometheus::Opts::new("gloamy_errors_total", "Total errors by component"),
+            prometheus::Opts::new("owly_errors_total", "Total errors by component"),
             &["component"],
         )
         .expect("valid metric");
 
         let agent_duration = HistogramVec::new(
             HistogramOpts::new(
-                "gloamy_agent_duration_seconds",
+                "owly_agent_duration_seconds",
                 "Agent invocation duration in seconds",
             )
             .buckets(vec![0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0]),
@@ -90,7 +90,7 @@ impl PrometheusObserver {
 
         let tool_duration = HistogramVec::new(
             HistogramOpts::new(
-                "gloamy_tool_duration_seconds",
+                "owly_tool_duration_seconds",
                 "Tool execution duration in seconds",
             )
             .buckets(vec![0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0]),
@@ -99,26 +99,23 @@ impl PrometheusObserver {
         .expect("valid metric");
 
         let request_latency = Histogram::with_opts(
-            HistogramOpts::new(
-                "gloamy_request_latency_seconds",
-                "Request latency in seconds",
-            )
-            .buckets(vec![0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]),
+            HistogramOpts::new("owly_request_latency_seconds", "Request latency in seconds")
+                .buckets(vec![0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]),
         )
         .expect("valid metric");
 
         let tokens_used =
-            prometheus::IntGauge::new("gloamy_tokens_used_last", "Tokens used in the last request")
+            prometheus::IntGauge::new("owly_tokens_used_last", "Tokens used in the last request")
                 .expect("valid metric");
 
         let active_sessions = GaugeVec::new(
-            prometheus::Opts::new("gloamy_active_sessions", "Number of active sessions"),
+            prometheus::Opts::new("owly_active_sessions", "Number of active sessions"),
             &[],
         )
         .expect("valid metric");
 
         let queue_depth = GaugeVec::new(
-            prometheus::Opts::new("gloamy_queue_depth", "Message queue depth"),
+            prometheus::Opts::new("owly_queue_depth", "Message queue depth"),
             &[],
         )
         .expect("valid metric");
@@ -357,10 +354,10 @@ mod tests {
         obs.record_metric(&ObserverMetric::RequestLatency(Duration::from_millis(250)));
 
         let output = obs.encode();
-        assert!(output.contains("gloamy_agent_starts_total"));
-        assert!(output.contains("gloamy_tool_calls_total"));
-        assert!(output.contains("gloamy_heartbeat_ticks_total"));
-        assert!(output.contains("gloamy_request_latency_seconds"));
+        assert!(output.contains("owly_agent_starts_total"));
+        assert!(output.contains("owly_tool_calls_total"));
+        assert!(output.contains("owly_heartbeat_ticks_total"));
+        assert!(output.contains("owly_request_latency_seconds"));
     }
 
     #[test]
@@ -372,7 +369,7 @@ mod tests {
         }
 
         let output = obs.encode();
-        assert!(output.contains("gloamy_heartbeat_ticks_total 3"));
+        assert!(output.contains("owly_heartbeat_ticks_total 3"));
     }
 
     #[test]
@@ -396,8 +393,8 @@ mod tests {
         });
 
         let output = obs.encode();
-        assert!(output.contains(r#"gloamy_tool_calls_total{success="true",tool="shell"} 2"#));
-        assert!(output.contains(r#"gloamy_tool_calls_total{success="false",tool="shell"} 1"#));
+        assert!(output.contains(r#"owly_tool_calls_total{success="true",tool="shell"} 2"#));
+        assert!(output.contains(r#"owly_tool_calls_total{success="false",tool="shell"} 1"#));
     }
 
     #[test]
@@ -417,8 +414,8 @@ mod tests {
         });
 
         let output = obs.encode();
-        assert!(output.contains(r#"gloamy_errors_total{component="provider"} 2"#));
-        assert!(output.contains(r#"gloamy_errors_total{component="channels"} 1"#));
+        assert!(output.contains(r#"owly_errors_total{component="provider"} 2"#));
+        assert!(output.contains(r#"owly_errors_total{component="channels"} 1"#));
     }
 
     #[test]
@@ -428,7 +425,7 @@ mod tests {
         obs.record_metric(&ObserverMetric::TokensUsed(200));
 
         let output = obs.encode();
-        assert!(output.contains("gloamy_tokens_used_last 200"));
+        assert!(output.contains("owly_tokens_used_last 200"));
     }
 
     #[test]
@@ -456,13 +453,13 @@ mod tests {
 
         let output = obs.encode();
         assert!(output.contains(
-            r#"gloamy_llm_requests_total{model="synthetic-model-012",provider="openrouter",success="true"} 2"#
+            r#"owly_llm_requests_total{model="synthetic-model-012",provider="openrouter",success="true"} 2"#
         ));
         assert!(output.contains(
-            r#"gloamy_tokens_input_total{model="synthetic-model-012",provider="openrouter"} 300"#
+            r#"owly_tokens_input_total{model="synthetic-model-012",provider="openrouter"} 300"#
         ));
         assert!(output.contains(
-            r#"gloamy_tokens_output_total{model="synthetic-model-012",provider="openrouter"} 130"#
+            r#"owly_tokens_output_total{model="synthetic-model-012",provider="openrouter"} 130"#
         ));
     }
 
@@ -482,10 +479,10 @@ mod tests {
 
         let output = obs.encode();
         assert!(output.contains(
-            r#"gloamy_llm_requests_total{model="synthetic-model-048",provider="ollama",success="false"} 1"#
+            r#"owly_llm_requests_total{model="synthetic-model-048",provider="ollama",success="false"} 1"#
         ));
         // Token counters should not appear (no data recorded)
-        assert!(!output.contains("gloamy_tokens_input_total{"));
-        assert!(!output.contains("gloamy_tokens_output_total{"));
+        assert!(!output.contains("owly_tokens_input_total{"));
+        assert!(!output.contains("owly_tokens_output_total{"));
     }
 }

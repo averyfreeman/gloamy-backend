@@ -687,7 +687,7 @@ fn zai_base_url(name: &str) -> Option<&'static str> {
 pub struct ProviderRuntimeOptions {
     pub auth_profile_override: Option<String>,
     pub provider_api_url: Option<String>,
-    pub gloamy_dir: Option<PathBuf>,
+    pub owly_dir: Option<PathBuf>,
     pub secrets_encrypt: bool,
     pub reasoning_enabled: Option<bool>,
 }
@@ -697,7 +697,7 @@ impl Default for ProviderRuntimeOptions {
         Self {
             auth_profile_override: None,
             provider_api_url: None,
-            gloamy_dir: None,
+            owly_dir: None,
             secrets_encrypt: true,
             reasoning_enabled: None,
         }
@@ -794,7 +794,7 @@ pub async fn api_error(provider: &str, response: reqwest::Response) -> anyhow::E
 /// Resolution order:
 /// 1. Explicitly provided `api_key` parameter (trimmed, filtered if empty)
 /// 2. Provider-specific environment variable (e.g., `ANTHROPIC_OAUTH_TOKEN`, `OPENROUTER_API_KEY`)
-/// 3. Generic fallback variables (`GLOAMY_API_KEY`, `API_KEY`)
+/// 3. Generic fallback variables (`OWLY_API_KEY`, `API_KEY`)
 ///
 /// For Anthropic, the provider-specific env var is `ANTHROPIC_OAUTH_TOKEN` (for setup-tokens)
 /// followed by `ANTHROPIC_API_KEY` (for regular API keys).
@@ -889,7 +889,7 @@ fn resolve_provider_credential(name: &str, credential_override: Option<&str>) ->
         return None;
     }
 
-    for env_var in ["GLOAMY_API_KEY", "API_KEY"] {
+    for env_var in ["OWLY_API_KEY", "API_KEY"] {
         if let Ok(value) = crate::environment::var(env_var) {
             let value = value.trim();
             if !value.is_empty() {
@@ -933,7 +933,7 @@ fn validate_codex_app_server_profile_override(
         .is_some_and(|profile| profile != "default")
     {
         anyhow::bail!(
-            "codex-app-server uses the Codex CLI's selected account and does not support named Gloamy auth profiles"
+            "codex-app-server uses the Codex CLI's selected account and does not support named Owly auth profiles"
         );
     }
     Ok(())
@@ -1033,10 +1033,10 @@ fn create_provider_with_url_and_options(
             options.reasoning_enabled,
         ))),
         "gemini" | "google" | "google-gemini" => {
-            let state_dir = options.gloamy_dir.clone().unwrap_or_else(|| {
+            let state_dir = options.owly_dir.clone().unwrap_or_else(|| {
                 directories::UserDirs::new().map_or_else(
-                    || PathBuf::from(".gloamy"),
-                    |dirs| dirs.home_dir().join(".gloamy"),
+                    || PathBuf::from(".owly"),
+                    |dirs| dirs.home_dir().join(".owly"),
                 )
             });
             let auth_service = AuthService::new(&state_dir, options.secrets_encrypt);
@@ -1341,7 +1341,7 @@ fn create_provider_with_url_and_options(
         }
 
         _ => anyhow::bail!(
-            "Unknown provider: {name}. Check README for supported providers or run `gloamy onboard --interactive` to reconfigure.\n\
+            "Unknown provider: {name}. Check README for supported providers or run `owly onboard --interactive` to reconfigure.\n\
              Tip: Use \"custom:https://your-api.com\" for OpenAI-compatible endpoints.\n\
              Tip: Use \"anthropic-custom:https://your-api.com\" for Anthropic-compatible endpoints."
         ),
@@ -1568,7 +1568,7 @@ pub fn canonical_provider_name(name: &str) -> &str {
         .map_or(name, |provider| provider.name)
 }
 
-/// Return the list of all known providers for display in `gloamy providers list`.
+/// Return the list of all known providers for display in `owly providers list`.
 ///
 /// This is intentionally separate from the factory match in `create_provider`
 /// (display concern vs. construction concern).
@@ -1924,7 +1924,7 @@ mod tests {
     #[test]
     fn resolve_qwen_oauth_context_prefers_explicit_override() {
         let _env_lock = env_lock();
-        let fake_home = format!("/tmp/gloamy-qwen-oauth-home-{}", std::process::id());
+        let fake_home = format!("/tmp/owly-qwen-oauth-home-{}", std::process::id());
         let _home_guard = EnvGuard::set("HOME", Some(fake_home.as_str()));
         let _token_guard = EnvGuard::set(QWEN_OAUTH_TOKEN_ENV, Some("oauth-token"));
         let _resource_guard = EnvGuard::set(
@@ -1941,7 +1941,7 @@ mod tests {
     #[test]
     fn resolve_qwen_oauth_context_uses_env_token_and_resource_url() {
         let _env_lock = env_lock();
-        let fake_home = format!("/tmp/gloamy-qwen-oauth-home-{}-env", std::process::id());
+        let fake_home = format!("/tmp/owly-qwen-oauth-home-{}-env", std::process::id());
         let _home_guard = EnvGuard::set("HOME", Some(fake_home.as_str()));
         let _token_guard = EnvGuard::set(QWEN_OAUTH_TOKEN_ENV, Some("oauth-token"));
         let _refresh_guard = EnvGuard::set(QWEN_OAUTH_REFRESH_TOKEN_ENV, None);
@@ -1993,7 +1993,7 @@ mod tests {
     fn resolve_qwen_oauth_context_placeholder_does_not_use_dashscope_fallback() {
         let _env_lock = env_lock();
         let fake_home = format!(
-            "/tmp/gloamy-qwen-oauth-home-{}-placeholder",
+            "/tmp/owly-qwen-oauth-home-{}-placeholder",
             std::process::id()
         );
         let _home_guard = EnvGuard::set("HOME", Some(fake_home.as_str()));

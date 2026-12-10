@@ -12,7 +12,7 @@ SOPs are deterministic procedures executed by the `SopEngine`. They provide expl
 ## 1. Runtime Contract (Current)
 
 - SOP definitions are loaded from `<workspace>/sops/<sop_name>/SOP.toml` plus optional `SOP.md`.
-- CLI `gloamy sop` currently manages definitions only: `list`, `validate`, `show`.
+- CLI `owly sop` currently manages definitions only: `list`, `validate`, `show`.
 - SOP runs are started by webhook/cron event fan-in or by the in-agent tool `sop_execute`.
 - Run progression uses tools: `sop_status`, `sop_approve`, `sop_advance`.
 - SOP audit records are persisted in the configured Memory backend under category `sop`.
@@ -44,16 +44,16 @@ graph LR
 2. Create a SOP directory, for example:
 
    ```text
-   ~/.gloamy/workspace/sops/deploy-prod/SOP.toml
-   ~/.gloamy/workspace/sops/deploy-prod/SOP.md
+   ~/.owly/workspace/sops/deploy-prod/SOP.toml
+   ~/.owly/workspace/sops/deploy-prod/SOP.md
    ```
 
 3. Validate and inspect definitions:
 
    ```bash
-   gloamy sop list
-   gloamy sop validate
-   gloamy sop show deploy-prod
+   owly sop list
+   owly sop validate
+   owly sop show deploy-prod
    ```
 
 4. Trigger runs via configured event sources, or manually from an agent turn with `sop_execute`.

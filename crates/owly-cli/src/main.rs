@@ -1,10 +1,10 @@
-//! Thin CLI client for `gloamyd` over HTTP/WebSocket, with Unix owner control for provider setup.
+//! Thin CLI client for `owlyd` over HTTP/WebSocket, with Unix owner control for provider setup.
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use dialoguer::Password;
 use futures_util::{SinkExt, StreamExt};
-use gloamy_protocol::{
+use owly_protocol::{
     ChatRequest, ChatResponse, ClientConfig, CronAddRequest, DEFAULT_GATEWAY_URL, LoginRequest,
     LoginResponse, MemoryStoreRequest, PairResponse, WsClientFrame, WsServerFrame,
 };
@@ -15,26 +15,26 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 
 #[derive(Parser, Debug)]
-#[command(name = "gloamy")]
+#[command(name = "owly")]
 #[command(version)]
 #[command(
-    about = "Remote CLI client for gloamyd; host-owned provider settings require the local daemon."
+    about = "Remote CLI client for owlyd; host-owned provider settings require the local daemon."
 )]
 struct Cli {
-    /// Base URL of the running gloamyd gateway (overrides ~/.gloamy/client.toml & GLOAMY_URL)
-    #[arg(long, env = "GLOAMY_URL", global = true)]
+    /// Base URL of the running owlyd gateway (overrides ~/.owly/client.toml & OWLY_URL)
+    #[arg(long, env = "OWLY_URL", global = true)]
     url: Option<String>,
 
-    /// Bearer token for authenticating with gloamyd (overrides ~/.gloamy/client.toml & GLOAMY_TOKEN)
-    #[arg(long, env = "GLOAMY_TOKEN", global = true)]
+    /// Bearer token for authenticating with owlyd (overrides ~/.owly/client.toml & OWLY_TOKEN)
+    #[arg(long, env = "OWLY_TOKEN", global = true)]
     token: Option<String>,
 
-    /// Client connection profile (defaults to ~/.gloamy/client.toml).
+    /// Client connection profile (defaults to ~/.owly/client.toml).
     #[arg(long, global = true)]
     client_config: Option<PathBuf>,
 
-    /// Local gloamyd config directory used only to request a host-owner code.
-    #[arg(long, env = "GLOAMY_DAEMON_CONFIG_DIR", global = true)]
+    /// Local owlyd config directory used only to request a host-owner code.
+    #[arg(long, env = "OWLY_DAEMON_CONFIG_DIR", global = true)]
     daemon_config_dir: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -43,13 +43,13 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Pair with a running gloamyd instance and save the session token to ~/.gloamy/client.toml
+    /// Pair with a running owlyd instance and save the session token to ~/.owly/client.toml
     Pair {
-        /// 6-digit pairing code shown by gloamyd
+        /// 6-digit pairing code shown by owlyd
         #[arg(short, long)]
         code: String,
         /// Client identifier saved on the session
-        #[arg(long, default_value = "gloamy-cli")]
+        #[arg(long, default_value = "owly-cli")]
         client: String,
         /// Optional token TTL in seconds (uses /api/auth/login when set)
         #[arg(long)]
@@ -57,7 +57,7 @@ enum Commands {
     },
     /// Exchange a pairing code for a bounded gateway session.
     Login {
-        #[arg(short, long, env = "GLOAMY_PAIRING_CODE", hide_env_values = true)]
+        #[arg(short, long, env = "OWLY_PAIRING_CODE", hide_env_values = true)]
         code: String,
         #[arg(long, default_value = "cli")]
         client: String,
@@ -139,7 +139,7 @@ enum AuthAction {
     UseModel {
         /// Provider name. Supported: openai-codex, codex.
         provider: String,
-        /// Model ID returned by `gloamy auth models openai-codex`.
+        /// Model ID returned by `owly auth models openai-codex`.
         model: String,
         /// Required when switching the daemon's default provider to Codex.
         #[arg(long)]
@@ -279,7 +279,7 @@ async fn issue_owner_code(config_dir: &Path) -> Result<String> {
 
     // SAFETY: geteuid has no preconditions and only reads the caller's UID.
     let uid = unsafe { libc::geteuid() };
-    let control_dir = config_dir.join(format!("gloamy-{uid}"));
+    let control_dir = config_dir.join(format!("owly-{uid}"));
     let directory = std::fs::symlink_metadata(&control_dir)
         .context("shared daemon owner socket is unavailable; check --daemon-config-dir")?;
     anyhow::ensure!(
@@ -376,7 +376,7 @@ async fn run_auth_action(
     action: AuthAction,
 ) -> Result<()> {
     let config_dir = config_dir.context(
-        "no daemon config directory is available; pass --daemon-config-dir or set GLOAMY_DAEMON_CONFIG_DIR",
+        "no daemon config directory is available; pass --daemon-config-dir or set OWLY_DAEMON_CONFIG_DIR",
     )?;
     let key_to_set = match &action {
         AuthAction::Key {
@@ -562,7 +562,7 @@ async fn run_codex_login(http: &reqwest::Client, base_url: &str, owner_token: &s
                 match flow["status"].as_str() {
                     Some("pending") => continue,
                     Some("success") => {
-                        println!("ChatGPT sign-in completed. Use `gloamy auth models openai-codex` to review model selection.");
+                        println!("ChatGPT sign-in completed. Use `owly auth models openai-codex` to review model selection.");
                         return Ok(());
                     }
                     Some(status) => bail!(
@@ -810,7 +810,7 @@ async fn main() -> Result<()> {
                     eprintln!("Thread: {id}");
                 }
             } else {
-                println!("gloamy interactive mode ({base_url}). Type /quit to exit.");
+                println!("owly interactive mode ({base_url}). Type /quit to exit.");
                 let mut line = String::new();
                 loop {
                     print!("> ");
@@ -869,7 +869,7 @@ async fn main() -> Result<()> {
             let response = authed(request, token.as_deref()).send().await?;
             if response.status() == reqwest::StatusCode::CONFLICT {
                 anyhow::bail!(
-                    "The reviewed skill profile is unavailable. Use gloamy profile show to inspect its requirements."
+                    "The reviewed skill profile is unavailable. Use owly profile show to inspect its requirements."
                 );
             }
             let value: serde_json::Value = response.error_for_status()?.json().await?;
@@ -1007,9 +1007,7 @@ async fn main() -> Result<()> {
                 };
                 let response = authed(request, token.as_deref()).send().await?;
                 if response.status() == reqwest::StatusCode::CONFLICT {
-                    anyhow::bail!(
-                        "Configuration changed. Run gloamy config memory before retrying."
-                    );
+                    anyhow::bail!("Configuration changed. Run owly config memory before retrying.");
                 }
                 let val: serde_json::Value = response.error_for_status()?.json().await?;
                 println!("{}", serde_json::to_string_pretty(&val)?);
@@ -1060,26 +1058,26 @@ mod tests {
 
     #[test]
     fn config_set_accepts_a_toml_file() {
-        Cli::try_parse_from(["gloamy", "config", "set", "--file", "fixture.toml"])
+        Cli::try_parse_from(["owly", "config", "set", "--file", "fixture.toml"])
             .expect("replacement TOML must come from an explicit file or stdin");
     }
 
     #[test]
     fn exposes_bounded_gateway_login_and_logout() {
-        Cli::try_parse_from(["gloamy", "login", "--code", "123456"])
+        Cli::try_parse_from(["owly", "login", "--code", "123456"])
             .expect("login must use the bounded gateway session handshake");
-        Cli::try_parse_from(["gloamy", "logout"])
+        Cli::try_parse_from(["owly", "logout"])
             .expect("logout must revoke the active gateway session");
     }
 
     #[test]
     fn exposes_owner_scoped_codex_setup_and_model_actions() {
-        Cli::try_parse_from(["gloamy", "auth", "login", "openai-codex"])
+        Cli::try_parse_from(["owly", "auth", "login", "openai-codex"])
             .expect("Codex sign-in must use the positional provider form");
-        Cli::try_parse_from(["gloamy", "auth", "models", "codex"])
+        Cli::try_parse_from(["owly", "auth", "models", "codex"])
             .expect("Codex model listing must be available through the thin CLI");
         Cli::try_parse_from([
-            "gloamy",
+            "owly",
             "auth",
             "use-model",
             "openai-codex",
@@ -1091,15 +1089,15 @@ mod tests {
 
     #[test]
     fn exposes_owner_scoped_openai_api_key_actions() {
-        Cli::try_parse_from(["gloamy", "auth", "key", "status"])
+        Cli::try_parse_from(["owly", "auth", "key", "status"])
             .expect("API-key status must be available through the thin CLI");
-        Cli::try_parse_from(["gloamy", "auth", "key", "verify"])
+        Cli::try_parse_from(["owly", "auth", "key", "verify"])
             .expect("API-key verification must be available through the thin CLI");
-        Cli::try_parse_from(["gloamy", "auth", "key", "set"])
+        Cli::try_parse_from(["owly", "auth", "key", "set"])
             .expect("API-key setup must prompt without echo by default");
-        Cli::try_parse_from(["gloamy", "auth", "key", "set", "--from-env"])
+        Cli::try_parse_from(["owly", "auth", "key", "set", "--from-env"])
             .expect("non-interactive API-key setup must explicitly use the environment");
-        Cli::try_parse_from(["gloamy", "auth", "key", "clear"])
+        Cli::try_parse_from(["owly", "auth", "key", "clear"])
             .expect("API key removal must be available through the thin CLI");
     }
 }

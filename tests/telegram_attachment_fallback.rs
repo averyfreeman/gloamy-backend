@@ -8,8 +8,8 @@
 //! `send_document_by_url()` immediately via `?`, causing the entire reply
 //! (including already-sent text) to fail with no fallback.
 
-use gloamy::channels::telegram::TelegramChannel;
-use gloamy::channels::traits::{Channel, SendMessage};
+use owly::channels::telegram::TelegramChannel;
+use owly::channels::traits::{Channel, SendMessage};
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

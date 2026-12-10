@@ -2,7 +2,7 @@
 
 ## Transport
 
-- Unix domain stream socket at `<system-temp>/gloamy-<effective-uid>/control.sock`.
+- Unix domain stream socket at `<system-temp>/owly-<effective-uid>/control.sock`.
 - Parent directory mode `0700`; socket mode `0600`; verify owner and file type before connect or stale-path removal.
 - One newline-delimited JSON request per connection and one newline-delimited JSON response. Reject requests larger than 4096 bytes. Do not log request or response bodies.
 

@@ -218,7 +218,7 @@ impl Drop for SocketCleanup {
 
 pub fn ensure_control_directory(temp_root: &Path) -> Result<PathBuf> {
     let uid = effective_uid();
-    let directory = temp_root.join(format!("gloamy-{uid}"));
+    let directory = temp_root.join(format!("owly-{uid}"));
 
     match fs::symlink_metadata(&directory) {
         Ok(metadata) => {
@@ -259,7 +259,7 @@ async fn bind_control_socket(path: &Path) -> Result<UnixListener> {
         }
         Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
             if !remove_stale_socket(path).await? {
-                bail!("another Gloamy daemon already owns the local control socket");
+                bail!("another Owly daemon already owns the local control socket");
             }
             let listener =
                 UnixListener::bind(path).context("rebind stale daemon control socket")?;
@@ -509,10 +509,10 @@ fn api_base_url(address: SocketAddr) -> String {
 /// Send a request to the originating user's shared-daemon control socket.
 pub async fn request_shared(config_dir: &Path, control: ControlRequest) -> Result<ControlResponse> {
     let path = ensure_control_directory(config_dir)?.join("control.sock");
-    verify_owned_socket(&path).context("shared gloamyd control socket unavailable")?;
+    verify_owned_socket(&path).context("shared owlyd control socket unavailable")?;
     tokio::time::timeout(std::time::Duration::from_secs(5), request(&path, control))
         .await
-        .context("shared gloamyd did not respond")?
+        .context("shared owlyd did not respond")?
 }
 
 async fn request(path: &Path, request: ControlRequest) -> Result<ControlResponse> {
@@ -620,14 +620,14 @@ mod tests {
             .unwrap();
         let code = response.code.expect("recovery code");
         let new_token = pairing
-            .try_pair(&code, "gloamy_desktop")
+            .try_pair(&code, "owly_desktop")
             .await
             .unwrap()
             .expect("recovery code pairs a new client");
         assert!(pairing.is_authenticated(&new_token));
         assert!(
             pairing
-                .try_pair(&code, "gloamy_replay")
+                .try_pair(&code, "owly_replay")
                 .await
                 .unwrap()
                 .is_none()
@@ -652,7 +652,7 @@ mod tests {
             .unwrap();
         let code = response.code.expect("recovery code");
         let token = pairing
-            .try_pair(&code, "gloamy_desktop")
+            .try_pair(&code, "owly_desktop")
             .await
             .unwrap()
             .expect("recovery code pairs a new client");
@@ -660,7 +660,7 @@ mod tests {
         assert!(pairing.is_authenticated(&token));
         assert!(
             pairing
-                .try_pair(&code, "gloamy_replay")
+                .try_pair(&code, "owly_replay")
                 .await
                 .unwrap()
                 .is_none()
@@ -685,7 +685,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let directory = temp
             .path()
-            .join(format!("gloamy-{}", unsafe { libc::geteuid() }));
+            .join(format!("owly-{}", unsafe { libc::geteuid() }));
         std::fs::write(&directory, "preserve").unwrap();
 
         assert!(ensure_control_directory(temp.path()).is_err());

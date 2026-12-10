@@ -1,11 +1,11 @@
-# Build context for the root Dockerfile (the Rust `gloamy` binary).
+# Build context for the root Dockerfile (the Rust `owly` binary).
 # The web UI has its own context and its own web/.dockerignore.
 #
 # ⚠️  Build-critical paths — excluding any of these breaks `cargo build`:
 #   firmware/**                     embedded by src/peripherals via include_str!
 #   src/skills/assets/**/SKILL.md   embedded by src/skills via include_str!
 #   benches/**                      Cargo.toml declares [[bench]]; cargo fails if absent
-#   crates/**                       workspace member `gloamy-robot`
+#   crates/**                       workspace member `owly-robot`
 #   .cargo/config.toml              per-target linker/rustflags settings
 #   Cargo.lock                      required by `cargo build --locked`
 #

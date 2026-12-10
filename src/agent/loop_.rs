@@ -2244,7 +2244,7 @@ fn parse_perl_style_tool_calls(response: &str) -> Vec<ParsedToolCall> {
 /// ```text
 /// <FunctionCall>
 /// file_read
-/// <code>path>/Users/kylelampa/Documents/gloamy/README.md</code>
+/// <code>path>/Users/kylelampa/Documents/owly/README.md</code>
 /// </FunctionCall>
 /// ```
 fn parse_function_call_tool_calls(response: &str) -> Vec<ParsedToolCall> {
@@ -2292,7 +2292,7 @@ fn parse_function_call_tool_calls(response: &str) -> Vec<ParsedToolCall> {
 }
 
 /// Parse GLM-style tool calls from response text.
-/// Map tool name aliases from various LLM providers to Gloamy tool names.
+/// Map tool name aliases from various LLM providers to Owly tool names.
 /// This handles variations like "fileread" -> "file_read", "bash" -> "shell", etc.
 fn map_tool_name_alias(tool_name: &str) -> &str {
     match tool_name {
@@ -2402,7 +2402,7 @@ fn parse_glm_style_tool_calls(text: &str) -> Vec<(String, serde_json::Value, Opt
 ///
 /// When a model emits a shortened call like `shell>uname -a` (without an
 /// explicit `/param_name`), we need to infer which parameter the value maps
-/// to. This function encodes the mapping for known Gloamy tools.
+/// to. This function encodes the mapping for known Owly tools.
 fn default_param_for_tool(tool: &str) -> &'static str {
     match tool {
         "shell" | "bash" | "sh" | "exec" | "command" | "cmd" => "command",
@@ -2970,7 +2970,7 @@ fn parse_tool_calls(response: &str) -> (String, Vec<ParsedToolCall>) {
     // (e.g., in emails, files, or web pages) could include JSON that mimics a
     // tool call. Tool calls MUST be explicitly wrapped in either:
     // 1. OpenAI-style JSON with a "tool_calls" array
-    // 2. Gloamy tool-call tags (<tool_call>, <toolcall>, <tool-call>)
+    // 2. Owly tool-call tags (<tool_call>, <toolcall>, <tool-call>)
     // 3. Markdown code blocks with tool_call/toolcall/tool-call language
     // 4. Explicit GLM line-based call formats (e.g. `shell/command>...`)
     // This ensures only the LLM's intentional tool calls are executed.
@@ -4884,7 +4884,7 @@ pub async fn run(
     let provider_runtime_options = providers::ProviderRuntimeOptions {
         auth_profile_override: None,
         provider_api_url: config.api_url.clone(),
-        gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+        owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
         secrets_encrypt: config.secrets.encrypt,
         reasoning_enabled: config.runtime.reasoning_enabled,
     };
@@ -5130,7 +5130,7 @@ pub async fn run(
         let _ = std::io::stdout().flush();
         observer.record_event(&ObserverEvent::TurnComplete);
     } else {
-        println!("🦀 Gloamy Interactive Mode");
+        println!("🦀 Owly Interactive Mode");
         println!("Type /help for commands.\n");
         let cli = crate::channels::CliChannel::new();
 
@@ -5385,7 +5385,7 @@ pub async fn process_message(config: Config, message: &str) -> Result<String> {
     let provider_runtime_options = providers::ProviderRuntimeOptions {
         auth_profile_override: None,
         provider_api_url: config.api_url.clone(),
-        gloamy_dir: config.config_path.parent().map(std::path::PathBuf::from),
+        owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
         secrets_encrypt: config.secrets.encrypt,
         reasoning_enabled: config.runtime.reasoning_enabled,
     };
@@ -5548,11 +5548,11 @@ mod tests {
     #[test]
     fn artifact_reference_detection_requires_extension_token() {
         assert!(contains_artifact_reference_for_extension(
-            "/Users/ibz/.gloamy/workspace/gloamy_vc_report.pdf",
+            "/Users/ibz/.owly/workspace/owly_vc_report.pdf",
             "pdf"
         ));
         assert!(contains_artifact_reference_for_extension(
-            "gloamy_vc_report.PDF",
+            "owly_vc_report.PDF",
             "pdf"
         ));
         assert!(!contains_artifact_reference_for_extension(
