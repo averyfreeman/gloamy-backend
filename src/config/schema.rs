@@ -2574,39 +2574,16 @@ pub struct ChannelsConfig {
     pub discord: Option<DiscordConfig>,
     /// Slack bot channel configuration.
     pub slack: Option<SlackConfig>,
-    /// Mattermost bot channel configuration.
-    pub mattermost: Option<MattermostConfig>,
     /// Webhook channel configuration.
     pub webhook: Option<WebhookConfig>,
     /// iMessage channel configuration (macOS only).
     pub imessage: Option<IMessageConfig>,
     /// Matrix channel configuration.
     pub matrix: Option<MatrixConfig>,
-    /// Signal channel configuration.
-    pub signal: Option<SignalConfig>,
-    /// WhatsApp channel configuration (Cloud API or Web mode).
-    pub whatsapp: Option<WhatsAppConfig>,
-    /// Retired Linq configuration. Preserved for reading and editing older files.
-    pub linq: Option<LinqConfig>,
-    /// Retired WATI configuration. Preserved for reading and editing older files.
-    pub wati: Option<WatiConfig>,
-    /// Nextcloud Talk bot channel configuration.
-    pub nextcloud_talk: Option<NextcloudTalkConfig>,
     /// Email channel configuration.
     pub email: Option<crate::channels::email_channel::EmailConfig>,
     /// IRC channel configuration.
     pub irc: Option<IrcConfig>,
-    /// Lark channel configuration.
-    pub lark: Option<LarkConfig>,
-    /// Feishu channel configuration.
-    pub feishu: Option<FeishuConfig>,
-    /// DingTalk channel configuration.
-    pub dingtalk: Option<DingTalkConfig>,
-    /// QQ Official Bot channel configuration.
-    pub qq: Option<QQConfig>,
-    pub nostr: Option<NostrConfig>,
-    /// ClawdTalk voice channel configuration.
-    pub clawdtalk: Option<crate::channels::ClawdTalkConfig>,
     /// Base timeout in seconds for processing a single channel message (LLM + tools).
     /// Runtime uses this as a per-turn budget that scales with tool-loop depth
     /// (up to 4x, capped) so one slow/retried model call does not consume the
@@ -2634,10 +2611,6 @@ impl ChannelsConfig {
                 self.slack.is_some(),
             ),
             (
-                Box::new(ConfigWrapper::new(&self.mattermost)),
-                self.mattermost.is_some(),
-            ),
-            (
                 Box::new(ConfigWrapper::new(&self.imessage)),
                 self.imessage.is_some(),
             ),
@@ -2646,48 +2619,12 @@ impl ChannelsConfig {
                 self.matrix.is_some(),
             ),
             (
-                Box::new(ConfigWrapper::new(&self.signal)),
-                self.signal.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.whatsapp)),
-                self.whatsapp.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.nextcloud_talk)),
-                self.nextcloud_talk.is_some(),
-            ),
-            (
                 Box::new(ConfigWrapper::new(&self.email)),
                 self.email.is_some(),
             ),
             (
                 Box::new(ConfigWrapper::new(&self.irc)),
                 self.irc.is_some()
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.lark)),
-                self.lark.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.feishu)),
-                self.feishu.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.dingtalk)),
-                self.dingtalk.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.qq)),
-                self.qq.is_some()
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.nostr)),
-                self.nostr.is_some(),
-            ),
-            (
-                Box::new(ConfigWrapper::new(&self.clawdtalk)),
-                self.clawdtalk.is_some(),
             ),
         ]
     }
@@ -2713,23 +2650,11 @@ impl Default for ChannelsConfig {
             telegram: None,
             discord: None,
             slack: None,
-            mattermost: None,
             webhook: None,
             imessage: None,
             matrix: None,
-            signal: None,
-            whatsapp: None,
-            linq: None,
-            wati: None,
-            nextcloud_talk: None,
             email: None,
             irc: None,
-            lark: None,
-            feishu: None,
-            dingtalk: None,
-            qq: None,
-            nostr: None,
-            clawdtalk: None,
             message_timeout_secs: default_channel_message_timeout_secs(),
         }
     }
@@ -4115,16 +4040,6 @@ impl Config {
             }
             // Set computed paths that are skipped during serialization
             config.config_path = config_path.clone();
-            if config.channels_config.linq.is_some() {
-                tracing::warn!(
-                    "[channels_config.linq] is retired and will not start. See deprecated/linq/README.md."
-                );
-            }
-            if config.channels_config.wati.is_some() {
-                tracing::warn!(
-                    "[channels_config.wati] is retired and will not start. See deprecated/wati/README.md."
-                );
-            }
             config.workspace_dir = workspace_dir;
             let store = crate::security::SecretStore::new(&owly_dir, config.secrets.encrypt);
             decrypt_optional_secret(&store, &mut config.api_key, "config.api_key")?;
@@ -4159,14 +4074,6 @@ impl Config {
 
             for agent in config.agents.values_mut() {
                 decrypt_optional_secret(&store, &mut agent.api_key, "config.agents.*.api_key")?;
-            }
-
-            if let Some(ref mut ns) = config.channels_config.nostr {
-                decrypt_secret(
-                    &store,
-                    &mut ns.private_key,
-                    "config.channels_config.nostr.private_key",
-                )?;
             }
 
             crate::environment::install_dotenv(dotenv);
@@ -4878,14 +4785,6 @@ impl Config {
 
         for agent in config_to_save.agents.values_mut() {
             encrypt_optional_secret(&store, &mut agent.api_key, "config.agents.*.api_key")?;
-        }
-
-        if let Some(ref mut ns) = config_to_save.channels_config.nostr {
-            encrypt_secret(
-                &store,
-                &mut ns.private_key,
-                "config.channels_config.nostr.private_key",
-            )?;
         }
 
         let toml_str =

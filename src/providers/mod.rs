@@ -17,18 +17,13 @@
 //! in [`create_provider_with_url`]. See `AGENTS.md` §7.1 for the full change playbook.
 
 pub mod anthropic;
-pub mod bedrock;
 pub mod codex_app_server;
 pub mod compatible;
-pub mod copilot;
 pub mod gemini;
-pub mod ollama;
 pub mod openai;
 pub mod openai_codex;
-pub mod openrouter;
 pub mod reliable;
 pub mod router;
-pub mod telnyx;
 pub mod traits;
 
 #[allow(unused_imports)]
@@ -1021,16 +1016,9 @@ fn create_provider_with_url_and_options(
             )?))
         }
         // ── Primary providers (custom implementations) ───────
-        "openrouter" => Ok(Box::new(openrouter::OpenRouterProvider::new(key))),
         "anthropic" => Ok(Box::new(anthropic::AnthropicProvider::new(key))),
         "openai" => Ok(Box::new(openai::OpenAiProvider::with_base_url(
             api_url, key,
-        ))),
-        // Ollama uses api_url for custom base URL (e.g. remote Ollama instance)
-        "ollama" => Ok(Box::new(ollama::OllamaProvider::new_with_reasoning(
-            api_url,
-            key,
-            options.reasoning_enabled,
         ))),
         "gemini" | "google" | "google-gemini" => {
             let state_dir = options.owly_dir.clone().unwrap_or_else(|| {
@@ -1046,8 +1034,6 @@ fn create_provider_with_url_and_options(
                 options.auth_profile_override.clone(),
             )))
         }
-        "telnyx" => Ok(Box::new(telnyx::TelnyxProvider::new(key))),
-
         // ── OpenAI-compatible providers ──────────────────────
         "venice" => Ok(Box::new(OpenAiCompatibleProvider::new(
             "Venice",
@@ -1116,7 +1102,6 @@ fn create_provider_with_url_and_options(
                 AuthStyle::Bearer,
             ),
         )),
-        "bedrock" | "aws-bedrock" => Ok(Box::new(bedrock::BedrockProvider::new())),
         name if is_qwen_oauth_alias(name) => {
             let base_url = api_url
                 .map(str::trim)
@@ -1217,7 +1202,6 @@ fn create_provider_with_url_and_options(
             key,
             AuthStyle::Bearer,
         ))),
-        "copilot" | "github-copilot" => Ok(Box::new(copilot::CopilotProvider::new(key))),
         "lmstudio" | "lm-studio" => {
             let lm_studio_key = key
                 .map(str::trim)

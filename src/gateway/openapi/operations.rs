@@ -455,44 +455,6 @@ fn extend_channel_operations(paths: &mut Value) {
         }}}},
         "responses": {"200": {"description": "Webhook response"}, "401": {"$ref": "#/components/responses/Unauthorized"}}
     });
-    for (path, id, summary) in [
-        (
-            "/whatsapp",
-            "handleWhatsAppMessage",
-            "Receive a Meta WhatsApp webhook",
-        ),
-        (
-            "/nextcloud-talk",
-            "handleNextcloudTalkMessage",
-            "Receive a Nextcloud Talk webhook",
-        ),
-    ] {
-        paths[path]["post"] = json!({
-            "operationId": id, "summary": summary,
-            "description": "Uses the configured channel's webhook authentication.",
-            "security": [],
-            "responses": {
-                "200": {"description": "Webhook acknowledged"},
-                "404": {"description": "Channel not configured"}
-            }
-        });
-    }
-    for (path, id, parameters) in [(
-        "/whatsapp",
-        "verifyWhatsAppWebhook",
-        vec![
-            query_string("hub.mode"),
-            query_string("hub.verify_token"),
-            query_string("hub.challenge"),
-        ],
-    )] {
-        paths[path]["get"] = json!({
-            "operationId": id, "summary": "Verify channel webhook registration",
-            "security": [],
-            "parameters": parameters,
-            "responses": { "200": text_response("Channel verification challenge"), "404": {"description": "Channel not configured"} }
-        });
-    }
 }
 
 fn text_response(description: &str) -> Value {

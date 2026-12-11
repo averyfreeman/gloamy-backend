@@ -185,8 +185,6 @@ libc = "0.2"
 [features]
 default = []
 channel-matrix = ["dep:matrix-sdk"]
-channel-lark = ["dep:prost"]
-channel-nostr = ["dep:nostr", "dep:nostr-sdk"]
 memory-postgres = ["dep:postgres"]
 observability-otel = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp"]
 # Browser backend feature alias used by cfg(feature = "browser-native")
@@ -200,8 +198,6 @@ sandbox-bubblewrap = []
 landlock = ["sandbox-landlock"]
 # rag-pdf = optional PDF text extraction in the file reader
 rag-pdf = ["dep:pdf-extract"]
-# whatsapp-web = Native WhatsApp Web client with custom rusqlite storage backend
-whatsapp-web = ["dep:wa-rs", "dep:wa-rs-core", "dep:wa-rs-binary", "dep:wa-rs-proto", "dep:wa-rs-ureq-http", "dep:wa-rs-tokio-transport", "dep:serde-big-array", "dep:prost", "dep:qrcode"]
 
 [profile.release]
 opt-level = "z"      # Optimize for size
