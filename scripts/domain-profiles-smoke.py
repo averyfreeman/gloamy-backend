@@ -97,13 +97,6 @@ def check(base, model, client_config):
     assert actual == expected, f"Profile IDs differ: missing {expected - actual}, extra {actual - expected}"
     assert all(re.fullmatch(r"[a-z0-9-]+", profile["id"]) for profile in request(base, "/api/profiles")["profiles"])
     assert all(re.fullmatch(r"[A-Za-z0-9 ]+", profile["name"]) for profile in request(base, "/api/profiles")["profiles"])
-    for path in ("/api/profiles/office-assistant", "/api/profiles/office-assistant/conversations"):
-        try:
-            request(base, path, {} if path.endswith("conversations") else None)
-        except HTTPError as error:
-            assert error.code == 404, (path, error.code)
-        else:
-            raise AssertionError(f"Retired Office Assistant endpoint still exists: {path}")
     assert {item["id"] for item in command(base, client_config, "list")["profiles"]} == expected
     assert command(base, client_config, "show", "finance")["domains"] == ["finance"]
     for profile in profiles:

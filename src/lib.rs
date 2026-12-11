@@ -84,7 +84,6 @@ pub mod hooks;
 pub(crate) mod identity;
 pub(crate) mod integrations;
 pub mod memory;
-pub(crate) mod migration;
 pub mod model_catalog;
 pub(crate) mod multimodal;
 pub mod observability;
@@ -181,21 +180,6 @@ pub enum SkillCommands {
         /// Emit machine-readable JSON output
         #[arg(long)]
         json: bool,
-    },
-}
-
-/// Migration subcommands
-#[derive(Subcommand, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub enum MigrateCommands {
-    /// Import memory from an `OpenClaw` workspace into this `Owly` workspace
-    Openclaw {
-        /// Optional path to `OpenClaw` workspace (defaults to ~/.openclaw/workspace)
-        #[arg(long)]
-        source: Option<std::path::PathBuf>,
-
-        /// Validate and preview migration without writing any data
-        #[arg(long)]
-        dry_run: bool,
     },
 }
 

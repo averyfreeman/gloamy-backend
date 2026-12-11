@@ -95,7 +95,6 @@ mod hooks;
 mod identity;
 mod integrations;
 mod memory;
-mod migration;
 mod model_catalog;
 mod multimodal;
 mod observability;
@@ -115,8 +114,7 @@ use config::Config;
 
 // Re-export so binary modules can use crate::<CommandEnum> while keeping a single source of truth.
 pub use owly::{
-    ChannelCommands, CronCommands, IntegrationCommands, MigrateCommands, ServiceCommands,
-    SkillCommands,
+    ChannelCommands, CronCommands, IntegrationCommands, ServiceCommands, SkillCommands,
 };
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum)]
@@ -393,12 +391,6 @@ Examples:
     Skills {
         #[command(subcommand)]
         skill_command: SkillCommands,
-    },
-
-    /// Migrate data from other agent runtimes
-    Migrate {
-        #[command(subcommand)]
-        migrate_command: MigrateCommands,
     },
 
     /// Manage upstream LLM provider credentials (OAuth/tokens)
@@ -1161,10 +1153,6 @@ async fn main() -> Result<()> {
         ),
 
         Commands::Skills { skill_command } => skills::handle_command(skill_command, &config),
-
-        Commands::Migrate { migrate_command } => {
-            migration::handle_command(migrate_command, &config).await
-        }
 
         Commands::Memory { memory_command } => {
             memory::cli::handle_command(memory_command, &config).await
