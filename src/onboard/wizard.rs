@@ -1,10 +1,7 @@
-use crate::config::schema::{
-    DingTalkConfig, IrcConfig, LarkReceiveMode, NextcloudTalkConfig, NostrConfig, QQConfig,
-    SignalConfig, StreamMode, WhatsAppConfig, default_nostr_relays,
-};
+use crate::config::schema::{IrcConfig, StreamMode};
 use crate::config::{
     AutonomyConfig, BrowserConfig, ChannelsConfig, ComposioConfig, Config, DelegateAgentConfig,
-    DiscordConfig, HeartbeatConfig, IMessageConfig, LarkConfig, MatrixConfig, MemoryConfig,
+    DiscordConfig, HeartbeatConfig, IMessageConfig, MatrixConfig, MemoryConfig,
     ObservabilityConfig, OneConfig, RuntimeConfig, SecretsConfig, SlackConfig, StorageConfig,
     TelegramConfig, WebhookConfig,
 };

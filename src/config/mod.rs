@@ -1,23 +1,28 @@
+pub mod channels;
 pub mod gateway;
+pub mod memory;
 pub mod provider_migration;
+pub mod proxy;
 pub mod schema;
+pub mod security;
 pub mod traits;
+pub mod tunnel;
 
 #[allow(unused_imports)]
 pub use schema::{
     AgentConfig, AuditConfig, AutonomyConfig, BrowserComputerUseConfig, BrowserConfig,
     BuiltinHooksConfig, ChannelsConfig, ClassificationRule, ClickAtPreflightMode, ComposioConfig,
     Config, CostConfig, CronConfig, DelegateAgentConfig, DiscordConfig, DockerRuntimeConfig,
-    EmbeddingRouteConfig, EstopConfig, FeishuConfig, GatewayConfig, GuiApprovalGate,
-    GuiApprovalThreshold, GuiVerificationConfig, HeartbeatConfig, HooksConfig, HttpRequestConfig,
-    IMessageConfig, IdentityConfig, LarkConfig, MatrixConfig, MemoryConfig, ModelRouteConfig,
-    MultimodalConfig, NextcloudTalkConfig, ObservabilityConfig, OneConfig, OtpConfig, OtpMethod,
-    ProxyConfig, ProxyScope, QdrantConfig, QueryClassificationConfig, ReliabilityConfig,
-    ResourceLimitsConfig, RuntimeConfig, SandboxBackend, SandboxConfig, SchedulerConfig,
-    SecretsConfig, SecurityConfig, SkillsConfig, SkillsPromptInjectionMode, SlackConfig,
-    StorageConfig, StorageProviderConfig, StorageProviderSection, StreamMode, TelegramConfig,
-    TranscriptionConfig, TtsConfig, TunnelConfig, VoiceReplyMode, WebFetchConfig, WebSearchConfig,
-    WebhookConfig, apply_runtime_proxy_to_blocking_builder, apply_runtime_proxy_to_builder,
+    EmbeddingRouteConfig, EstopConfig, GatewayConfig, GuiApprovalGate, GuiApprovalThreshold,
+    GuiVerificationConfig, HeartbeatConfig, HooksConfig, HttpRequestConfig, IMessageConfig,
+    IdentityConfig, IrcConfig, MatrixConfig, MemoryConfig, ModelRouteConfig, MultimodalConfig,
+    ObservabilityConfig, OneConfig, OtpConfig, OtpMethod, ProxyConfig, ProxyScope, QdrantConfig,
+    QueryClassificationConfig, ReliabilityConfig, ResourceLimitsConfig, RuntimeConfig,
+    SandboxBackend, SandboxConfig, SchedulerConfig, SecretsConfig, SecurityConfig, SkillsConfig,
+    SkillsPromptInjectionMode, SlackConfig, StorageConfig, StorageProviderConfig,
+    StorageProviderSection, StreamMode, TelegramConfig, TranscriptionConfig, TtsConfig,
+    TunnelConfig, VoiceReplyMode, WebFetchConfig, WebSearchConfig, WebhookConfig,
+    apply_runtime_proxy_to_blocking_builder, apply_runtime_proxy_to_builder,
     build_runtime_proxy_client, build_runtime_proxy_client_with_timeouts, runtime_proxy_config,
     set_runtime_proxy_config,
 };
@@ -58,38 +63,7 @@ mod tests {
             mention_only: false,
         };
 
-        let lark = LarkConfig {
-            app_id: "app-id".into(),
-            app_secret: "app-secret".into(),
-            encrypt_key: None,
-            verification_token: None,
-            allowed_users: vec![],
-            mention_only: false,
-            use_feishu: false,
-            receive_mode: crate::config::schema::LarkReceiveMode::Websocket,
-            port: None,
-        };
-        let feishu = FeishuConfig {
-            app_id: "app-id".into(),
-            app_secret: "app-secret".into(),
-            encrypt_key: None,
-            verification_token: None,
-            allowed_users: vec![],
-            receive_mode: crate::config::schema::LarkReceiveMode::Websocket,
-            port: None,
-        };
-
-        let nextcloud_talk = NextcloudTalkConfig {
-            base_url: "https://cloud.example.com".into(),
-            app_token: "app-token".into(),
-            webhook_secret: None,
-            allowed_users: vec!["*".into()],
-        };
-
         assert_eq!(telegram.allowed_users.len(), 1);
         assert_eq!(discord.guild_id.as_deref(), Some("123"));
-        assert_eq!(lark.app_id, "app-id");
-        assert_eq!(feishu.app_id, "app-id");
-        assert_eq!(nextcloud_talk.base_url, "https://cloud.example.com");
     }
 }
