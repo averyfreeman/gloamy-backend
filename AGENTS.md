@@ -10,9 +10,9 @@ Scope: [`owly-backend`](https://github.com/averyfreeman/owly-backend) (Rust API 
 
 ### The 4-Repo Owly Ecosystem
 - **`owly-backend`** (this repo): Rust `axum` gateway, agent loop, channels, tools, memory, CLI, and canonical OpenAPI 3.1 contract (`GET /api/openapi.json` + `docs/openapi.json`).
-- **`owly-frontend-web`**: Standalone Vue 3 + TypeScript SPA.
-- **`owly-frontend-desktop`**: Tauri 2 Rust desktop shell bundling `owly-frontend-web` (`ui` submodule) and the `owly` daemon sidecar.
-- **`owly-mobile-client`**: Parallel native Android (Kotlin/Compose) and iOS (Swift/SwiftUI) monorepo consuming `docs/openapi.json`.
+- **`owly-web`**: Standalone Vue 3 + TypeScript SPA.
+- **`owly-desktop`**: Tauri 2 Rust desktop shell bundling `owly-web` (`ui` submodule) and the `owly` daemon sidecar.
+- **`owly-mobile`**: Parallel native Android (Kotlin/Compose) and iOS (Swift/SwiftUI) monorepo consuming `docs/openapi.json`.
 
 ### Supported Platforms & Documentation Locale
 - **Supported host targets:** Generic PC-class `linux-amd64` (`x86_64-unknown-linux-gnu`), `linux-arm64` (`aarch64-unknown-linux-gnu`), and `aarch64-darwin` (`aarch64-apple-darwin`) only. Do **not** add embedded boards, microcontrollers, firmware, Windows, Intel macOS, or Android-host support without a new ADR.

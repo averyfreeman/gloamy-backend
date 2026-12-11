@@ -9,9 +9,9 @@
 ## Decision
 1. **Strict Headless Backend:** `owly-backend` is exclusively a Rust API server (`axum`), autonomous daemon, and CLI runtime. Legacy embedded UI serving remains disabled (`src/gateway/static_files.rs` returns `404`).
 2. **4-Repo Ecosystem Contract:** All graphical frontends live in separate repositories and communicate strictly through the versioned OpenAPI 3.1 contract (`GET /api/openapi.json` + `docs/openapi.json`):
-   - `owly-frontend-web` (Vue 3 SPA)
-   - `owly-frontend-desktop` (Tauri 2 desktop host + sidecar)
-   - `owly-mobile-client` (parallel native Kotlin + SwiftUI)
+   - `owly-web` (Vue 3 SPA)
+   - `owly-desktop` (Tauri 2 desktop host + sidecar)
+   - `owly-mobile` (parallel native Kotlin + SwiftUI)
 3. **Supported Host Targets:** Limited to PC-class `linux-amd64` (`x86_64-unknown-linux-gnu`), `linux-arm64` (`aarch64-unknown-linux-gnu`), and `aarch64-darwin` (`aarch64-apple-darwin`).
 4. **English-Only Documentation:** Drop the inherited 6-locale documentation mandate. Maintain English-only docs (`README.md`, `docs/`, `docs/adr/`, `GLOSSARY.md`).
 

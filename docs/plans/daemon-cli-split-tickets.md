@@ -20,7 +20,7 @@ Keep `owlyd` (headless daemon) and `owly-cli` (thin remote API client) inside `o
     - `contrib/init/openrc/owlyd` (`openrc-run`)
     - `contrib/init/launchd/com.owly.daemon.plist`
     - `contrib/init/sysv/owlyd` (LSB init script)
-  - Update `owly-frontend-desktop/scripts/prepare-backend-sidecar.sh` & `manager.rs` to target `owlyd` (with `owly` compatibility fallback).
+  - Update `owly-desktop/scripts/prepare-backend-sidecar.sh` & `manager.rs` to target `owlyd` (with `owly` compatibility fallback).
 - **Verification:** `cargo test -p owlyd`, `owlyd --version`, `owlyd service install` unit tests.
 
 ### Task 3: Create `crates/owly-cli` thin remote API client

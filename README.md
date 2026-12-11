@@ -46,9 +46,9 @@ Other platforms are not supported. This includes Windows, Intel macOS, Android a
 | Repository | Content |
 |---|---|
 | [`owly-backend`](https://github.com/averyfreeman/owly-backend) | This repository: daemon, CLI and gateway |
-| [`owly-frontend-web`](https://github.com/averyfreeman/owly-frontend-web) | Vue web client |
-| [`owly-frontend-desktop`](https://github.com/averyfreeman/owly-frontend-desktop) | Tauri desktop client |
-| [`owly-mobile-client`](https://github.com/averyfreeman/owly-mobile-client) | Mobile client contracts and notes |
+| [`owly-web`](https://github.com/averyfreeman/owly-web) | Vue web client |
+| [`owly-desktop`](https://github.com/averyfreeman/owly-desktop) | Tauri desktop client |
+| [`owly-mobile`](https://github.com/averyfreeman/owly-mobile) | Mobile client contracts and notes |
 
 ## Quick start
 
