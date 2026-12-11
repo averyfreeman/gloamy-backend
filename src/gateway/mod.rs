@@ -12,6 +12,7 @@ mod auth;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
+pub mod lanes;
 mod memory_settings;
 pub(crate) mod openai_api;
 pub mod openapi;
@@ -28,7 +29,6 @@ pub(crate) use auth::{
 };
 
 use crate::agent::Agent;
-use crate::channels::SendMessage;
 use crate::config::Config;
 use crate::cost::CostTracker;
 use crate::memory::{self, Memory, MemoryCategory};
@@ -38,11 +38,9 @@ use crate::security::SecurityPolicy;
 use crate::security::pairing::{PairingGuard, constant_time_eq, is_public_bind};
 use crate::tools;
 use crate::tools::traits::ToolSpec;
-use crate::util::truncate_with_ellipsis;
 use anyhow::Result;
 use axum::{
     Router,
-    body::Bytes,
     extract::{ConnectInfo, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json},
@@ -304,6 +302,8 @@ pub struct AppState {
     pub cost_tracker: Option<Arc<CostTracker>>,
     /// SSE broadcast channel for real-time events
     pub event_tx: tokio::sync::broadcast::Sender<serde_json::Value>,
+    /// Per-thread serialized turn lanes preventing concurrent turn races
+    pub session_lanes: Arc<lanes::SessionLanes>,
 }
 
 /// Run the HTTP gateway using axum with proper HTTP/1.1 compliance.
@@ -553,6 +553,7 @@ async fn run_gateway_inner(
         tools_registry,
         cost_tracker,
         event_tx,
+        session_lanes: Arc::new(lanes::SessionLanes::new()),
     };
 
     // Config PUT needs larger body limit (1MB)
@@ -987,6 +988,7 @@ async fn handle_api_chat(
     let thread_id = chat_body
         .session_id
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let _lane_guard = state.session_lanes.acquire(&thread_id).await;
     let skills = match api::load_conversation_skills(&state, &thread_id).await {
         Ok(skills) => skills,
         Err(status) => {
@@ -1263,7 +1265,6 @@ mod tests {
     }
 
     use super::*;
-    use crate::channels::traits::ChannelMessage;
     use crate::memory::{Memory, MemoryCategory, MemoryEntry};
     use crate::providers::Provider;
     use async_trait::async_trait;
@@ -1343,6 +1344,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         }
     }
 
@@ -1491,6 +1493,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
         let directory = tempfile::TempDir::new().unwrap();
         state.config.lock().config_path = directory.path().join("config.toml");
@@ -1580,6 +1583,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let response = handle_metrics(State(state)).await.into_response();
@@ -1624,6 +1628,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let response = handle_metrics(State(state)).await.into_response();
@@ -2012,6 +2017,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let mut headers = HeaderMap::new();
@@ -2065,6 +2071,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let mut headers = HeaderMap::new();
@@ -2108,6 +2115,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let response = handle_api_chat(
@@ -2145,6 +2153,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let first = handle_api_chat(
@@ -2210,6 +2219,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: Some(Arc::clone(&tracker)),
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let response = handle_webhook(
@@ -2257,6 +2267,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let headers = HeaderMap::new();
@@ -2328,6 +2339,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let response = handle_webhook(
@@ -2371,6 +2383,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let mut headers = HeaderMap::new();
@@ -2419,6 +2432,7 @@ mod tests {
             tools_registry: Arc::new(Vec::new()),
             cost_tracker: None,
             event_tx: tokio::sync::broadcast::channel(16).0,
+            session_lanes: Arc::new(lanes::SessionLanes::new()),
         };
 
         let mut headers = HeaderMap::new();

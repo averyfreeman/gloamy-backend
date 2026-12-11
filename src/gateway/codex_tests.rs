@@ -42,6 +42,7 @@ fn state_with_setup(
         tools_registry: Arc::new(Vec::new()),
         cost_tracker: None,
         event_tx: tokio::sync::broadcast::channel(16).0,
+        session_lanes: Arc::new(super::lanes::SessionLanes::new()),
     }
 }
 

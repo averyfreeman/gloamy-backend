@@ -4,7 +4,9 @@ use super::{SharedState, storage_error};
 use crate::{
     agent::{TaskStatus, TaskStore, create_task_store, task_store::TaskSnapshot},
     config::Config,
-    gateway::{ApiChatBody, GatewayRateLimiter, api, auth::extract_request_token},
+    gateway::{
+        ApiChatBody, GatewayRateLimiter, api, auth::extract_request_token, lanes::SessionLanes,
+    },
     providers::{self, ChatMessage, ChatRequest, ProviderRuntimeOptions},
 };
 use axum::{
@@ -15,7 +17,7 @@ use axum::{
 };
 use parking_lot::Mutex;
 use serde_json::json;
-use std::{collections::HashSet, path::PathBuf, time::Duration};
+use std::{path::PathBuf, time::Duration};
 use uuid::Uuid;
 
 const MAX_MESSAGES: usize = 100;
@@ -23,7 +25,7 @@ const MAX_MESSAGES: usize = 100;
 pub(super) struct SharedChat {
     config: std::sync::Arc<Mutex<Config>>,
     workspaces: PathBuf,
-    in_flight: Mutex<HashSet<(Uuid, Uuid)>>,
+    lanes: SessionLanes,
     rate: GatewayRateLimiter,
 }
 
@@ -38,24 +40,13 @@ impl SharedChat {
         Self {
             config,
             workspaces,
-            in_flight: Mutex::new(HashSet::new()),
+            lanes: SessionLanes::new(),
             rate,
         }
     }
 
     fn store(&self, employee: Uuid) -> anyhow::Result<Box<dyn TaskStore>> {
         create_task_store(&self.workspaces.join(employee.to_string()))
-    }
-}
-
-struct TurnGuard<'a> {
-    active: &'a Mutex<HashSet<(Uuid, Uuid)>>,
-    key: (Uuid, Uuid),
-}
-
-impl Drop for TurnGuard<'_> {
-    fn drop(&mut self) {
-        self.active.lock().remove(&self.key);
     }
 }
 
@@ -107,16 +98,12 @@ pub(super) async fn send(
         None => Uuid::new_v4(),
     };
     let chat = &state.chat;
-    let key = (employee_id, thread);
-    if !chat.in_flight.lock().insert(key) {
+    let lane_key = format!("{employee_id}:{thread}");
+    let Some(_turn) = chat.lanes.try_acquire(&lane_key) else {
         return Err(error(
             StatusCode::CONFLICT,
             "A turn is already running in this session",
         ));
-    }
-    let _turn = TurnGuard {
-        active: &chat.in_flight,
-        key,
     };
     let id = thread.to_string();
     let store = chat.store(employee_id).map_err(storage_error)?;
@@ -135,9 +122,9 @@ pub(super) async fn send(
     }
 
     let config = chat.config.lock().clone();
-    let provider_name =
-        providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or("openai"));
-    if !matches!(provider_name, "openai" | "openai-codex") {
+    let raw_provider = config.default_provider.as_deref().unwrap_or("openai");
+    let provider_name = providers::canonical_provider_name(raw_provider);
+    if !crate::config::provider_migration::is_supported_provider(raw_provider) {
         return Err(error(
             StatusCode::SERVICE_UNAVAILABLE,
             "The host must configure OpenAI for shared chat",
