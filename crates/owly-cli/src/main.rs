@@ -423,7 +423,7 @@ async fn run_auth_action(
                     base_url,
                     &owner_token,
                     reqwest::Method::GET,
-                    "/api/integrations/openai-codex/models",
+                    "/api/providers/openai-codex/models",
                     None,
                 )
                 .await?;
@@ -440,7 +440,7 @@ async fn run_auth_action(
                     base_url,
                     &owner_token,
                     reqwest::Method::POST,
-                    "/api/integrations/openai-codex/model",
+                    "/api/providers/openai-codex/model",
                     Some(serde_json::json!({ "model": model, "use_as_default": use_as_default })),
                 )
                 .await?;
@@ -454,7 +454,7 @@ async fn run_auth_action(
                         base_url,
                         &owner_token,
                         reqwest::Method::GET,
-                        "/api/integrations/openai-api/credential",
+                        "/api/providers/openai-api/credential",
                         None,
                     )
                     .await?;
@@ -467,7 +467,7 @@ async fn run_auth_action(
                         base_url,
                         &owner_token,
                         reqwest::Method::POST,
-                        "/api/integrations/openai-api/credential/verify",
+                        "/api/providers/openai-api/credential/verify",
                         None,
                     )
                     .await?;
@@ -480,7 +480,7 @@ async fn run_auth_action(
                         base_url,
                         &owner_token,
                         reqwest::Method::PUT,
-                        "/api/integrations/openai-api/credential",
+                        "/api/providers/openai-api/credential",
                         Some(serde_json::json!({ "api_key": key_to_set.expect("key collected before owner authorization") })),
                     )
                     .await?;
@@ -493,7 +493,7 @@ async fn run_auth_action(
                         base_url,
                         &owner_token,
                         reqwest::Method::DELETE,
-                        "/api/integrations/openai-api/credential",
+                        "/api/providers/openai-api/credential",
                         None,
                     )
                     .await?;
@@ -518,7 +518,7 @@ async fn run_codex_login(http: &reqwest::Client, base_url: &str, owner_token: &s
         base_url,
         owner_token,
         reqwest::Method::POST,
-        "/api/integrations/openai-codex/oauth",
+        "/api/providers/openai-codex/oauth",
         Some(serde_json::json!({})),
     )
     .await?;
@@ -545,7 +545,7 @@ async fn run_codex_login(http: &reqwest::Client, base_url: &str, owner_token: &s
                     base_url,
                     owner_token,
                     reqwest::Method::DELETE,
-                    &format!("/api/integrations/openai-codex/oauth/{id}"),
+                    &format!("/api/providers/openai-codex/oauth/{id}"),
                     None,
                 ).await;
                 bail!("Codex authorization cancelled");
@@ -556,7 +556,7 @@ async fn run_codex_login(http: &reqwest::Client, base_url: &str, owner_token: &s
                     base_url,
                     owner_token,
                     reqwest::Method::GET,
-                    &format!("/api/integrations/openai-codex/oauth/{id}"),
+                    &format!("/api/providers/openai-codex/oauth/{id}"),
                     None,
                 ).await?;
                 match flow["status"].as_str() {

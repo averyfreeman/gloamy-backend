@@ -66,7 +66,7 @@ pub(super) async fn logout(State(state): State<SharedState>, headers: HeaderMap)
     }
 }
 
-pub(super) async fn integrations(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+pub(super) async fn providers(State(state): State<SharedState>, headers: HeaderMap) -> Response {
     let Some(token) = extract_request_token(&headers) else {
         return error(StatusCode::UNAUTHORIZED, "An employee session is required");
     };
@@ -86,42 +86,8 @@ pub(super) async fn integrations(State(state): State<SharedState>, headers: Head
             );
         }
     };
-    let integrations = crate::integrations::registry::all_integrations()
-        .into_iter()
-        .filter(|entry| matches!(entry.id, "openai-api" | "openai-codex"))
-        .map(|entry| {
-            let connected = if entry.id == "openai-codex" {
-                codex_connected
-            } else {
-                crate::gateway::openai_api::status(&config).configured
-            };
-            let status = if entry.id == "openai-codex" && connected {
-                crate::integrations::IntegrationStatus::Active
-            } else {
-                (entry.status_fn)(&config)
-            };
-            let mut value = json!({
-                "id": entry.id,
-                "implementation_type": entry.implementation_type,
-                "name": entry.name,
-                "description": entry.description,
-                "category": entry.category,
-                "status": status,
-                "connected": connected,
-            });
-            if let Some(capability) = entry.setup_capability {
-                if let Some(handler) =
-                    crate::integrations::setup::IntegrationSetupDispatcher::resolve(
-                        entry.id, capability,
-                    )
-                {
-                    value["setup_capability"] = json!(handler.capability);
-                }
-            }
-            value
-        })
-        .collect::<Vec<_>>();
-    Json(json!({ "integrations": integrations })).into_response()
+    let providers = crate::providers::catalog::list_inference_providers(&config, codex_connected);
+    Json(json!({ "providers": providers })).into_response()
 }
 
 pub(super) fn principal(state: &SharedState, headers: &HeaderMap) -> Result<String, Response> {
@@ -194,7 +160,7 @@ mod tests {
         let employee_settings = app
             .clone()
             .oneshot(
-                Request::get("/api/integrations/openai-codex/models")
+                Request::get("/api/providers/openai-codex/models")
                     .header("authorization", "Bearer employee-token")
                     .body(Body::empty())
                     .unwrap(),
@@ -247,7 +213,7 @@ mod tests {
 
         let response = app
             .oneshot(
-                Request::get("/api/integrations")
+                Request::get("/api/providers")
                     .header("authorization", format!("Bearer {employee_token}"))
                     .body(Body::empty())
                     .unwrap(),
@@ -259,19 +225,19 @@ mod tests {
             .await
             .unwrap();
         let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        let integrations = body["integrations"].as_array().unwrap();
-        let ids = integrations
+        let providers = body["providers"].as_array().unwrap();
+        let ids = providers
             .iter()
             .map(|entry| entry["id"].as_str().unwrap())
             .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(ids, ["openai-api", "openai-codex"].into());
-        assert!(integrations.iter().any(|entry| {
+        assert!(ids.contains("openai-api") && ids.contains("openai-codex"));
+        assert!(providers.iter().any(|entry| {
             entry["id"] == "openai-codex"
                 && entry["connected"] == false
                 && entry["setup_capability"] == "oauth_device_code"
         }));
         assert!(
-            integrations
+            providers
                 .iter()
                 .all(|entry| !entry.as_object().unwrap().contains_key("api_key"))
         );
@@ -300,7 +266,7 @@ mod tests {
         let denied = app
             .clone()
             .oneshot(
-                Request::put("/api/integrations/openai-api/credential")
+                Request::put("/api/providers/openai-api/credential")
                     .header("authorization", format!("Bearer {employee_token}"))
                     .header("content-type", "application/json")
                     .body(Body::from(r#"{"api_key":"sk-fixture-secret"}"#))
@@ -313,7 +279,7 @@ mod tests {
         let denied_verification = app
             .clone()
             .oneshot(
-                Request::post("/api/integrations/openai-api/credential/verify")
+                Request::post("/api/providers/openai-api/credential/verify")
                     .header("authorization", format!("Bearer {employee_token}"))
                     .body(Body::empty())
                     .unwrap(),
@@ -325,7 +291,7 @@ mod tests {
         let saved = app
             .clone()
             .oneshot(
-                Request::put("/api/integrations/openai-api/credential")
+                Request::put("/api/providers/openai-api/credential")
                     .header("authorization", format!("Bearer {owner_token}"))
                     .header("content-type", "application/json")
                     .body(Body::from(r#"{"api_key":"sk-fixture-secret"}"#))
@@ -343,7 +309,7 @@ mod tests {
 
         let removed = app
             .oneshot(
-                Request::delete("/api/integrations/openai-api/credential")
+                Request::delete("/api/providers/openai-api/credential")
                     .header("authorization", format!("Bearer {owner_token}"))
                     .body(Body::empty())
                     .unwrap(),

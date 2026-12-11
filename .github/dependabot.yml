@@ -4,8 +4,8 @@ updates:
   - package-ecosystem: cargo
     directory: "/"
     schedule:
-      interval: daily
-    target-branch: dev
+      interval: weekly
+    target-branch: main
     open-pull-requests-limit: 3
     labels:
       - "dependencies"
@@ -20,8 +20,8 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: daily
-    target-branch: dev
+      interval: weekly
+    target-branch: main
     open-pull-requests-limit: 1
     labels:
       - "ci"
@@ -37,8 +37,8 @@ updates:
   - package-ecosystem: docker
     directory: "/"
     schedule:
-      interval: daily
-    target-branch: dev
+      interval: weekly
+    target-branch: main
     open-pull-requests-limit: 1
     labels:
       - "ci"

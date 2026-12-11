@@ -1,21 +1,25 @@
-# ADR-0005: Supported model provider surface for the daemon release
+# ADR-0005: Supported inference provider surface
 
-**Status:** Accepted  
-**Date:** 2026-12-06
+**Status:** Accepted (Updated for v0.5.0)  
+**Date:** 2026-12-10
 
 ## Context
 
-The current daemon release is an office assistant gateway with two approved OpenAI authentication choices: a standard OpenAI API key and ChatGPT sign-in. The inherited provider catalog is much broader. Starting against an unsupported provider can leave the daemon apparently healthy while office chat cannot use its configured model. Rewriting such a config during startup would also risk losing provider credentials or settings.
+Owly inherited a large catalog of 27 model providers and aliases. Carrying unmaintained provider implementations increases compile times, test bloat, and startup drift. At the same time, limiting the daemon exclusively to OpenAI blocks Anthropic, Google Gemini, and local/custom OpenAI-compatible inference servers (Ollama, vLLM, LM Studio).
 
 ## Decision
 
-1. `owlyd gateway` and `owlyd daemon` accept `openai` and `openai-codex` (including documented aliases) as the selected default provider. Codex App Server orchestration is deferred.
-2. Startup refuses an unsupported default provider and names the local `owlyd migrate-provider --to openai|openai-codex` recovery command. Startup does not modify the config.
-3. The migration command first prints a redacted change summary. It writes only after an interactive yes or an explicit `--yes`, creates a unique recoverable config backup, and aborts if the file changed after preview.
-4. Migration changes the default provider, clears the provider-specific default model and previous provider endpoint, and removes the generic credential only when it belongs to an unsupported provider. The separate OpenAI API key and unrelated TOML settings remain. The original credential remains in the backup.
+1. `owlyd gateway` and `owlyd daemon` support five canonical **Inference Providers**:
+   - `openai` (OpenAI API key)
+   - `openai-codex` (ChatGPT OAuth device-code login, including `codex` alias)
+   - `anthropic` (Anthropic Claude API)
+   - `gemini` (Google Gemini API, including `google` / `google-gemini` aliases)
+   - `compatible` (custom OpenAI-compatible or Anthropic-compatible endpoints via `custom:<URL>` / `anthropic-custom:<URL>`)
+2. Unmaintained provider modules (`bedrock`, `copilot`, `glm`, `ollama`, `openrouter`, `telnyx`) are removed. Local servers such as Ollama and vLLM use the `compatible` provider.
+3. Startup refuses an unsupported default provider and directs the operator to `owlyd migrate-provider --to openai|openai-codex`.
+4. Inference provider endpoints live under `/api/providers/*` (replacing the overloaded `/api/integrations/*` namespace).
 
 ## Consequences
 
-- The selected/default model provider is bounded to the two approved authentication flows, while complete removal of provider modules and stale references remains a separate compatibility and archive task.
-- A host operator must run the migration command on the daemon host before gateway startup when an older config selects another provider.
-- Web and desktop clients cannot migrate an offline daemon in this slice; the host maintenance command is the recovery path until a trusted local launcher operation is available.
+- `owlyd` supports the five approved inference providers cleanly with zero dead provider modules.
+- Providers are cleanly separated from Messaging Channels (`/api/channels`), Host Capabilities (`/api/host/capabilities`), Plugins (`/api/plugins/*`), and MCP Servers (`/api/mcp/*`).

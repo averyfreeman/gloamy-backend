@@ -93,7 +93,6 @@ mod health;
 mod heartbeat;
 mod hooks;
 mod identity;
-mod integrations;
 mod memory;
 mod model_catalog;
 mod multimodal;
@@ -104,7 +103,6 @@ mod providers;
 mod runtime;
 mod security;
 mod service;
-mod skillforge;
 mod skills;
 mod tools;
 mod tunnel;
@@ -113,9 +111,7 @@ mod util;
 use config::Config;
 
 // Re-export so binary modules can use crate::<CommandEnum> while keeping a single source of truth.
-pub use owly::{
-    ChannelCommands, CronCommands, IntegrationCommands, ServiceCommands, SkillCommands,
-};
+pub use owly::{ChannelCommands, CronCommands, ServiceCommands, SkillCommands};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum)]
 enum CompletionShell {
@@ -379,12 +375,6 @@ Examples:
     Channel {
         #[command(subcommand)]
         channel_command: ChannelCommands,
-    },
-
-    /// List and inspect implemented integrations
-    Integrations {
-        #[command(subcommand)]
-        integration_command: Option<IntegrationCommands>,
     },
 
     /// Manage skills (user-defined capabilities)
@@ -1141,16 +1131,6 @@ async fn main() -> Result<()> {
             ChannelCommands::Doctor => channels::doctor_channels(config).await,
             other => channels::handle_command(other, &config).await,
         },
-
-        Commands::Integrations {
-            integration_command,
-        } => integrations::handle_command(
-            integration_command.unwrap_or(IntegrationCommands::List {
-                category: None,
-                status: None,
-            }),
-            &config,
-        ),
 
         Commands::Skills { skill_command } => skills::handle_command(skill_command, &config),
 

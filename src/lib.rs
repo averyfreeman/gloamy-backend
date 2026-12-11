@@ -82,7 +82,6 @@ pub(crate) mod health;
 pub(crate) mod heartbeat;
 pub mod hooks;
 pub(crate) mod identity;
-pub(crate) mod integrations;
 pub mod memory;
 pub mod model_catalog;
 pub(crate) mod multimodal;
@@ -334,24 +333,5 @@ pub enum MemoryCommands {
         /// Skip confirmation prompt
         #[arg(long)]
         yes: bool,
-    },
-}
-
-/// Integration subcommands
-#[derive(Subcommand, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub enum IntegrationCommands {
-    /// List all implemented integrations (optionally filtered by category or status)
-    List {
-        /// Optional category filter (e.g. chat, ai, tools, platforms)
-        #[arg(short, long)]
-        category: Option<String>,
-        /// Optional status filter (active or available)
-        #[arg(short, long)]
-        status: Option<String>,
-    },
-    /// Show details about a specific integration
-    Info {
-        /// Integration name
-        name: String,
     },
 }

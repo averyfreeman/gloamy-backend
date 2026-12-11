@@ -61,9 +61,19 @@ pub(super) fn extend_document(document: &mut Value) {
             "List tool names and parameter schemas",
         ),
         (
-            "/api/integrations",
-            "listIntegrations",
-            "List integration types, status and setup capabilities",
+            "/api/providers",
+            "listInferenceProviders",
+            "List approved inference providers, status and setup capabilities",
+        ),
+        (
+            "/api/channels",
+            "listMessagingChannels",
+            "List supported messaging channels and configuration status",
+        ),
+        (
+            "/api/host/capabilities",
+            "listHostCapabilities",
+            "List local host capabilities available on this daemon host",
         ),
         (
             "/api/skills",
@@ -303,7 +313,7 @@ pub(super) fn extend_document(document: &mut Value) {
 }
 
 fn extend_openai_api_credential_operations(paths: &mut Value) {
-    let path = "/api/integrations/openai-api/credential";
+    let path = "/api/providers/openai-api/credential";
     let security = || json!([{ "bearerAuth": [] }, { "ownerBearerAuth": [] }]);
     let status = json!({ "$ref": "#/components/schemas/OpenAiApiCredentialStatus" });
     paths[path]["get"] = json!({
@@ -335,7 +345,7 @@ fn extend_openai_api_credential_operations(paths: &mut Value) {
             "401": { "$ref": "#/components/responses/Unauthorized" }
         }
     });
-    paths["/api/integrations/openai-api/credential/verify"]["post"] = json!({
+    paths["/api/providers/openai-api/credential/verify"]["post"] = json!({
         "operationId": "verifyOpenAiApiCredential",
         "summary": "Verify the configured OpenAI API key using the non-inference models endpoint",
         "security": security(),
@@ -348,8 +358,8 @@ fn extend_openai_api_credential_operations(paths: &mut Value) {
 
 fn extend_codex_operations(paths: &mut Value) {
     let flow_schema = json!({"$ref": "#/components/schemas/CodexAuthorizationFlow"});
-    let start = "/api/integrations/openai-codex/oauth";
-    let flow = "/api/integrations/openai-codex/oauth/{id}";
+    let start = "/api/providers/openai-codex/oauth";
+    let flow = "/api/providers/openai-codex/oauth/{id}";
     paths[start]["post"] = json!({
         "operationId": "startCodexAuthorization", "summary": "Start Codex device authorization",
         "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
@@ -383,12 +393,12 @@ fn extend_codex_operations(paths: &mut Value) {
             }
         });
     }
-    paths["/api/integrations/openai-codex/models"]["get"] = json!({
+    paths["/api/providers/openai-codex/models"]["get"] = json!({
         "operationId": "listCodexModels", "summary": "List available Codex models and recommendation source",
         "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "responses": { "200": {"description": "Models and selection state"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
     });
-    paths["/api/integrations/openai-codex/model"]["post"] = json!({
+    paths["/api/providers/openai-codex/model"]["post"] = json!({
         "operationId": "selectCodexModel", "summary": "Apply an authorized Codex model selection",
         "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "requestBody": { "required": true, "content": { "application/json": { "schema": {

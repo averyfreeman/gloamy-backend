@@ -45,7 +45,6 @@ const SUPPORTED_PROXY_SERVICE_KEYS: &[&str] = &[
     "tool.one",
     "tool.http_request",
     "tool.pushover",
-    "tool.skillforge",
     "tool.web_search",
     "memory.embeddings",
     "tunnel.custom",
@@ -5300,23 +5299,11 @@ default_temperature = 0.7
                 }),
                 discord: None,
                 slack: None,
-                mattermost: None,
                 webhook: None,
                 imessage: None,
                 matrix: None,
-                signal: None,
-                whatsapp: None,
-                linq: None,
-                wati: None,
-                nextcloud_talk: None,
                 email: None,
                 irc: None,
-                lark: None,
-                feishu: None,
-                dingtalk: None,
-                qq: None,
-                nostr: None,
-                clawdtalk: None,
                 message_timeout_secs: 300,
             },
             memory: MemoryConfig::default(),
@@ -5899,7 +5886,6 @@ allowed_users = ["@ops:matrix.org"]
             telegram: None,
             discord: None,
             slack: None,
-            mattermost: None,
             webhook: None,
             imessage: Some(IMessageConfig {
                 allowed_contacts: vec!["+1".into()],
@@ -5912,19 +5898,8 @@ allowed_users = ["@ops:matrix.org"]
                 room_id: "!r:m".into(),
                 allowed_users: vec!["@u:m".into()],
             }),
-            signal: None,
-            whatsapp: None,
-            linq: None,
-            wati: None,
-            nextcloud_talk: None,
             email: None,
             irc: None,
-            lark: None,
-            feishu: None,
-            dingtalk: None,
-            qq: None,
-            nostr: None,
-            clawdtalk: None,
             message_timeout_secs: 300,
         };
         let toml_str = toml::to_string_pretty(&c).unwrap();
@@ -6104,61 +6079,6 @@ channel_id = "C123"
         };
         assert!(!wc.is_ambiguous_config());
         assert_eq!(wc.backend_type(), "web");
-    }
-
-    #[test]
-    async fn channels_config_with_whatsapp() {
-        let c = ChannelsConfig {
-            cli: true,
-            telegram: None,
-            discord: None,
-            slack: None,
-            mattermost: None,
-            webhook: None,
-            imessage: None,
-            matrix: None,
-            signal: None,
-            whatsapp: Some(WhatsAppConfig {
-                access_token: Some("tok".into()),
-                phone_number_id: Some("123".into()),
-                verify_token: Some("ver".into()),
-                app_secret: None,
-                session_path: None,
-                pair_phone: None,
-                pair_code: None,
-                allowed_numbers: vec!["+1".into()],
-            }),
-            linq: None,
-            wati: None,
-            nextcloud_talk: None,
-            email: None,
-            irc: None,
-            lark: None,
-            feishu: None,
-            dingtalk: None,
-            qq: None,
-            nostr: None,
-            clawdtalk: None,
-            message_timeout_secs: 300,
-        };
-        let toml_str = toml::to_string_pretty(&c).unwrap();
-        let parsed: ChannelsConfig = toml::from_str(&toml_str).unwrap();
-        assert!(parsed.whatsapp.is_some());
-        let wa = parsed.whatsapp.unwrap();
-        assert_eq!(wa.phone_number_id, Some("123".into()));
-        assert_eq!(wa.allowed_numbers, vec!["+1"]);
-    }
-
-    #[test]
-    async fn channels_config_default_has_no_whatsapp() {
-        let c = ChannelsConfig::default();
-        assert!(c.whatsapp.is_none());
-    }
-
-    #[test]
-    async fn channels_config_default_has_no_nextcloud_talk() {
-        let c = ChannelsConfig::default();
-        assert!(c.nextcloud_talk.is_none());
     }
 
     // ══════════════════════════════════════════════════════════

@@ -2,7 +2,6 @@
 
 use super::AppState;
 use crate::auth::{AuthService, profiles::AuthProfileKind};
-use crate::integrations::{SetupCapability, setup::IntegrationSetupDispatcher};
 use axum::{
     Json,
     extract::{ConnectInfo, Path, State},
@@ -48,17 +47,12 @@ fn owner(
     )))
 }
 
-fn setup_handler() -> Option<crate::integrations::setup::SetupHandler> {
-    IntegrationSetupDispatcher::resolve("openai-codex", SetupCapability::OAuthDeviceCode)
-}
-
 pub(crate) async fn start_setup(
     setup: &std::sync::Arc<crate::auth::codex_setup::CodexOAuthSetup>,
     owner: &str,
     config: &crate::config::Config,
 ) -> anyhow::Result<crate::auth::codex_setup::FlowView> {
-    let handler = setup_handler().ok_or_else(|| anyhow::anyhow!("Authorization unavailable"))?;
-    IntegrationSetupDispatcher::start(handler, setup, owner, config).await
+    setup.start(owner, config).await
 }
 
 pub(crate) async fn inspect_setup(
@@ -66,8 +60,7 @@ pub(crate) async fn inspect_setup(
     id: &str,
     owner: &str,
 ) -> Option<crate::auth::codex_setup::FlowView> {
-    let handler = setup_handler()?;
-    IntegrationSetupDispatcher::inspect(handler, setup, id, owner).await
+    setup.inspect(id, owner).await
 }
 
 pub(crate) async fn cancel_setup(
@@ -75,8 +68,7 @@ pub(crate) async fn cancel_setup(
     id: &str,
     owner: &str,
 ) -> Option<crate::auth::codex_setup::FlowView> {
-    let handler = setup_handler()?;
-    IntegrationSetupDispatcher::cancel(handler, setup, id, owner).await
+    setup.cancel(id, owner).await
 }
 
 fn unavailable_setup() -> Response {
@@ -112,11 +104,8 @@ pub(super) async fn start(
         Ok(owner) => owner,
         Err(response) => return *response,
     };
-    let Some(handler) = setup_handler() else {
-        return unavailable_setup();
-    };
     let config = state.config.lock().clone();
-    match IntegrationSetupDispatcher::start(handler, &state.codex_setup, &owner, &config).await {
+    match state.codex_setup.start(&owner, &config).await {
         Ok(view) => Json(view).into_response(),
         Err(_) => error(
             StatusCode::BAD_GATEWAY,
@@ -135,10 +124,7 @@ pub(super) async fn inspect(
         Ok(owner) => owner,
         Err(response) => return *response,
     };
-    let Some(handler) = setup_handler() else {
-        return unavailable_setup();
-    };
-    match IntegrationSetupDispatcher::inspect(handler, &state.codex_setup, &id, &owner).await {
+    match state.codex_setup.inspect(&id, &owner).await {
         Some(view) => Json(view).into_response(),
         None => unavailable_setup(),
     }
@@ -154,10 +140,7 @@ pub(super) async fn cancel(
         Ok(owner) => owner,
         Err(response) => return *response,
     };
-    let Some(handler) = setup_handler() else {
-        return unavailable_setup();
-    };
-    match IntegrationSetupDispatcher::cancel(handler, &state.codex_setup, &id, &owner).await {
+    match state.codex_setup.cancel(&id, &owner).await {
         Some(view) => Json(view).into_response(),
         None => unavailable_setup(),
     }

@@ -41,13 +41,13 @@ const LOGOUT: &str = "/api/auth/logout";
 const OWNER_EXCHANGE: &str = "/api/auth/owner/exchange";
 const OWNER_SESSION: &str = "/api/auth/owner/session";
 const OWNER_LOGOUT: &str = "/api/auth/owner/logout";
-const INTEGRATIONS: &str = "/api/integrations";
-const OPENAI_API_CREDENTIAL: &str = "/api/integrations/openai-api/credential";
-const OPENAI_API_CREDENTIAL_VERIFY: &str = "/api/integrations/openai-api/credential/verify";
-const CODEX_OAUTH: &str = "/api/integrations/openai-codex/oauth";
-const CODEX_FLOW: &str = "/api/integrations/openai-codex/oauth/{id}";
-const CODEX_MODELS: &str = "/api/integrations/openai-codex/models";
-const CODEX_MODEL: &str = "/api/integrations/openai-codex/model";
+const PROVIDERS: &str = "/api/providers";
+const OPENAI_API_CREDENTIAL: &str = "/api/providers/openai-api/credential";
+const OPENAI_API_CREDENTIAL_VERIFY: &str = "/api/providers/openai-api/credential/verify";
+const CODEX_OAUTH: &str = "/api/providers/openai-codex/oauth";
+const CODEX_FLOW: &str = "/api/providers/openai-codex/oauth/{id}";
+const CODEX_MODELS: &str = "/api/providers/openai-codex/models";
+const CODEX_MODEL: &str = "/api/providers/openai-codex/model";
 const CHAT: &str = "/api/chat";
 const HISTORY: &str = "/api/history";
 const THREAD: &str = "/api/session/{thread_id}";
@@ -88,7 +88,7 @@ pub(crate) fn router(
         .route(OWNER_EXCHANGE, post(owner::exchange))
         .route(OWNER_SESSION, get(owner::session))
         .route(OWNER_LOGOUT, post(owner::logout))
-        .route(INTEGRATIONS, get(owner::integrations))
+        .route(PROVIDERS, get(owner::providers))
         .route(
             OPENAI_API_CREDENTIAL,
             get(openai_api::get)
@@ -129,7 +129,7 @@ fn openapi() -> Value {
                 OWNER_EXCHANGE,
                 OWNER_SESSION,
                 OWNER_LOGOUT,
-                INTEGRATIONS,
+                PROVIDERS,
                 OPENAI_API_CREDENTIAL,
                 OPENAI_API_CREDENTIAL_VERIFY,
                 CODEX_OAUTH,
@@ -323,6 +323,6 @@ mod tests {
         assert_eq!(paths[CODEX_MODELS]["get"]["security"], owner_security);
         assert_eq!(paths[CODEX_MODEL]["post"]["security"], owner_security);
         assert!(!paths.contains_key("/api/config"));
-        assert!(!paths.contains_key("/api/integrations/openai-codex/oauth/legacy"));
+        assert!(!paths.contains_key("/api/providers/openai-codex/oauth/legacy"));
     }
 }

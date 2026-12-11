@@ -17,6 +17,7 @@
 //! in [`create_provider_with_url`]. See `AGENTS.md` §7.1 for the full change playbook.
 
 pub mod anthropic;
+pub mod catalog;
 pub mod codex_app_server;
 pub mod compatible;
 pub mod gemini;

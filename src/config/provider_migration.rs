@@ -182,9 +182,13 @@ fn provider_label(provider: &str) -> &str {
 }
 
 pub fn is_supported_provider(provider: &str) -> bool {
+    let trimmed = provider.trim();
+    if trimmed.starts_with("custom:") || trimmed.starts_with("anthropic-custom:") {
+        return true;
+    }
     matches!(
-        crate::providers::canonical_provider_name(provider.trim()),
-        "openai" | "openai-codex"
+        crate::providers::canonical_provider_name(trimmed),
+        "openai" | "openai-codex" | "anthropic" | "gemini" | "compatible"
     )
 }
 
@@ -233,11 +237,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn supported_provider_surface_includes_openai_and_codex_aliases_only() {
+    fn supported_provider_surface_includes_approved_inference_providers() {
         assert!(is_supported_provider("openai"));
         assert!(is_supported_provider("openai-codex"));
         assert!(is_supported_provider("codex"));
-        assert!(!is_supported_provider("anthropic"));
+        assert!(is_supported_provider("anthropic"));
+        assert!(is_supported_provider("gemini"));
+        assert!(is_supported_provider("google"));
+        assert!(is_supported_provider("custom:http://localhost:11434/v1"));
+        assert!(!is_supported_provider("openrouter"));
         assert!(!is_supported_provider("codex-app-server"));
     }
 
@@ -246,8 +254,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         let original = r#"
-default_provider = "anthropic"
-default_model = "claude-fixture-model"
+default_provider = "openrouter"
+default_model = "openrouter-fixture-model"
 api_key = "fixture-anthropic-secret"
 api_url = "https://old-provider.invalid/v1"
 openai_api_key = "fixture-openai-secret"
@@ -265,7 +273,7 @@ keep_me = "preserved"
             .await
             .unwrap();
 
-        assert_eq!(plan.from_provider, "anthropic");
+        assert_eq!(plan.from_provider, "openrouter");
         assert!(
             plan.changes
                 .iter()
@@ -274,7 +282,7 @@ keep_me = "preserved"
         assert!(plan.changes.iter().any(|change| change.contains("api_key")));
         assert!(!plan.changes.join(" ").contains("fixture-anthropic-secret"));
         assert!(plan.updated.contains("default_provider = \"openai\""));
-        assert!(!plan.updated.contains("claude-fixture-model"));
+        assert!(!plan.updated.contains("openrouter-fixture-model"));
         assert!(!plan.updated.contains("fixture-anthropic-secret"));
         assert!(!plan.updated.contains("old-provider.invalid"));
         assert!(!plan.changes.join(" ").contains("old-provider.invalid"));
@@ -287,7 +295,7 @@ keep_me = "preserved"
     async fn applying_plan_keeps_original_in_unique_backup_and_writes_only_after_apply() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        let original = "default_provider = \"google\"\napi_key = \"old-secret\"\n";
+        let original = "default_provider = \"openrouter\"\napi_key = \"old-secret\"\n";
         tokio::fs::write(&path, original).await.unwrap();
 
         let plan = MigrationPlan::preview(&path, ProviderChoice::ChatGpt)
@@ -307,7 +315,7 @@ keep_me = "preserved"
     async fn migration_does_not_overwrite_an_existing_backup() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        tokio::fs::write(&path, "default_provider = \"anthropic\"\n")
+        tokio::fs::write(&path, "default_provider = \"openrouter\"\n")
             .await
             .unwrap();
         let plan = MigrationPlan::preview(&path, ProviderChoice::OpenAi)
@@ -323,7 +331,7 @@ keep_me = "preserved"
         assert_ne!(first_backup, second_backup);
         assert_eq!(
             tokio::fs::read_to_string(first_backup).await.unwrap(),
-            "default_provider = \"anthropic\"\n"
+            "default_provider = \"openrouter\"\n"
         );
     }
 
@@ -348,7 +356,7 @@ keep_me = "preserved"
     async fn apply_refuses_to_overwrite_a_config_changed_after_preview() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        tokio::fs::write(&path, "default_provider = \"anthropic\"\n")
+        tokio::fs::write(&path, "default_provider = \"openrouter\"\n")
             .await
             .unwrap();
         let plan = MigrationPlan::preview(&path, ProviderChoice::OpenAi)

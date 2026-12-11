@@ -22,7 +22,7 @@ pub struct OpenAiApiCredentialRequest {
     api_key: String,
 }
 
-/// GET /api/integrations/openai-api/credential — inspect credential source without returning it.
+/// GET /api/providers/openai-api/credential — inspect credential source without returning it.
 pub async fn handle_openai_api_credential_get(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -35,7 +35,7 @@ pub async fn handle_openai_api_credential_get(
     Json(super::openai_api::status(&config)).into_response()
 }
 
-/// PUT /api/integrations/openai-api/credential — save an API key without changing provider choice.
+/// PUT /api/providers/openai-api/credential — save an API key without changing provider choice.
 pub async fn handle_openai_api_credential_put(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -74,7 +74,7 @@ pub async fn handle_openai_api_credential_put(
     }
 }
 
-/// DELETE /api/integrations/openai-api/credential — remove the key stored in Owly config.
+/// DELETE /api/providers/openai-api/credential — remove the key stored in Owly config.
 pub async fn handle_openai_api_credential_delete(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -102,7 +102,7 @@ pub async fn handle_openai_api_credential_delete(
     }
 }
 
-/// POST /api/integrations/openai-api/credential/verify — explicitly verify the configured key.
+/// POST /api/providers/openai-api/credential/verify — explicitly verify the configured key.
 pub async fn handle_openai_api_credential_verify(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -966,8 +966,8 @@ pub async fn handle_api_cron_delete(
     }
 }
 
-/// GET /api/integrations — list all integrations with status
-pub async fn handle_api_integrations(
+/// GET /api/providers — list approved inference providers with status and setup capabilities
+pub async fn handle_api_providers(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
@@ -982,55 +982,62 @@ pub async fn handle_api_integrations(
         Err(_) => {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({"error": "Unable to read integration credentials"})),
+                Json(serde_json::json!({"error": "Unable to read provider credentials"})),
             )
                 .into_response();
         }
     };
-    let entries = crate::integrations::registry::all_integrations();
+    let providers = crate::providers::catalog::list_inference_providers(&config, connected);
+    Json(serde_json::json!({"providers": providers})).into_response()
+}
 
-    let integrations: Vec<serde_json::Value> = entries
-        .iter()
-        .map(|entry| {
-            let is_codex = entry.id == "openai-codex";
-            let is_openai_api = entry.id == "openai-api";
-            let api_key_status = is_openai_api.then(|| crate::gateway::openai_api::status(&config));
-            let api_key_configured = api_key_status
-                .as_ref()
-                .is_some_and(|status| status.configured);
-            let status = if is_codex && connected {
-                crate::integrations::IntegrationStatus::Active
-            } else {
-                (entry.status_fn)(&config)
-            };
-            let mut value = serde_json::json!({
-                "id": entry.id,
-                "implementation_type": entry.implementation_type,
-                "name": entry.name,
-                "description": entry.description,
-                "category": entry.category,
-                "status": status,
-            });
-            if let Some(capability) = entry.setup_capability {
-                if let Some(handler) =
-                    crate::integrations::setup::IntegrationSetupDispatcher::resolve(
-                        entry.id, capability,
-                    )
-                {
-                    value["setup_capability"] = serde_json::json!(handler.capability);
-                }
-            }
-            if is_codex {
-                value["connected"] = serde_json::json!(connected);
-            }
-            if is_openai_api {
-                value["connected"] = serde_json::json!(api_key_configured);
-            }
-            value
-        })
-        .collect();
+/// GET /api/channels — list supported messaging channels and whether each is configured
+pub async fn handle_api_channels(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
 
-    Json(serde_json::json!({"integrations": integrations})).into_response()
+    let cfg = &state.config.lock().channels_config;
+    let channels = serde_json::json!([
+        { "id": "telegram", "name": "Telegram", "configured": cfg.telegram.is_some() },
+        { "id": "discord", "name": "Discord", "configured": cfg.discord.is_some() },
+        { "id": "slack", "name": "Slack", "configured": cfg.slack.is_some() },
+        { "id": "imessage", "name": "iMessage", "configured": cfg.imessage.is_some() },
+        { "id": "matrix", "name": "Matrix", "configured": cfg.matrix.is_some() },
+        { "id": "irc", "name": "IRC", "configured": cfg.irc.is_some() },
+        { "id": "email", "name": "Email", "configured": cfg.email.is_some() },
+        { "id": "webhook", "name": "Webhook", "configured": cfg.webhook.is_some() }
+    ]);
+    Json(serde_json::json!({"channels": channels})).into_response()
+}
+
+/// GET /api/host/capabilities — list local host capabilities available on this daemon host
+pub async fn handle_api_host_capabilities(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
+
+    let config = state.config.lock().clone();
+    let capabilities = serde_json::json!([
+        { "id": "shell", "name": "Shell", "available": true },
+        { "id": "filesystem", "name": "File System", "available": true },
+        { "id": "browser", "name": "Browser", "available": config.browser.enabled },
+        { "id": "cron", "name": "Cron", "available": config.cron.enabled },
+        { "id": "macos-skills", "name": "macOS App Skills", "available": cfg!(target_os = "macos") }
+    ]);
+    Json(serde_json::json!({
+        "platform": std::env::consts::OS,
+        "capabilities": capabilities
+    }))
+    .into_response()
 }
 
 pub async fn list_skill_profiles(
@@ -1788,21 +1795,6 @@ mod tests {
             token: "cf-token".to_string(),
         });
         cfg.memory.qdrant.api_key = Some("qdrant-key".to_string());
-        cfg.channels_config.wati = Some(crate::config::schema::WatiConfig {
-            api_token: "wati-token".to_string(),
-            api_url: "https://live-mt-server.wati.io".to_string(),
-            tenant_id: None,
-            allowed_numbers: vec![],
-        });
-        cfg.channels_config.feishu = Some(crate::config::schema::FeishuConfig {
-            app_id: "cli_aabbcc".to_string(),
-            app_secret: "feishu-secret".to_string(),
-            encrypt_key: Some("feishu-encrypt".to_string()),
-            verification_token: Some("feishu-verify".to_string()),
-            allowed_users: vec!["*".to_string()],
-            receive_mode: crate::config::schema::LarkReceiveMode::Websocket,
-            port: None,
-        });
         cfg.channels_config.email = Some(crate::channels::email_channel::EmailConfig {
             imap_host: "imap.example.com".to_string(),
             imap_port: 993,
@@ -1849,39 +1841,7 @@ mod tests {
             parsed.tunnel.cloudflare.as_ref().map(|v| v.token.as_str()),
             Some(MASKED_SECRET)
         );
-        assert_eq!(
-            parsed
-                .channels_config
-                .wati
-                .as_ref()
-                .map(|v| v.api_token.as_str()),
-            Some(MASKED_SECRET)
-        );
         assert_eq!(parsed.memory.qdrant.api_key.as_deref(), Some(MASKED_SECRET));
-        assert_eq!(
-            parsed
-                .channels_config
-                .feishu
-                .as_ref()
-                .map(|v| v.app_secret.as_str()),
-            Some(MASKED_SECRET)
-        );
-        assert_eq!(
-            parsed
-                .channels_config
-                .feishu
-                .as_ref()
-                .and_then(|v| v.encrypt_key.as_deref()),
-            Some(MASKED_SECRET)
-        );
-        assert_eq!(
-            parsed
-                .channels_config
-                .feishu
-                .as_ref()
-                .and_then(|v| v.verification_token.as_deref()),
-            Some(MASKED_SECRET)
-        );
         assert_eq!(
             parsed
                 .model_routes
@@ -1923,21 +1883,6 @@ mod tests {
             domain: None,
         });
         current.memory.qdrant.api_key = Some("qdrant-real".to_string());
-        current.channels_config.wati = Some(crate::config::schema::WatiConfig {
-            api_token: "wati-real".to_string(),
-            api_url: "https://live-mt-server.wati.io".to_string(),
-            tenant_id: None,
-            allowed_numbers: vec![],
-        });
-        current.channels_config.feishu = Some(crate::config::schema::FeishuConfig {
-            app_id: "cli_current".to_string(),
-            app_secret: "feishu-secret-real".to_string(),
-            encrypt_key: Some("feishu-encrypt-real".to_string()),
-            verification_token: Some("feishu-verify-real".to_string()),
-            allowed_users: vec!["*".to_string()],
-            receive_mode: crate::config::schema::LarkReceiveMode::Websocket,
-            port: None,
-        });
         current.channels_config.email = Some(crate::channels::email_channel::EmailConfig {
             imap_host: "imap.example.com".to_string(),
             imap_port: 993,
@@ -1994,14 +1939,6 @@ mod tests {
             ngrok.auth_token = MASKED_SECRET.to_string();
         }
         incoming.memory.qdrant.api_key = Some(MASKED_SECRET.to_string());
-        if let Some(wati) = incoming.channels_config.wati.as_mut() {
-            wati.api_token = MASKED_SECRET.to_string();
-        }
-        if let Some(feishu) = incoming.channels_config.feishu.as_mut() {
-            feishu.app_secret = MASKED_SECRET.to_string();
-            feishu.encrypt_key = Some(MASKED_SECRET.to_string());
-            feishu.verification_token = Some("feishu-verify-new".to_string());
-        }
         if let Some(email) = incoming.channels_config.email.as_mut() {
             email.password = MASKED_SECRET.to_string();
         }
@@ -2045,38 +1982,6 @@ mod tests {
         assert_eq!(
             hydrated.memory.qdrant.api_key.as_deref(),
             Some("qdrant-real")
-        );
-        assert_eq!(
-            hydrated
-                .channels_config
-                .wati
-                .as_ref()
-                .map(|v| v.api_token.as_str()),
-            Some("wati-real")
-        );
-        assert_eq!(
-            hydrated
-                .channels_config
-                .feishu
-                .as_ref()
-                .map(|v| v.app_secret.as_str()),
-            Some("feishu-secret-real")
-        );
-        assert_eq!(
-            hydrated
-                .channels_config
-                .feishu
-                .as_ref()
-                .and_then(|v| v.encrypt_key.as_deref()),
-            Some("feishu-encrypt-real")
-        );
-        assert_eq!(
-            hydrated
-                .channels_config
-                .feishu
-                .as_ref()
-                .and_then(|v| v.verification_token.as_deref()),
-            Some("feishu-verify-new")
         );
         assert_eq!(
             hydrated.model_routes[0].api_key.as_deref(),

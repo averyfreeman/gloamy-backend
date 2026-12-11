@@ -27,8 +27,8 @@ if [[ ${#AUTH_HEADER[@]} -gt 0 ]]; then
   echo "[4/6] Checking employee catalog access and owner separation..."
   curl -fsS "$BASE_URL/api/auth/session" "${AUTH_HEADER[@]}" | grep -q '"authenticated":true'
   curl -fsS "$BASE_URL/api/status" "${AUTH_HEADER[@]}" >/dev/null
-  curl -fsS "$BASE_URL/api/integrations" "${AUTH_HEADER[@]}" |
-    python3 -c 'import json,sys; ids={item["id"] for item in json.load(sys.stdin)["integrations"]}; assert ids == {"openai-api", "openai-codex"}, ids'
+  curl -fsS "$BASE_URL/api/providers" "${AUTH_HEADER[@]}" |
+    python3 -c 'import json,sys; ids={item["id"] for item in json.load(sys.stdin)["providers"]}; assert {"openai-api", "openai-codex"}.issubset(ids), ids'
   OWNER_STATUS="$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/auth/owner/session" "${AUTH_HEADER[@]}")"
   [[ "$OWNER_STATUS" == "401" ]]
 
@@ -49,9 +49,9 @@ if [[ -n "${OWLY_DAEMON_CONFIG_DIR:-}" ]]; then
   OWNER_TOKEN="$(printf '%s' "$OWNER_SESSION" | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
   curl -fsS "$BASE_URL/api/auth/owner/session" -H "Authorization: Bearer $OWNER_TOKEN" |
     grep -q '"authenticated":true'
-  curl -fsS "$BASE_URL/api/integrations/openai-api/credential" -H "Authorization: Bearer $OWNER_TOKEN" |
+  curl -fsS "$BASE_URL/api/providers/openai-api/credential" -H "Authorization: Bearer $OWNER_TOKEN" |
     python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["source"] in {"none", "config", "environment"}; assert isinstance(value["selected"], bool); assert isinstance(value["stored"], bool); assert "api_key" not in value'
-  curl -fsS -X POST "$BASE_URL/api/integrations/openai-api/credential/verify" -H "Authorization: Bearer $OWNER_TOKEN" |
+  curl -fsS -X POST "$BASE_URL/api/providers/openai-api/credential/verify" -H "Authorization: Bearer $OWNER_TOKEN" |
     python3 -c 'import json,sys; value=json.load(sys.stdin); assert value["status"] == "not_configured", value; assert value["source"] == "none"; assert isinstance(value["selected"], bool); assert "api_key" not in value'
   curl -fsS -X POST "$BASE_URL/api/auth/owner/logout" -H "Authorization: Bearer $OWNER_TOKEN" |
     grep -q '"logged_out":true'
