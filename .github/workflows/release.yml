@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       version:
@@ -43,11 +46,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          v="${{ inputs.version }}"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            v="${GITHUB_REF_NAME#v}"
+            channel="stable"
+          else
+            v="${{ inputs.version }}"
+            channel="${{ inputs.channel }}"
+          fi
           [[ "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[0-9]+)?$ ]]
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
-          if [[ "${{ inputs.channel }}" == "beta" || "$v" == *-beta.* ]]; then
+          if [[ "$channel" == "beta" || "$v" == *-beta.* ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"

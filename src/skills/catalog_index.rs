@@ -532,7 +532,9 @@ fn extract_yaml_frontmatter(raw: &str) -> (Option<String>, Option<String>) {
 
 fn extract_python_scripts(raw: &str) -> Vec<String> {
     let mut scripts = Vec::new();
-    for token in raw.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')) {
+    for token in
+        raw.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.'))
+    {
         let cleaned = token.trim_matches('.');
         if cleaned.ends_with(".py") && cleaned.len() > 3 && !scripts.iter().any(|s| s == cleaned) {
             scripts.push(cleaned.to_string());
@@ -546,8 +548,8 @@ fn extract_python_scripts(raw: &str) -> Vec<String> {
 
 fn build_fts5_or_query(raw: &str) -> String {
     let stop: &[&str] = &[
-        "the", "and", "for", "with", "that", "this", "from", "into", "will", "need", "have",
-        "our", "are", "was", "were", "can", "about", "what", "how", "when", "where", "who",
+        "the", "and", "for", "with", "that", "this", "from", "into", "will", "need", "have", "our",
+        "are", "was", "were", "can", "about", "what", "how", "when", "where", "who",
     ];
     let mut terms: Vec<String> = Vec::new();
     for word in raw.split(|c: char| !c.is_ascii_alphanumeric()) {
@@ -636,7 +638,10 @@ mod tests {
         assert_eq!(stats2.indexed_skills, 0);
 
         // Hybrid query with semantic vector matches CFO advisor first
-        let q_vec = embedder.embed_one("NPV financial projections").await.unwrap();
+        let q_vec = embedder
+            .embed_one("NPV financial projections")
+            .await
+            .unwrap();
         let hits = idx
             .search("NPV financial projections", Some(&q_vec), 5)
             .unwrap();

@@ -1274,7 +1274,9 @@ pub async fn handle_api_catalog_reindex(
         Err(err) => {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": format!("failed to open catalog index: {err}") })),
+                Json(
+                    serde_json::json!({ "error": format!("failed to open catalog index: {err}") }),
+                ),
             )
                 .into_response();
         }

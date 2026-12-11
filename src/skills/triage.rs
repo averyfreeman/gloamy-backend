@@ -460,10 +460,7 @@ pub struct TriageResponse {
 /// Evaluate a raw user prompt into Tier 1 (`auto_run`), Tier 2 (`auto_split`), or
 /// Tier 3 (`overload_trim_required`) with verified verbatim omission spans and a
 /// dependency-ordered execution chain (`owly.handoff.batch.v1`).
-pub fn triage_prompt(
-    req: &TriageRequest,
-    catalog: Option<&SkillCatalogIndex>,
-) -> TriageResponse {
+pub fn triage_prompt(req: &TriageRequest, catalog: Option<&SkillCatalogIndex>) -> TriageResponse {
     let raw = req.prompt.as_str();
     let trimmed_raw = raw.trim();
     let role_mode = if req.role_mode.trim().is_empty() {
@@ -485,7 +482,8 @@ pub fn triage_prompt(
         Bucket(BucketId),
     }
 
-    let mut classified: Vec<(usize, usize, usize, &str, SpanTag)> = Vec::with_capacity(raw_spans.len());
+    let mut classified: Vec<(usize, usize, usize, &str, SpanTag)> =
+        Vec::with_capacity(raw_spans.len());
 
     for (idx, (start, end, text)) in raw_spans.into_iter().enumerate() {
         if is_meta_conflict_sentence(text) {
@@ -997,7 +995,9 @@ fn split_verbatim_sentences(raw: &str) -> Vec<(usize, usize, &str)> {
                 && (i + 1 == bytes.len() || bytes[i + 1].is_ascii_whitespace()));
         if is_break {
             let mut end = if b == b'\n' { i } else { i + 1 };
-            while end < bytes.len() && (bytes[end] == b'.' || bytes[end] == b'!' || bytes[end] == b'?') {
+            while end < bytes.len()
+                && (bytes[end] == b'.' || bytes[end] == b'!' || bytes[end] == b'?')
+            {
                 end += 1;
             }
             push_trimmed_span(raw, start, end, &mut spans);
@@ -1013,7 +1013,12 @@ fn split_verbatim_sentences(raw: &str) -> Vec<(usize, usize, &str)> {
     spans
 }
 
-fn push_trimmed_span<'a>(raw: &'a str, mut start: usize, mut end: usize, out: &mut Vec<(usize, usize, &'a str)>) {
+fn push_trimmed_span<'a>(
+    raw: &'a str,
+    mut start: usize,
+    mut end: usize,
+    out: &mut Vec<(usize, usize, &'a str)>,
+) {
     while start < end && raw.as_bytes()[start].is_ascii_whitespace() {
         start += 1;
     }

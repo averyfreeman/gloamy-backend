@@ -118,7 +118,10 @@ pub fn truncate_and_l2_normalize(vec: Vec<f32>, target_dims: usize) -> Vec<f32> 
         return truncated.to_vec();
     }
     #[allow(clippy::cast_possible_truncation)]
-    truncated.iter().map(|&v| (f64::from(v) / norm) as f32).collect()
+    truncated
+        .iter()
+        .map(|&v| (f64::from(v) / norm) as f32)
+        .collect()
 }
 
 #[async_trait]
