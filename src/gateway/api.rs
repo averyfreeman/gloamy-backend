@@ -1184,6 +1184,154 @@ pub async fn handle_api_skills(
     Json(serde_json::json!({"skills": entries})).into_response()
 }
 
+#[derive(Debug, Deserialize)]
+pub struct CatalogReindexBody {
+    #[serde(default)]
+    pub catalog_dir: Option<String>,
+    #[serde(default = "default_catalog_ecosystem")]
+    pub ecosystem: String,
+    #[serde(default = "default_catalog_license")]
+    pub license: String,
+    #[serde(default)]
+    pub embedding_base_url: Option<String>,
+    #[serde(default)]
+    pub embedding_model: Option<String>,
+    #[serde(default)]
+    pub embedding_dims: Option<usize>,
+}
+
+fn default_catalog_ecosystem() -> String {
+    "alirezarezvani".to_string()
+}
+
+fn default_catalog_license() -> String {
+    "MIT".to_string()
+}
+
+/// POST /api/triage — 3-tier prompt triage, smart `"any"` role routing, verbatim partial omission,
+/// and dependency-ordered chain compilation (`owly.handoff.batch.v1`).
+pub async fn handle_api_triage(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(body): Json<crate::skills::triage::TriageRequest>,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
+
+    if body.prompt.trim().is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "prompt must not be empty" })),
+        )
+            .into_response();
+    }
+
+    let workspace_dir = state.config.lock().workspace_dir.clone();
+    let db_path = workspace_dir.join("skills-catalog.db");
+    let catalog = if db_path.exists() {
+        crate::skills::catalog_index::SkillCatalogIndex::open(&db_path).ok()
+    } else {
+        None
+    };
+
+    let response = crate::skills::triage::triage_prompt(&body, catalog.as_ref());
+    Json(response).into_response()
+}
+
+/// POST /api/skills/catalog/reindex — index a `SKILL.md` catalog directory into SQLite (`FTS5` +
+/// optional MRL cosine embeddings via `OpenAiEmbedding` / local `llama-server --embedding`).
+pub async fn handle_api_catalog_reindex(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(body): Json<CatalogReindexBody>,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
+
+    let workspace_dir = state.config.lock().workspace_dir.clone();
+    let catalog_dir = body
+        .catalog_dir
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| workspace_dir.join("skills"));
+
+    if !catalog_dir.exists() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": format!("catalog directory does not exist: {}", catalog_dir.display())
+            })),
+        )
+            .into_response();
+    }
+
+    let db_path = workspace_dir.join("skills-catalog.db");
+    let mut index = match crate::skills::catalog_index::SkillCatalogIndex::open(&db_path) {
+        Ok(idx) => idx,
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": format!("failed to open catalog index: {err}") })),
+            )
+                .into_response();
+        }
+    };
+
+    let embedder = body.embedding_base_url.as_deref().map(|base_url| {
+        crate::memory::embeddings::OpenAiEmbedding::new(
+            base_url,
+            "local-no-key",
+            body.embedding_model
+                .as_deref()
+                .unwrap_or("Qwen/Qwen3-Embedding-0.6B"),
+            body.embedding_dims.unwrap_or(512),
+        )
+    });
+
+    match index
+        .index_directory(
+            &catalog_dir,
+            &body.ecosystem,
+            &body.license,
+            embedder
+                .as_ref()
+                .map(|e| e as &dyn crate::memory::embeddings::EmbeddingProvider),
+        )
+        .await
+    {
+        Ok(stats) => Json(stats).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": format!("catalog indexing failed: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct WorkProductRequestBody {
+    pub steps: Vec<crate::skills::triage::ObservedStepEvent>,
+}
+
+/// POST /api/work-product — deterministically assemble an `owly.work_product.v1` delivery packet
+/// and activity changelog from observed execution step events.
+pub async fn handle_api_work_product(
+    State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(body): Json<WorkProductRequestBody>,
+) -> impl IntoResponse {
+    if let Err(e) = require_auth(&state, &headers, peer_addr) {
+        return e.into_response();
+    }
+
+    let manifest = crate::skills::triage::build_work_product_manifest(&body.steps);
+    Json(manifest).into_response()
+}
+
 /// POST /api/doctor — run diagnostics
 pub async fn handle_api_doctor(
     State(state): State<AppState>,

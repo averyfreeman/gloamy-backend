@@ -7,9 +7,11 @@ use std::process::Command;
 use std::time::{Duration, SystemTime};
 
 mod audit;
+pub mod catalog_index;
 mod domain_profiles;
 pub(crate) mod profile;
 mod router;
+pub mod triage;
 
 const OPEN_SKILLS_REPO_URL: &str = "https://github.com/besoeasy/open-skills";
 const OPEN_SKILLS_SYNC_MARKER: &str = ".owly-open-skills-sync";

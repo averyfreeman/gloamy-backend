@@ -631,6 +631,12 @@ async fn run_gateway_inner(
             get(api::handle_api_host_capabilities),
         )
         .route("/api/skills", get(api::handle_api_skills))
+        .route(
+            "/api/skills/catalog/reindex",
+            post(api::handle_api_catalog_reindex),
+        )
+        .route("/api/triage", post(api::handle_api_triage))
+        .route("/api/work-product", post(api::handle_api_work_product))
         .route("/api/profiles", get(api::list_skill_profiles))
         .route("/api/profiles/{profile_id}", get(api::get_skill_profile))
         .route(

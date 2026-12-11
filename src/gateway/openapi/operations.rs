@@ -465,6 +465,60 @@ fn extend_channel_operations(paths: &mut Value) {
         }}}},
         "responses": {"200": {"description": "Webhook response"}, "401": {"$ref": "#/components/responses/Unauthorized"}}
     });
+    paths["/api/triage"]["post"] = json!({
+        "operationId": "triagePrompt",
+        "summary": "Run 3-tier prompt triage, smart role selection, verbatim partial omission, and chain planning",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string"},
+                "role_mode": {"type": "string", "default": "any"},
+                "preferred_focus": {"type": ["string", "null"]},
+                "disabled_cut_ids": {"type": "array", "items": {"type": "string"}}
+            }
+        }}}},
+        "responses": {
+            "200": {"description": "Structured triage decision and suggested execution chain (owly.handoff.batch.v1)"},
+            "400": {"description": "Empty or invalid prompt"},
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
+    paths["/api/skills/catalog/reindex"]["post"] = json!({
+        "operationId": "reindexSkillCatalog",
+        "summary": "Index a SKILL.md catalog directory into embedded SQLite FTS5 + optional MRL vector embeddings",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+                "catalog_dir": {"type": ["string", "null"]},
+                "ecosystem": {"type": "string", "default": "alirezarezvani"},
+                "license": {"type": "string", "default": "MIT"},
+                "embedding_base_url": {"type": ["string", "null"]},
+                "embedding_model": {"type": ["string", "null"]},
+                "embedding_dims": {"type": ["integer", "null"]}
+            }
+        }}}},
+        "responses": {
+            "200": {"description": "Catalog indexing statistics"},
+            "400": {"description": "Catalog directory not found"},
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
+    paths["/api/work-product"]["post"] = json!({
+        "operationId": "buildWorkProductManifest",
+        "summary": "Deterministically compile an owly.work_product.v1 delivery packet and changelog from observed step events",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["steps"],
+            "properties": {
+                "steps": {"type": "array", "items": {"type": "object"}}
+            }
+        }}}},
+        "responses": {
+            "200": {"description": "Deterministic Work Product manifest and activity changelog"},
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
 }
 
 fn text_response(description: &str) -> Value {

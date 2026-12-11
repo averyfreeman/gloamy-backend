@@ -102,6 +102,25 @@ impl OpenAiEmbedding {
     }
 }
 
+/// Truncate an embedding vector to `target_dims` (Matryoshka / MRL) and
+/// re-normalize to unit L2 length when `target_dims > 0 && vec.len() > target_dims`.
+pub fn truncate_and_l2_normalize(vec: Vec<f32>, target_dims: usize) -> Vec<f32> {
+    if target_dims == 0 || vec.len() <= target_dims {
+        return vec;
+    }
+    let truncated = &vec[..target_dims];
+    let norm: f64 = truncated
+        .iter()
+        .map(|&v| f64::from(v) * f64::from(v))
+        .sum::<f64>()
+        .sqrt();
+    if !norm.is_finite() || norm < f64::EPSILON {
+        return truncated.to_vec();
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    truncated.iter().map(|&v| (f64::from(v) / norm) as f32).collect()
+}
+
 #[async_trait]
 impl EmbeddingProvider for OpenAiEmbedding {
     fn name(&self) -> &str {
@@ -117,10 +136,13 @@ impl EmbeddingProvider for OpenAiEmbedding {
             return Ok(Vec::new());
         }
 
-        let body = serde_json::json!({
+        let mut body = serde_json::json!({
             "model": self.model,
             "input": texts,
         });
+        if self.dims > 0 {
+            body["dimensions"] = serde_json::json!(self.dims);
+        }
 
         let resp = self
             .http_client()
@@ -156,7 +178,7 @@ impl EmbeddingProvider for OpenAiEmbedding {
                 .filter_map(|v| v.as_f64().map(|f| f as f32))
                 .collect();
 
-            embeddings.push(vec);
+            embeddings.push(truncate_and_l2_normalize(vec, self.dims));
         }
 
         Ok(embeddings)
