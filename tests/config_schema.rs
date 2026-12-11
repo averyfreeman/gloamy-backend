@@ -306,8 +306,9 @@ fn config_channels_all_optional_channels_none_by_default() {
     assert!(channels.discord.is_none());
     assert!(channels.slack.is_none());
     assert!(channels.matrix.is_none());
-    assert!(channels.lark.is_none());
-    assert!(channels.feishu.is_none());
+    assert!(channels.imessage.is_none());
+    assert!(channels.irc.is_none());
+    assert!(channels.email.is_none());
     assert!(channels.webhook.is_none());
 }
 

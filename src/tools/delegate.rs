@@ -916,7 +916,7 @@ mod tests {
         agents.insert(
             "coder".to_string(),
             DelegateAgentConfig {
-                provider: "openrouter".to_string(),
+                provider: "openai".to_string(),
                 model: "anthropic/synthetic-model-014".to_string(),
                 system_prompt: None,
                 api_key: Some("delegate-test-credential".to_string()),
@@ -1136,7 +1136,7 @@ mod tests {
 
     fn agentic_config(allowed_tools: Vec<String>, max_iterations: usize) -> DelegateAgentConfig {
         DelegateAgentConfig {
-            provider: "openrouter".to_string(),
+            provider: "openai".to_string(),
             model: "model-test".to_string(),
             system_prompt: Some("You are agentic.".to_string()),
             api_key: Some("delegate-test-credential".to_string()),
@@ -1496,7 +1496,7 @@ mod tests {
             .unwrap();
 
         assert!(result.success, "{result:?}");
-        assert!(result.output.contains("(openrouter/model-test, agentic)"));
+        assert!(result.output.contains("(openai/model-test, agentic)"));
         assert!(result.output.contains("done"));
         assert!(
             result

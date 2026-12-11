@@ -1029,7 +1029,7 @@ mod tests {
 
     #[test]
     fn provider_validation_checks_custom_url_shape() {
-        assert!(provider_validation_error("openrouter").is_none());
+        assert!(provider_validation_error("openai").is_none());
         assert!(provider_validation_error("custom:https://example.com").is_none());
         assert!(provider_validation_error("anthropic-custom:https://example.com").is_none());
 

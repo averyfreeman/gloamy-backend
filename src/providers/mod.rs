@@ -825,9 +825,7 @@ fn resolve_provider_credential(name: &str, credential_override: Option<&str>) ->
 
     let provider_env_candidates: Vec<&str> = match name {
         "anthropic" => vec!["ANTHROPIC_OAUTH_TOKEN", "ANTHROPIC_API_KEY"],
-        "openrouter" => vec!["OPENROUTER_API_KEY"],
         "openai" => vec!["OPENAI_API_KEY"],
-        "ollama" => vec!["OLLAMA_API_KEY"],
         "venice" => vec!["VENICE_API_KEY"],
         "groq" => vec!["GROQ_API_KEY"],
         "mistral" => vec!["MISTRAL_API_KEY"],
@@ -1532,7 +1530,7 @@ pub fn create_routed_provider_with_options(
 
 /// Information about a supported provider for display purposes.
 pub struct ProviderInfo {
-    /// Canonical name used in config (e.g. `"openrouter"`)
+    /// Canonical name used in config (e.g. `"openai"`)
     pub name: &'static str,
     /// Human-readable display name
     pub display_name: &'static str,
@@ -1561,12 +1559,6 @@ pub fn list_providers() -> Vec<ProviderInfo> {
     vec![
         // ── Primary providers ────────────────────────────────
         ProviderInfo {
-            name: "openrouter",
-            display_name: "OpenRouter",
-            aliases: &[],
-            local: false,
-        },
-        ProviderInfo {
             name: "anthropic",
             display_name: "Anthropic",
             aliases: &[],
@@ -1589,12 +1581,6 @@ pub fn list_providers() -> Vec<ProviderInfo> {
             display_name: "Codex App Server (Codex CLI OAuth)",
             aliases: &[],
             local: false,
-        },
-        ProviderInfo {
-            name: "ollama",
-            display_name: "Ollama",
-            aliases: &[],
-            local: true,
         },
         ProviderInfo {
             name: "gemini",
@@ -1671,12 +1657,6 @@ pub fn list_providers() -> Vec<ProviderInfo> {
                 "minimax-portal",
                 "minimax-portal-cn",
             ],
-            local: false,
-        },
-        ProviderInfo {
-            name: "bedrock",
-            display_name: "Amazon Bedrock",
-            aliases: &["aws-bedrock"],
             local: false,
         },
         ProviderInfo {
@@ -1758,12 +1738,6 @@ pub fn list_providers() -> Vec<ProviderInfo> {
             name: "cohere",
             display_name: "Cohere",
             aliases: &[],
-            local: false,
-        },
-        ProviderInfo {
-            name: "copilot",
-            display_name: "GitHub Copilot",
-            aliases: &["github-copilot"],
             local: false,
         },
         ProviderInfo {
@@ -1852,7 +1826,7 @@ mod tests {
 
     #[test]
     fn resolve_provider_credential_prefers_explicit_argument() {
-        let resolved = resolve_provider_credential("openrouter", Some("  explicit-key  "));
+        let resolved = resolve_provider_credential("openai", Some("  explicit-key  "));
         assert_eq!(resolved, Some("explicit-key".to_string()));
     }
 
@@ -2016,7 +1990,7 @@ mod tests {
         assert!(is_doubao_alias("ark"));
         assert!(is_doubao_alias("doubao-cn"));
 
-        assert!(!is_moonshot_alias("openrouter"));
+        assert!(!is_moonshot_alias("openai"));
         assert!(!is_glm_alias("openai"));
         assert!(!is_qwen_alias("gemini"));
         assert!(!is_zai_alias("anthropic"));
@@ -2080,12 +2054,6 @@ mod tests {
     // ── Primary providers ────────────────────────────────────
 
     #[test]
-    fn factory_openrouter() {
-        assert!(create_provider("openrouter", Some("provider-test-credential")).is_ok());
-        assert!(create_provider("openrouter", None).is_ok());
-    }
-
-    #[test]
     fn factory_codex_app_server_is_additive_and_rejects_unsupported_overrides() {
         let provider = create_provider("codex-app-server", None)
             .expect("Codex App Server provider should be registered");
@@ -2121,26 +2089,12 @@ mod tests {
     }
 
     #[test]
-    fn factory_ollama() {
-        assert!(create_provider("ollama", None).is_ok());
-        // Ollama may use API key when a remote endpoint is configured.
-        assert!(create_provider("ollama", Some("dummy")).is_ok());
-        assert!(create_provider("ollama", Some("any-value-here")).is_ok());
-    }
-
-    #[test]
     fn factory_gemini() {
         assert!(create_provider("gemini", Some("test-key")).is_ok());
         assert!(create_provider("google", Some("test-key")).is_ok());
         assert!(create_provider("google-gemini", Some("test-key")).is_ok());
         // Should also work without key (will try CLI auth)
         assert!(create_provider("gemini", None).is_ok());
-    }
-
-    #[test]
-    fn factory_telnyx() {
-        assert!(create_provider("telnyx", Some("test-key")).is_ok());
-        assert!(create_provider("telnyx", None).is_ok());
     }
 
     // ── OpenAI-compatible providers ──────────────────────────
@@ -2240,15 +2194,6 @@ mod tests {
         let minimax_cn =
             create_provider("minimax-cn", Some("key")).expect("provider should resolve");
         assert!(!minimax_cn.supports_native_tools());
-    }
-
-    #[test]
-    fn factory_bedrock() {
-        // Bedrock uses AWS env vars for credentials, not API key.
-        assert!(create_provider("bedrock", None).is_ok());
-        assert!(create_provider("aws-bedrock", None).is_ok());
-        // Passing an api_key is harmless (ignored).
-        assert!(create_provider("bedrock", Some("ignored")).is_ok());
     }
 
     #[test]
@@ -2413,12 +2358,6 @@ mod tests {
     }
 
     #[test]
-    fn factory_copilot() {
-        assert!(create_provider("copilot", Some("key")).is_ok());
-        assert!(create_provider("github-copilot", Some("key")).is_ok());
-    }
-
-    #[test]
     fn factory_nvidia() {
         assert!(create_provider("nvidia", Some("nvapi-test")).is_ok());
         assert!(create_provider("nvidia-nim", Some("nvapi-test")).is_ok());
@@ -2566,7 +2505,7 @@ mod tests {
             provider_retries: 1,
             provider_backoff_ms: 100,
             fallback_providers: vec![
-                "openrouter".into(),
+                "anthropic".into(),
                 "nonexistent-provider".into(),
                 "openai".into(),
                 "openai".into(),
@@ -2580,7 +2519,7 @@ mod tests {
         };
 
         let provider = create_resilient_provider(
-            "openrouter",
+            "anthropic",
             Some("provider-test-credential"),
             None,
             &reliability,
@@ -2609,7 +2548,7 @@ mod tests {
         let reliability = crate::config::ReliabilityConfig {
             provider_retries: 1,
             provider_backoff_ms: 100,
-            fallback_providers: vec!["lmstudio".into(), "ollama".into()],
+            fallback_providers: vec!["lmstudio".into(), "lmstudio".into()],
             api_keys: Vec::new(),
             model_fallbacks: std::collections::HashMap::new(),
             channel_initial_backoff_secs: 2,
@@ -2670,19 +2609,6 @@ mod tests {
         assert!(provider.is_ok());
     }
 
-    #[test]
-    fn ollama_with_custom_url() {
-        let provider = create_provider_with_url("ollama", None, Some("http://10.100.2.32:11434"));
-        assert!(provider.is_ok());
-    }
-
-    #[test]
-    fn ollama_cloud_with_custom_url() {
-        let provider =
-            create_provider_with_url("ollama", Some("ollama-key"), Some("https://ollama.com"));
-        assert!(provider.is_ok());
-    }
-
     /// Osaurus works as a fallback provider alongside other named providers.
     #[test]
     fn resilient_fallback_includes_osaurus() {
@@ -2705,10 +2631,8 @@ mod tests {
     #[test]
     fn factory_all_providers_create_successfully() {
         let providers = [
-            "openrouter",
             "anthropic",
             "openai",
-            "ollama",
             "gemini",
             "venice",
             "vercel",
@@ -2726,7 +2650,6 @@ mod tests {
             "glm-cn",
             "minimax",
             "minimax-cn",
-            "bedrock",
             "qianfan",
             "doubao",
             "qwen",
@@ -2739,7 +2662,6 @@ mod tests {
             "sglang",
             "vllm",
             "osaurus",
-            "telnyx",
             "groq",
             "mistral",
             "xai",
@@ -2749,7 +2671,6 @@ mod tests {
             "novita",
             "perplexity",
             "cohere",
-            "copilot",
             "nvidia",
             "astrai",
             "ovhcloud",
@@ -3020,7 +2941,7 @@ mod tests {
             scheduler_retries: 2,
         };
 
-        let provider = create_resilient_provider("ollama", None, None, &reliability);
+        let provider = create_resilient_provider("lmstudio", None, None, &reliability);
         assert!(provider.is_ok());
     }
 }
