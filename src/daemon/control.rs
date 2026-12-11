@@ -609,7 +609,7 @@ mod tests {
         let temp = tempdir().unwrap();
         let (_, gateway_rx) = watch::channel(Some("127.0.0.1:42617".parse().unwrap()));
         let (shutdown_tx, _) = watch::channel(false);
-        let pairing = Arc::new(PairingGuard::new(true, &["zc_existing".into()]));
+        let pairing = Arc::new(PairingGuard::new(true, &["owly_existing".into()]));
         let server =
             ControlServer::start_in(temp.path(), pairing.clone(), false, gateway_rx, shutdown_tx)
                 .await
@@ -633,7 +633,7 @@ mod tests {
                 .is_none()
         );
         assert_eq!(pairing.tokens().len(), 2);
-        assert!(pairing.is_authenticated("zc_existing"));
+        assert!(pairing.is_authenticated("owly_existing"));
     }
 
     #[tokio::test]

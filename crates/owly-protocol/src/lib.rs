@@ -172,7 +172,7 @@ mod tests {
         let path = dir.join("client.toml");
         let cfg = ClientConfig {
             base_url: "https://owly.example.ts.net".to_string(),
-            token: Some("zc_test_token".to_string()),
+            token: Some("owly_test_token".to_string()),
             client_name: Some("laptop".to_string()),
         };
         cfg.save_to(&path).expect("save client config");

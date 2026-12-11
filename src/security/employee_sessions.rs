@@ -213,7 +213,7 @@ impl EmployeeSessions {
 
 fn issue_secret() -> String {
     let bytes: [u8; 32] = rand::random();
-    format!("zc_{}", hex::encode(bytes))
+    format!("owly_{}", hex::encode(bytes))
 }
 
 fn digest(secret: &str) -> String {

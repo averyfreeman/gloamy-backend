@@ -76,7 +76,7 @@ impl PairingGuard {
     /// pairing code is generated and returned via `pairing_code()`.
     ///
     /// Existing tokens are accepted in both forms:
-    /// - Plaintext (`zc_...`): hashed on load for backward compatibility
+    /// - Plaintext (`owly_...`): hashed on load for backward compatibility
     /// - Already hashed (64-char hex): stored as-is
     pub fn new(require_pairing: bool, existing_tokens: &[String]) -> Self {
         let tokens: HashSet<String> = existing_tokens
@@ -376,7 +376,7 @@ fn generate_code() -> String {
 /// 64-character token, providing 256 bits of entropy.
 fn generate_token() -> String {
     let bytes: [u8; 32] = rand::random();
-    format!("zc_{}", hex::encode(bytes))
+    format!("owly_{}", hex::encode(bytes))
 }
 
 /// SHA-256 hash a bearer token for storage. Returns lowercase hex.
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     async fn new_guard_no_code_when_tokens_exist() {
-        let guard = PairingGuard::new(true, &["zc_existing".into()]);
+        let guard = PairingGuard::new(true, &["owly_existing".into()]);
         assert!(guard.pairing_code().is_none());
         assert!(guard.is_paired());
     }
@@ -450,13 +450,13 @@ mod tests {
 
     #[test]
     async fn request_pairing_code_enables_recovery_when_tokens_exist() {
-        let guard = PairingGuard::new(true, &["zc_existing".into()]);
+        let guard = PairingGuard::new(true, &["owly_existing".into()]);
 
         let code = guard.request_pairing_code().expect("pairing is enabled");
 
         assert_eq!(guard.pairing_code().as_deref(), Some(code.as_str()));
         assert_eq!(guard.tokens().len(), 1);
-        assert!(guard.is_authenticated("zc_existing"));
+        assert!(guard.is_authenticated("owly_existing"));
     }
 
     #[test]
@@ -479,12 +479,12 @@ mod tests {
 
     #[test]
     async fn recovery_code_pairs_once_without_revoking_existing_tokens() {
-        let guard = PairingGuard::new(true, &["zc_existing".into()]);
+        let guard = PairingGuard::new(true, &["owly_existing".into()]);
         let code = guard.request_pairing_code().unwrap();
 
         let new_token = guard.try_pair(&code, "new_client").await.unwrap().unwrap();
 
-        assert!(guard.is_authenticated("zc_existing"));
+        assert!(guard.is_authenticated("owly_existing"));
         assert!(guard.is_authenticated(&new_token));
         assert_eq!(guard.tokens().len(), 2);
         assert!(
@@ -502,7 +502,7 @@ mod tests {
         let code = guard.pairing_code().unwrap().to_string();
         let token = guard.try_pair(&code, "test_client").await.unwrap();
         assert!(token.is_some());
-        assert!(token.unwrap().starts_with("zc_"));
+        assert!(token.unwrap().starts_with("owly_"));
         assert!(guard.is_paired());
     }
 
@@ -524,22 +524,22 @@ mod tests {
     #[test]
     async fn is_authenticated_with_valid_token() {
         // Pass plaintext token — PairingGuard hashes it on load
-        let guard = PairingGuard::new(true, &["zc_valid".into()]);
-        assert!(guard.is_authenticated("zc_valid"));
+        let guard = PairingGuard::new(true, &["owly_valid".into()]);
+        assert!(guard.is_authenticated("owly_valid"));
     }
 
     #[test]
     async fn is_authenticated_with_prehashed_token() {
         // Pass an already-hashed token (64 hex chars)
-        let hashed = hash_token("zc_valid");
+        let hashed = hash_token("owly_valid");
         let guard = PairingGuard::new(true, &[hashed]);
-        assert!(guard.is_authenticated("zc_valid"));
+        assert!(guard.is_authenticated("owly_valid"));
     }
 
     #[test]
     async fn is_authenticated_with_invalid_token() {
-        let guard = PairingGuard::new(true, &["zc_valid".into()]);
-        assert!(!guard.is_authenticated("zc_invalid"));
+        let guard = PairingGuard::new(true, &["owly_valid".into()]);
+        assert!(!guard.is_authenticated("owly_invalid"));
     }
 
     #[test]
@@ -551,14 +551,14 @@ mod tests {
 
     #[test]
     async fn tokens_returns_hashes() {
-        let guard = PairingGuard::new(true, &["zc_a".into(), "zc_b".into()]);
+        let guard = PairingGuard::new(true, &["owly_a".into(), "owly_b".into()]);
         let tokens = guard.tokens();
         assert_eq!(tokens.len(), 2);
         // Tokens should be stored as 64-char hex hashes, not plaintext
         for t in &tokens {
             assert_eq!(t.len(), 64, "Token should be a SHA-256 hash");
             assert!(t.chars().all(|c| c.is_ascii_hexdigit()));
-            assert!(!t.starts_with("zc_"), "Token should not be plaintext");
+            assert!(!t.starts_with("owly_"), "Token should not be plaintext");
         }
     }
 
@@ -575,25 +575,25 @@ mod tests {
 
     #[test]
     async fn hash_token_produces_64_hex_chars() {
-        let hash = hash_token("zc_test_token");
+        let hash = hash_token("owly_test_token");
         assert_eq!(hash.len(), 64);
         assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
     }
 
     #[test]
     async fn hash_token_is_deterministic() {
-        assert_eq!(hash_token("zc_abc"), hash_token("zc_abc"));
+        assert_eq!(hash_token("owly_abc"), hash_token("owly_abc"));
     }
 
     #[test]
     async fn hash_token_differs_for_different_inputs() {
-        assert_ne!(hash_token("zc_a"), hash_token("zc_b"));
+        assert_ne!(hash_token("owly_a"), hash_token("owly_b"));
     }
 
     #[test]
     async fn is_token_hash_detects_hash_vs_plaintext() {
-        assert!(is_token_hash(&hash_token("zc_test")));
-        assert!(!is_token_hash("zc_test_token"));
+        assert!(is_token_hash(&hash_token("owly_test")));
+        assert!(!is_token_hash("owly_test_token"));
         assert!(!is_token_hash("too_short"));
         assert!(!is_token_hash(""));
     }
@@ -660,8 +660,8 @@ mod tests {
     async fn generate_token_has_prefix_and_hex_payload() {
         let token = generate_token();
         let payload = token
-            .strip_prefix("zc_")
-            .expect("Generated token should include zc_ prefix");
+            .strip_prefix("owly_")
+            .expect("Generated token should include owly_ prefix");
 
         assert_eq!(payload.len(), 64, "Token payload should be 32 bytes in hex");
         assert!(

@@ -6318,7 +6318,7 @@ channel_id = "C123"
             host: "127.0.0.1".into(),
             require_pairing: true,
             allow_public_bind: false,
-            paired_tokens: vec!["zc_test_token".into()],
+            paired_tokens: vec!["owly_test_token".into()],
             pair_rate_limit_per_minute: 12,
             webhook_rate_limit_per_minute: 80,
             trust_forwarded_headers: true,
@@ -6332,7 +6332,7 @@ channel_id = "C123"
         let parsed: GatewayConfig = toml::from_str(&toml_str).unwrap();
         assert!(parsed.require_pairing);
         assert!(!parsed.allow_public_bind);
-        assert_eq!(parsed.paired_tokens, vec!["zc_test_token"]);
+        assert_eq!(parsed.paired_tokens, vec!["owly_test_token"]);
         assert_eq!(parsed.pair_rate_limit_per_minute, 12);
         assert_eq!(parsed.webhook_rate_limit_per_minute, 80);
         assert!(parsed.trust_forwarded_headers);
