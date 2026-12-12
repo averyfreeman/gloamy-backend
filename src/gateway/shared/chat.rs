@@ -137,6 +137,23 @@ pub(super) async fn send(
                 "The host must select a chat model",
             )
         })?;
+    let reasoning_effort_override = match body.reasoning_effort.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            match providers::openai_codex::normalize_reasoning_effort(raw) {
+                Some(norm) => Some(norm.to_string()),
+                None => {
+                    return Err(error(
+                        StatusCode::BAD_REQUEST,
+                        "reasoning_effort must be one of: low, medium, high, xhigh",
+                    ));
+                }
+            }
+        }
+        _ => None,
+    };
+    let effective_effort = reasoning_effort_override
+        .or_else(|| config.runtime.reasoning_effort.clone())
+        .map(|effort| providers::openai_codex::clamp_reasoning_effort(&model, &effort));
     let provider: Box<dyn providers::Provider> = if provider_name == "openai" {
         let provider_api_key = config.api_key_for_provider(provider_name);
         providers::create_provider_with_url(
@@ -150,6 +167,7 @@ pub(super) async fn send(
                 owly_dir: Some(crate::auth::state_dir_from_config(&config)),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
+                reasoning_effort: effective_effort,
                 ..ProviderRuntimeOptions::default()
             },
             None,

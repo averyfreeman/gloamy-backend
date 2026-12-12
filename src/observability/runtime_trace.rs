@@ -10,6 +10,10 @@ use std::sync::{Arc, LazyLock, RwLock};
 use uuid::Uuid;
 
 const DEFAULT_TRACE_REL_PATH: &str = "state/runtime-trace.jsonl";
+/// Default local observability trace file under the user's Owly config directory (`~/.owly/logs/runtime_trace.jsonl`).
+pub const LOCAL_LOGS_TRACE_REL_PATH: &str = "logs/runtime_trace.jsonl";
+const DEFAULT_LOCAL_MAX_ENTRIES: usize = 300;
+const REDACTED: &str = "[REDACTED]";
 
 /// Runtime trace storage policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +82,11 @@ impl RuntimeTraceLogger {
 
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+            }
         }
 
         let line = serde_json::to_string(event)?;
@@ -193,6 +202,191 @@ pub fn init_from_config(config: &ObservabilityConfig, workspace_dir: &Path) {
     *guard = logger;
 }
 
+/// Resolve the default local runtime trace path under the config directory (`~/.owly/logs/runtime_trace.jsonl`).
+pub fn default_local_trace_path(config_dir: &Path) -> PathBuf {
+    config_dir.join(LOCAL_LOGS_TRACE_REL_PATH)
+}
+
+/// Initialize local-first runtime trace logging for daemon startup.
+///
+/// Respects explicit `observability.runtime_trace_mode` (`"rolling"` or `"full"`) when
+/// configured; otherwise enables a private rolling trace at `<config_dir>/logs/runtime_trace.jsonl`
+/// unless `OWLY_DISABLE_LOCAL_TRACE=1` is set.
+pub fn init_local_default(config: &ObservabilityConfig, config_dir: &Path, workspace_dir: &Path) {
+    if storage_mode_from_config(config) != RuntimeTraceStorageMode::None {
+        init_from_config(config, workspace_dir);
+        return;
+    }
+
+    let disabled = std::env::var("OWLY_DISABLE_LOCAL_TRACE")
+        .ok()
+        .as_deref()
+        .is_some_and(|raw| {
+            matches!(
+                raw.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes"
+            )
+        });
+    let logger = if disabled {
+        None
+    } else {
+        Some(Arc::new(RuntimeTraceLogger::new(
+            RuntimeTraceStorageMode::Rolling,
+            config
+                .runtime_trace_max_entries
+                .max(DEFAULT_LOCAL_MAX_ENTRIES),
+            default_local_trace_path(config_dir),
+        )))
+    };
+
+    let mut guard = TRACE_LOGGER.write().unwrap_or_else(|e| e.into_inner());
+    *guard = logger;
+}
+
+/// Scrub secret tokens, bearer credentials, and key=value secrets from free-form log/trace text.
+pub fn scrub_trace_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut rest = raw;
+
+    while !rest.is_empty() {
+        let lower = rest.to_ascii_lowercase();
+        if lower.starts_with("bearer ") {
+            let prefix_len = "bearer ".len();
+            out.push_str(&rest[..prefix_len]);
+            let after = &rest[prefix_len..];
+            let token_len = after
+                .find(|c: char| {
+                    c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ')' | ']' | '}')
+                })
+                .unwrap_or(after.len());
+            if token_len > 0 {
+                out.push_str(REDACTED);
+                rest = &after[token_len..];
+            } else {
+                rest = after;
+            }
+            continue;
+        }
+
+        if let Some(prefix) = [
+            "sk-",
+            "ghp_",
+            "gho_",
+            "github_pat_",
+            "xoxb-",
+            "xoxp_",
+            "AIza",
+        ]
+        .iter()
+        .copied()
+        .find(|p| rest.starts_with(p))
+        {
+            let after = &rest[prefix.len()..];
+            let token_len = after
+                .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')))
+                .unwrap_or(after.len());
+            if token_len >= 8 {
+                out.push_str(REDACTED);
+                rest = &after[token_len..];
+                continue;
+            }
+        }
+
+        if let Some(key) = [
+            "api_key=",
+            "access_token=",
+            "refresh_token=",
+            "client_secret=",
+            "password=",
+            "secret=",
+        ]
+        .iter()
+        .copied()
+        .find(|k| lower.starts_with(k))
+        {
+            out.push_str(&rest[..key.len()]);
+            let after = &rest[key.len()..];
+            let val_len = after
+                .find(|c: char| {
+                    c.is_whitespace() || matches!(c, '"' | '\'' | ',' | '&' | ';' | ')')
+                })
+                .unwrap_or(after.len());
+            out.push_str(REDACTED);
+            rest = &after[val_len..];
+            continue;
+        }
+
+        if let Some(ch) = rest.chars().next() {
+            out.push(ch);
+            rest = &rest[ch.len_utf8()..];
+        } else {
+            break;
+        }
+    }
+
+    out
+}
+
+fn is_sensitive_key(key: &str) -> bool {
+    let lower = key.trim().to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "tokens_used"
+            | "prompt_tokens"
+            | "completion_tokens"
+            | "total_tokens"
+            | "max_tokens"
+            | "token_count"
+            | "input_tokens"
+            | "output_tokens"
+            | "estimated_tokens"
+            | "estimated_total_tokens"
+            | "token_cap"
+    ) {
+        return false;
+    }
+    [
+        "api_key",
+        "apikey",
+        "access_token",
+        "refresh_token",
+        "id_token",
+        "authorization",
+        "password",
+        "passwd",
+        "secret",
+        "private_key",
+        "bearer",
+        "cookie",
+        "session_token",
+        "token",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+/// Recursively scrub sensitive keys and token values from structured trace JSON payloads.
+pub fn scrub_trace_value(value: Value) -> Value {
+    match value {
+        Value::String(s) => Value::String(scrub_trace_text(&s)),
+        Value::Array(items) => Value::Array(items.into_iter().map(scrub_trace_value).collect()),
+        Value::Object(map) => {
+            let scrubbed = map
+                .into_iter()
+                .map(|(k, v)| {
+                    if is_sensitive_key(&k) {
+                        (k, Value::String(REDACTED.to_string()))
+                    } else {
+                        (k, scrub_trace_value(v))
+                    }
+                })
+                .collect();
+            Value::Object(scrubbed)
+        }
+        other => other,
+    }
+}
+
 /// Record a runtime trace event.
 pub fn record_event(
     event_type: &str,
@@ -221,8 +415,8 @@ pub fn record_event(
         model: model.map(str::to_string),
         turn_id: turn_id.map(str::to_string),
         success,
-        message: message.map(str::to_string),
-        payload,
+        message: message.map(scrub_trace_text),
+        payload: scrub_trace_value(payload),
     };
 
     if let Err(err) = logger.append(&event) {
@@ -411,5 +605,68 @@ mod tests {
         let found = find_event_by_id(&path, target_id).unwrap();
         assert!(found.is_some());
         assert_eq!(found.unwrap().id, target_id);
+    }
+
+    #[test]
+    fn scrub_trace_text_and_value_redact_credentials_but_preserve_token_counts() {
+        let text = scrub_trace_text(
+            "Authorization: Bearer owly-secret-12345 failed for sk-proj_abc1234567890 api_key=rawkey99",
+        );
+        assert!(!text.contains("owly-secret-12345"));
+        assert!(!text.contains("sk-proj_abc1234567890"));
+        assert!(!text.contains("rawkey99"));
+        assert!(text.contains("Bearer [REDACTED]"));
+        assert!(text.contains("api_key=[REDACTED]"));
+
+        let value = scrub_trace_value(serde_json::json!({
+            "api_key": "sk-secret123456",
+            "access_token": "tok_abc",
+            "tokens_used": 420,
+            "nested": { "note": "Bearer hidden_jwt_token" }
+        }));
+        assert_eq!(value["api_key"], "[REDACTED]");
+        assert_eq!(value["access_token"], "[REDACTED]");
+        assert_eq!(value["tokens_used"], 420);
+        assert_eq!(value["nested"]["note"], "Bearer [REDACTED]");
+    }
+
+    #[test]
+    fn init_local_default_writes_private_trace_file_in_config_logs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let config_dir = tmp.path().join("cfg");
+        let workspace_dir = tmp.path().join("ws");
+        let cfg = ObservabilityConfig::default();
+
+        init_local_default(&cfg, &config_dir, &workspace_dir);
+        record_event(
+            "daemon_start",
+            Some("desktop"),
+            Some("openai-codex"),
+            Some("gpt-5.4"),
+            None,
+            Some(true),
+            Some("Started with Bearer should_not_leak"),
+            serde_json::json!({ "api_key": "sk-test12345678", "port": 42617 }),
+        );
+
+        let trace_path = default_local_trace_path(&config_dir);
+        let events = load_events(&trace_path, 10, Some("daemon_start"), None).unwrap();
+        assert_eq!(events.len(), 1);
+        assert_eq!(
+            events[0].message.as_deref(),
+            Some("Started with Bearer [REDACTED]")
+        );
+        assert_eq!(events[0].payload["api_key"], "[REDACTED]");
+        assert_eq!(events[0].payload["port"], 42617);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&trace_path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+
+        // Reset global trace logger so other unit tests stay isolated.
+        init_from_config(&ObservabilityConfig::default(), &workspace_dir);
     }
 }

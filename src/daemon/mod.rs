@@ -15,6 +15,31 @@ pub mod shared;
 const STATUS_FLUSH_SECONDS: u64 = 5;
 
 pub async fn run(config: Config, host: String, port: u16, desktop_managed: bool) -> Result<()> {
+    let config_dir = config
+        .config_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."));
+    crate::observability::runtime_trace::init_local_default(
+        &config.observability,
+        config_dir,
+        &config.workspace_dir,
+    );
+    crate::observability::runtime_trace::record_event(
+        "daemon_start",
+        Some(if desktop_managed { "desktop" } else { "daemon" }),
+        config.default_provider.as_deref(),
+        config.default_model.as_deref(),
+        None,
+        Some(true),
+        Some(&format!("Owly daemon starting on http://{host}:{port}")),
+        serde_json::json!({
+            "host": host,
+            "port": port,
+            "desktop_managed": desktop_managed,
+            "memory_backend": config.memory.backend,
+        }),
+    );
+
     tracing::info!(
         webdriver_endpoint = %config.browser.native_webdriver_url,
         computer_use_endpoint = %config.browser.computer_use.endpoint,

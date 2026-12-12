@@ -68,6 +68,11 @@ pub struct CodexAppServerClient {
 mod account;
 mod inference;
 mod models;
+mod usage;
+
+pub use usage::CodexUsageSnapshot;
+#[cfg(test)]
+pub use usage::{RateLimitWindowSnapshot, ResetCreditsSummary};
 
 #[cfg(all(test, unix))]
 mod tests;

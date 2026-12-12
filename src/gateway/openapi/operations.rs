@@ -80,7 +80,11 @@ pub(super) fn extend_document(document: &mut Value) {
             "listSkills",
             "List skills discoverable in the current runtime workspace",
         ),
-        ("/api/logs", "getDaemonLogs", "Read recent daemon logs"),
+        (
+            "/api/logs",
+            "getDaemonLogs",
+            "Read recent local daemon logs and structured runtime trace events",
+        ),
         (
             "/api/cli-tools",
             "listCliTools",
@@ -97,9 +101,25 @@ pub(super) fn extend_document(document: &mut Value) {
             "responses": { "200": { "description": summary }, "401": { "$ref": "#/components/responses/Unauthorized" } }
         });
     }
-    paths["/api/logs"]["get"]["parameters"] = json!([{
-        "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "minimum": 1, "maximum": 1000 }
-    }]);
+    paths["/api/logs"]["get"]["parameters"] = json!([
+        {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "default": 200, "minimum": 1, "maximum": 1000 }
+        },
+        {
+            "name": "level",
+            "in": "query",
+            "description": "Filter logs by severity level (debug, info, warn, error)",
+            "schema": { "type": "string", "enum": ["debug", "info", "warn", "error"] }
+        },
+        {
+            "name": "source",
+            "in": "query",
+            "description": "Filter logs by origin or source (daemon, runtime_trace, or component name)",
+            "schema": { "type": "string" }
+        }
+    ]);
     for (method, id) in [("get", "inspectDiagnostics"), ("post", "runDiagnostics")] {
         paths["/api/doctor"][method] = json!({
             "operationId": id, "summary": "Run daemon diagnostics and report findings",
@@ -195,11 +215,23 @@ pub(super) fn extend_document(document: &mut Value) {
 
     let memory_settings = json!({
         "type": "object",
-        "required": ["configured_backend", "running_backend", "backend_options", "revision", "restart_required"],
+        "required": ["configured_backend", "running_backend", "backend_options", "backend_availability", "revision", "restart_required"],
         "properties": {
             "configured_backend": {"type": "string"},
             "running_backend": {"type": "string"},
             "backend_options": {"type": "array", "items": {"type": "string"}},
+            "backend_availability": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["key", "available"],
+                    "properties": {
+                        "key": {"type": "string"},
+                        "available": {"type": "boolean"},
+                        "reason": {"type": "string"}
+                    }
+                }
+            },
             "revision": {"type": "string", "description": "Revision of the stored backend selection"},
             "restart_required": {"type": "boolean"}
         }
@@ -399,14 +431,62 @@ fn extend_codex_operations(paths: &mut Value) {
         "responses": { "200": {"description": "Models and selection state"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
     });
     paths["/api/providers/openai-codex/model"]["post"] = json!({
-        "operationId": "selectCodexModel", "summary": "Apply an authorized Codex model selection",
+        "operationId": "selectCodexModel", "summary": "Apply an authorized Codex model and default reasoning effort selection",
         "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
         "requestBody": { "required": true, "content": { "application/json": { "schema": {
             "type": "object", "required": ["model"], "additionalProperties": false, "properties": {
-                "model": {"type": "string"}, "use_as_default": {"type": "boolean", "default": false}
+                "model": {"type": "string"},
+                "use_as_default": {"type": "boolean", "default": false},
+                "reasoning_effort": {"type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", null]}
             }
         }}}},
         "responses": { "200": {"description": "Model selection saved"}, "400": {"description": "Invalid selection"}, "401": {"$ref": "#/components/responses/Unauthorized"} }
+    });
+    paths["/api/providers/openai-codex/usage"]["get"] = json!({
+        "operationId": "getCodexUsage",
+        "summary": "Read live Codex subscription usage windows, earned reset credits, and auto-apply reset policy",
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
+        "responses": {
+            "200": {"description": "Codex subscription usage, reset credits, and policy"},
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
+    paths["/api/providers/openai-codex/reset-policy"]["patch"] = json!({
+        "operationId": "updateCodexResetPolicy",
+        "summary": "Update agent auto-apply reset opt-in and custom remaining-quota percentage threshold (1-100%)",
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["allow_agent_auto_apply_reset", "auto_apply_remaining_threshold_percent"],
+            "additionalProperties": false,
+            "properties": {
+                "allow_agent_auto_apply_reset": {"type": "boolean"},
+                "auto_apply_remaining_threshold_percent": {"type": "integer", "minimum": 1, "maximum": 100}
+            }
+        }}}},
+        "responses": {
+            "200": {"description": "Updated reset policy"},
+            "400": {"description": "Invalid threshold"},
+            "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+    });
+    paths["/api/providers/openai-codex/resets/apply"]["post"] = json!({
+        "operationId": "applyCodexResetCredit",
+        "summary": "Redeem an earned Codex subscription rate-limit reset credit",
+        "security": [{"bearerAuth": []}, {"ownerBearerAuth": []}],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "credit_id": {"type": ["string", "null"]},
+                "idempotency_key": {"type": ["string", "null"]}
+            }
+        }}}},
+        "responses": {
+            "200": {"description": "Reset credit redemption outcome and refreshed usage"},
+            "401": {"$ref": "#/components/responses/Unauthorized"},
+            "502": {"description": "Codex App Server unavailable or reset redemption failed"}
+        }
     });
 }
 

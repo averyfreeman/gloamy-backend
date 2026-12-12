@@ -12,7 +12,10 @@ mod auth;
 mod codex;
 #[cfg(test)]
 mod codex_tests;
+mod codex_usage;
+mod history_format;
 pub mod lanes;
+mod logs_api;
 mod memory_settings;
 pub(crate) mod openai_api;
 pub mod openapi;
@@ -39,12 +42,14 @@ use crate::security::pairing::{PairingGuard, constant_time_eq, is_public_bind};
 use crate::tools;
 use crate::tools::traits::ToolSpec;
 use anyhow::Result;
+#[cfg(test)]
+use axum::extract::Query;
 use axum::{
     Router,
-    extract::{ConnectInfo, Query, State},
+    extract::{ConnectInfo, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json},
-    routing::{delete, get, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -387,6 +392,7 @@ async fn run_gateway_inner(
             owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
             secrets_encrypt: config.secrets.encrypt,
             reasoning_enabled: config.runtime.reasoning_enabled,
+            reasoning_effort: config.runtime.reasoning_effort.clone(),
         },
     )?);
     let model = crate::model_catalog::require_model(
@@ -625,6 +631,18 @@ async fn run_gateway_inner(
             "/api/providers/openai-codex/model",
             post(codex::apply_model),
         )
+        .route(
+            "/api/providers/openai-codex/usage",
+            get(codex_usage::get_usage),
+        )
+        .route(
+            "/api/providers/openai-codex/reset-policy",
+            patch(codex_usage::update_reset_policy),
+        )
+        .route(
+            "/api/providers/openai-codex/resets/apply",
+            post(codex_usage::apply_reset),
+        )
         .route("/api/channels", get(api::handle_api_channels))
         .route(
             "/api/host/capabilities",
@@ -778,6 +796,7 @@ fn provider_for_request(state: &AppState) -> Result<Arc<dyn Provider>> {
                 owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
+                reasoning_effort: config.runtime.reasoning_effort.clone(),
             },
         )?,
     ))
@@ -837,6 +856,7 @@ async fn run_gateway_api_chat(
     message: &str,
     session_id: Option<String>,
     skills: Option<Vec<crate::skills::Skill>>,
+    reasoning_effort_override: Option<String>,
 ) -> anyhow::Result<String> {
     use std::time::Instant;
 
@@ -844,11 +864,17 @@ async fn run_gateway_api_chat(
     tracing::info!(
         message_len = message.len(),
         session_id = ?session_id,
+        reasoning_effort = ?reasoning_effort_override,
         "/api/chat received; building agent"
     );
 
     let mut config = state.config.lock().clone();
     config.default_model = Some(state.model.clone());
+    if let Some(effort) = reasoning_effort_override {
+        config.runtime.reasoning_effort = Some(
+            crate::providers::openai_codex::clamp_reasoning_effort(&state.model, &effort),
+        );
+    }
     let t_config = t_start.elapsed();
 
     let mut agent =
@@ -905,6 +931,8 @@ pub struct ApiChatBody {
     pub message: String,
     #[serde(alias = "thread_id")]
     pub session_id: Option<String>,
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
 }
 
 /// POST /api/chat, desktop-facing agent chat endpoint.
@@ -965,6 +993,21 @@ async fn handle_api_chat(
         return (StatusCode::BAD_REQUEST, Json(err));
     }
 
+    let reasoning_effort_override = match chat_body.reasoning_effort.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => {
+            match crate::providers::openai_codex::normalize_reasoning_effort(raw) {
+                Some(norm) => Some(norm.to_string()),
+                None => {
+                    let err = serde_json::json!({
+                        "error": "reasoning_effort must be one of: low, medium, high, xhigh"
+                    });
+                    return (StatusCode::BAD_REQUEST, Json(err));
+                }
+            }
+        }
+        _ => None,
+    };
+
     state.model = match current_model(&state) {
         Ok(model) => model,
         Err(error) => {
@@ -1006,7 +1049,24 @@ async fn handle_api_chat(
             );
         }
     };
-    match run_gateway_api_chat(&state, message, Some(thread_id.clone()), skills).await {
+    let clamped_reasoning_effort = {
+        let global_effort = state.config.lock().runtime.reasoning_effort.clone();
+        let chosen = reasoning_effort_override
+            .as_deref()
+            .or(global_effort.as_deref());
+        chosen.map(|effort| {
+            crate::providers::openai_codex::clamp_reasoning_effort(&state.model, effort)
+        })
+    };
+    match run_gateway_api_chat(
+        &state,
+        message,
+        Some(thread_id.clone()),
+        skills,
+        reasoning_effort_override,
+    )
+    .await
+    {
         Ok(response) => {
             let duration = started_at.elapsed();
             state.observer.record_metric(
@@ -1015,18 +1075,38 @@ async fn handle_api_chat(
             state
                 .observer
                 .record_event(&crate::observability::ObserverEvent::AgentEnd {
-                    provider: provider_label,
-                    model: model_label,
+                    provider: provider_label.clone(),
+                    model: model_label.clone(),
                     duration,
                     tokens_used: None,
                     cost_usd: None,
                 });
+            crate::observability::runtime_trace::record_event(
+                "llm_turn_complete",
+                Some("api_chat"),
+                Some(&provider_label),
+                Some(&model_label),
+                Some(&thread_id),
+                Some(true),
+                Some(&format!(
+                    "Chat turn completed via {provider_label}/{model_label} in {}ms",
+                    duration.as_millis()
+                )),
+                serde_json::json!({
+                    "duration_ms": u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+                    "reasoning_effort": clamped_reasoning_effort,
+                    "response_chars": response.len(),
+                }),
+            );
 
-            let body = serde_json::json!({
+            let mut body = serde_json::json!({
                 "response": response,
                 "model": state.model,
                 "thread_id": thread_id,
             });
+            if let Some(effort) = clamped_reasoning_effort {
+                body["reasoning_effort"] = serde_json::json!(effort);
+            }
             (StatusCode::OK, Json(body))
         }
         Err(e) => {
@@ -1041,12 +1121,25 @@ async fn handle_api_chat(
             state
                 .observer
                 .record_event(&crate::observability::ObserverEvent::AgentEnd {
-                    provider: provider_label,
-                    model: model_label,
+                    provider: provider_label.clone(),
+                    model: model_label.clone(),
                     duration,
                     tokens_used: None,
                     cost_usd: None,
                 });
+            crate::observability::runtime_trace::record_event(
+                "llm_turn_error",
+                Some("api_chat"),
+                Some(&provider_label),
+                Some(&model_label),
+                Some(&thread_id),
+                Some(false),
+                Some(&sanitized),
+                serde_json::json!({
+                    "duration_ms": u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+                    "reasoning_effort": clamped_reasoning_effort,
+                }),
+            );
             tracing::error!("/api/chat agent error: {}", sanitized);
             let err = serde_json::json!({"error": sanitized});
             (StatusCode::INTERNAL_SERVER_ERROR, Json(err))
@@ -2093,6 +2186,7 @@ mod tests {
             Ok(Json(ApiChatBody {
                 message: "hello".into(),
                 session_id: None,
+                reasoning_effort: None,
             })),
         )
         .await
@@ -2131,6 +2225,7 @@ mod tests {
             Ok(Json(ApiChatBody {
                 message: "   ".into(),
                 session_id: None,
+                reasoning_effort: None,
             })),
         )
         .await
@@ -2169,6 +2264,7 @@ mod tests {
             Ok(Json(ApiChatBody {
                 message: "   ".into(),
                 session_id: None,
+                reasoning_effort: None,
             })),
         )
         .await
@@ -2182,6 +2278,7 @@ mod tests {
             Ok(Json(ApiChatBody {
                 message: "   ".into(),
                 session_id: None,
+                reasoning_effort: None,
             })),
         )
         .await

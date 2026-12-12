@@ -158,6 +158,8 @@ pub(crate) struct ModelChoices {
     pub(crate) source: &'static str,
     pub(crate) warning: Option<&'static str>,
     pub(crate) selected_model: Option<String>,
+    pub(crate) reasoning_effort: Option<String>,
+    pub(crate) effective_reasoning_effort: String,
     pub(crate) is_default: bool,
     pub(crate) connected: bool,
 }
@@ -282,6 +284,16 @@ pub(crate) async fn models_for_config(
     let is_default =
         crate::providers::canonical_provider_name(config.default_provider.as_deref().unwrap_or(""))
             == PROVIDER;
+    let selected_model = is_default.then(|| config.default_model.clone()).flatten();
+    let reasoning_effort = config.runtime.reasoning_effort.clone();
+    let effective_model = selected_model
+        .as_deref()
+        .or_else(|| models.first().map(|m| m.id.as_str()))
+        .unwrap_or("gpt-5-codex");
+    let effective_reasoning_effort = crate::providers::openai_codex::clamp_reasoning_effort(
+        effective_model,
+        reasoning_effort.as_deref().unwrap_or("high"),
+    );
     Ok(ModelChoices {
         models,
         source,
@@ -292,7 +304,9 @@ pub(crate) async fn models_for_config(
                 "Account model discovery is unavailable. Catalog choices may differ from your account; custom IDs are always allowed.",
             )
         },
-        selected_model: is_default.then(|| config.default_model.clone()).flatten(),
+        selected_model,
+        reasoning_effort,
+        effective_reasoning_effort,
         is_default,
         connected,
     })
@@ -322,6 +336,8 @@ pub(crate) struct ApplyModel {
     pub(crate) model: String,
     #[serde(default)]
     pub(crate) use_as_default: bool,
+    #[serde(default)]
+    pub(crate) reasoning_effort: Option<String>,
 }
 
 pub(crate) fn model_update(
@@ -355,6 +371,21 @@ pub(crate) fn model_update(
         updated.default_provider = Some(PROVIDER.into());
     }
     updated.default_model = Some(model.into());
+    if let Some(raw_effort) = request.reasoning_effort.as_deref() {
+        let trimmed = raw_effort.trim();
+        if trimmed.is_empty() {
+            updated.runtime.reasoning_effort = None;
+        } else {
+            let Some(normalized) =
+                crate::providers::openai_codex::normalize_reasoning_effort(trimmed)
+            else {
+                return Err("Reasoning effort must be one of: low, medium, high, xhigh");
+            };
+            updated.runtime.reasoning_effort = Some(
+                crate::providers::openai_codex::clamp_reasoning_effort(model, normalized),
+            );
+        }
+    }
     Ok(updated)
 }
 
@@ -400,9 +431,15 @@ pub(super) async fn apply_model(
         );
     }
     let selected = updated.default_model.clone();
+    let reasoning_effort = updated.runtime.reasoning_effort.clone();
     *state.config.lock() = updated;
-    Json(serde_json::json!({"applied":true,"is_default":true,"selected_model":selected}))
-        .into_response()
+    Json(serde_json::json!({
+        "applied": true,
+        "is_default": true,
+        "selected_model": selected,
+        "reasoning_effort": reasoning_effort,
+    }))
+    .into_response()
 }
 
 #[cfg(test)]
@@ -469,6 +506,7 @@ sources = ["https://example.com/release"]
         let mut request = ApplyModel {
             model: "custom/arbitrary-id".into(),
             use_as_default: false,
+            reasoning_effort: None,
         };
         assert!(model_update(&config, &request).is_err());
         request.use_as_default = true;
@@ -487,6 +525,46 @@ sources = ["https://example.com/release"]
             model_update(&config, &request)
                 .unwrap_err()
                 .contains("API URL override")
+        );
+    }
+
+    #[test]
+    fn model_update_clamps_and_persists_reasoning_effort() {
+        let mut config = Config::default();
+        config.default_provider = Some(PROVIDER.into());
+
+        let clamped = model_update(
+            &config,
+            &ApplyModel {
+                model: "gpt-5-codex".into(),
+                use_as_default: true,
+                reasoning_effort: Some("xhigh".into()),
+            },
+        )
+        .unwrap();
+        assert_eq!(clamped.runtime.reasoning_effort.as_deref(), Some("high"));
+
+        let xhigh_ok = model_update(
+            &config,
+            &ApplyModel {
+                model: "gpt-5.3-codex".into(),
+                use_as_default: true,
+                reasoning_effort: Some("xhigh".into()),
+            },
+        )
+        .unwrap();
+        assert_eq!(xhigh_ok.runtime.reasoning_effort.as_deref(), Some("xhigh"));
+
+        assert!(
+            model_update(
+                &config,
+                &ApplyModel {
+                    model: "gpt-5.3-codex".into(),
+                    use_as_default: true,
+                    reasoning_effort: Some("turbo".into()),
+                },
+            )
+            .is_err()
         );
     }
 

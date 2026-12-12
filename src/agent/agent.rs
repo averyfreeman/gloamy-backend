@@ -530,6 +530,7 @@ impl Agent {
                 owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
                 secrets_encrypt: config.secrets.encrypt,
                 reasoning_enabled: config.runtime.reasoning_enabled,
+                reasoning_effort: config.runtime.reasoning_effort.clone(),
             },
         )?;
 

@@ -74,10 +74,11 @@ pub fn openapi_document() -> Value {
                     "properties": {
                         "history": { "type": "array", "items": {
                             "type": "object",
-                            "required": ["id", "title", "updated_at", "created_at", "message_count"],
+                            "required": ["id", "title", "preview", "updated_at", "created_at", "message_count"],
                             "properties": {
                                 "id": { "type": "string" },
                                 "title": { "type": "string" },
+                                "preview": { "type": "string" },
                                 "updated_at": { "type": "string", "format": "date-time" },
                                 "created_at": { "type": "string", "format": "date-time" },
                                 "message_count": { "type": "integer", "minimum": 0 }
@@ -91,7 +92,8 @@ pub fn openapi_document() -> Value {
                     "properties": {
                         "message": { "type": "string" },
                         "session_id": { "type": ["string", "null"], "description": "Resume a conversation session" },
-                        "thread_id": { "type": ["string", "null"], "deprecated": true, "description": "Alias for session_id" }
+                        "thread_id": { "type": ["string", "null"], "deprecated": true, "description": "Alias for session_id" },
+                        "reasoning_effort": { "type": ["string", "null"], "enum": ["low", "medium", "high", "xhigh", null], "description": "Optional per-request reasoning effort override (clamped per model)" }
                     }
                 },
                 "ChatResponse": {
@@ -100,7 +102,8 @@ pub fn openapi_document() -> Value {
                     "properties": {
                         "response": { "type": "string" },
                         "model": { "type": "string" },
-                        "thread_id": { "type": "string", "description": "Session identifier to resume in future turns" }
+                        "thread_id": { "type": "string", "description": "Session identifier to resume in future turns" },
+                        "reasoning_effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh"], "description": "Effective clamped reasoning effort used for the turn" }
                     }
                 }
             }

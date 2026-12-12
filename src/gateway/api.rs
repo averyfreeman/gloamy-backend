@@ -8,11 +8,9 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Json, Response},
 };
-use chrono::Utc;
 use serde::Deserialize;
-use serde::Serialize;
 use std::net::SocketAddr;
-use std::path::{Path as FsPath, PathBuf};
+use std::path::Path as FsPath;
 
 const MASKED_SECRET: &str = "***MASKED***";
 
@@ -214,190 +212,15 @@ pub struct CronAddBody {
     pub tz: Option<String>,
 }
 
-#[derive(Deserialize)]
-pub struct LogsQuery {
-    pub limit: Option<usize>,
-}
-
-#[derive(Serialize)]
-struct ApiLogEntry {
-    id: String,
-    timestamp: String,
-    level: String,
-    source: String,
-    message: String,
-}
+pub use super::logs_api::LogsQuery;
 
 // ── Handlers ────────────────────────────────────────────────────
 
-fn detect_log_level(line: &str, default_level: &str) -> &'static str {
-    let upper = line.to_ascii_uppercase();
-    if upper.contains(" ERROR ") || upper.starts_with("ERROR") {
-        "error"
-    } else if upper.contains(" WARN ") || upper.starts_with("WARN") {
-        "warn"
-    } else if upper.contains(" DEBUG ") || upper.starts_with("DEBUG") {
-        "debug"
-    } else if upper.contains(" INFO ") || upper.starts_with("INFO") {
-        "info"
-    } else if default_level == "error" {
-        "error"
-    } else {
-        "info"
-    }
-}
-
-fn extract_log_timestamp(line: &str, fallback_ts: &str) -> String {
-    let trimmed = line.trim();
-    let token = trimmed
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .trim_matches(|c| c == '[' || c == ']');
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(token) {
-        return dt.with_timezone(&Utc).to_rfc3339();
-    }
-    fallback_ts.to_string()
-}
-
-fn read_log_file_entries(
-    path: &FsPath,
-    source: &str,
-    default_level: &str,
-    per_file_limit: usize,
-) -> Vec<ApiLogEntry> {
-    let content = match std::fs::read_to_string(path) {
-        Ok(content) => content,
-        Err(_) => return Vec::new(),
-    };
-
-    let fallback_ts = std::fs::metadata(path)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .map(chrono::DateTime::<Utc>::from)
-        .unwrap_or_else(Utc::now)
-        .to_rfc3339();
-
-    let lines: Vec<&str> = content
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .collect();
-    let start = lines.len().saturating_sub(per_file_limit);
-
-    lines[start..]
-        .iter()
-        .enumerate()
-        .map(|(idx, line)| {
-            let message = line.trim().to_string();
-            let level = detect_log_level(&message, default_level).to_string();
-            let timestamp = extract_log_timestamp(&message, &fallback_ts);
-            ApiLogEntry {
-                id: format!("{}-{}", source, idx),
-                timestamp,
-                level,
-                source: source.to_string(),
-                message,
-            }
-        })
-        .collect()
-}
-
-#[derive(Serialize)]
-pub struct ApiHistoryEntry {
-    pub id: String,
-    pub title: String,
-    pub updated_at: String,
-    pub created_at: String,
-    pub message_count: usize,
-}
-
-#[derive(Serialize)]
-pub struct ApiSessionMessage {
-    pub role: String,
-    pub content: String,
-}
-
-fn strip_leading_timestamp_bracket(text: &str) -> &str {
-    let trimmed = text.trim_start();
-    if let Some(rest) = trimmed.strip_prefix('[')
-        && let Some(end) = rest.find(']')
-    {
-        let inside = &rest[..end];
-        // Matches `[YYYY-MM-DD HH:MM:SS ...]` timestamps added by `Agent::turn`.
-        if inside.len() >= 19
-            && inside.as_bytes().get(4) == Some(&b'-')
-            && inside.as_bytes().get(7) == Some(&b'-')
-            && inside.as_bytes().get(10) == Some(&b' ')
-        {
-            return rest[end + 1..].trim_start();
-        }
-    }
-    trimmed
-}
-
-fn clean_persisted_user_message(raw: &str) -> String {
-    let mut text = raw.trim();
-    if let Some(idx) = text.find("\n\n[User message]\n")
-        && text.starts_with("[Task checkpoint]")
-    {
-        text = text[idx + "\n\n[User message]\n".len()..].trim_start();
-    }
-    if text.starts_with("[Memory context]") || text.starts_with("[Relevant lessons") {
-        // Enriched blocks precede `[YYYY-MM-DD HH:MM:SS ...] original prompt`.
-        if let Some(pos) = text.find("\n[20")
-            && let Some(end_offset) = text[pos + 1..].find(']')
-        {
-            let candidate = &text[pos + 1..=pos + 1 + end_offset];
-            if candidate.len() >= 21 && candidate.as_bytes().get(5) == Some(&b'-') {
-                return text[pos + 1 + end_offset + 1..].trim_start().to_string();
-            }
-        }
-    }
-    strip_leading_timestamp_bracket(text).to_string()
-}
-
-fn clean_session_messages_from_record(
-    record: crate::agent::task_store::TaskRecord,
-) -> Vec<ApiSessionMessage> {
-    let source = if !record.resumable_history.is_empty() {
-        record.resumable_history
-    } else {
-        record
-            .execution_history
-            .into_iter()
-            .filter(|msg| msg.role == "user" || msg.role == "assistant")
-            .collect()
-    };
-
-    source
-        .into_iter()
-        .filter_map(|msg| match msg.role.as_str() {
-            "user" => {
-                let cleaned = clean_persisted_user_message(&msg.content);
-                if cleaned.is_empty() {
-                    None
-                } else {
-                    Some(ApiSessionMessage {
-                        role: "user".to_string(),
-                        content: cleaned,
-                    })
-                }
-            }
-            "assistant" => {
-                let cleaned = msg.content.trim().to_string();
-                if cleaned.is_empty() {
-                    None
-                } else {
-                    Some(ApiSessionMessage {
-                        role: "assistant".to_string(),
-                        content: cleaned,
-                    })
-                }
-            }
-            _ => None,
-        })
-        .collect()
-}
+#[cfg(test)]
+use super::history_format::clean_persisted_user_message;
+use super::history_format::{build_history_entries, clean_session_messages_from_record};
+#[cfg(test)]
+use super::logs_api::extract_log_timestamp;
 
 pub async fn handle_api_session(
     State(state): State<AppState>,
@@ -465,7 +288,7 @@ pub(super) fn session_payload(record: crate::agent::TaskRecord) -> serde_json::V
     let id = record.thread_id.clone();
     serde_json::json!({
         "thread_id": id,
-        "messages": clean_session_messages_from_record(record)
+        "messages": clean_session_messages_from_record(&record)
     })
 }
 
@@ -501,41 +324,7 @@ pub async fn handle_api_history(
 }
 
 pub(super) fn history_payload(records: Vec<crate::agent::TaskRecord>) -> serde_json::Value {
-    let entries: Vec<ApiHistoryEntry> = records
-        .into_iter()
-        .map(|rec| {
-            // Derive a topic title from the first user message or use a fallback
-            let mut title = "New Topic".to_string();
-            for msg in &rec.execution_history {
-                if msg.role == "user" {
-                    // Keep the first 3-5 words
-                    let mut words: Vec<&str> = msg.content.split_whitespace().take(5).collect();
-                    if words.len() > 3 {
-                        words.truncate(3);
-                    }
-                    let mut joined = words.join(" ");
-                    if joined.chars().count() > 30 {
-                        joined = joined.chars().take(27).collect();
-                        joined.push_str("...");
-                    }
-                    title = joined;
-                    break;
-                }
-            }
-            if title.is_empty() {
-                title = "New Topic".to_string();
-            }
-
-            ApiHistoryEntry {
-                id: rec.thread_id,
-                title,
-                updated_at: rec.updated_at,
-                created_at: rec.created_at,
-                message_count: rec.execution_history.len() / 2,
-            }
-        })
-        .collect();
-
+    let entries = build_history_entries(records);
     serde_json::json!({ "history": entries })
 }
 
@@ -604,7 +393,7 @@ fn build_cron_api_schedule(
     Ok((name, schedule, command.to_string()))
 }
 
-/// GET /api/logs — daemon logs (stdout/stderr tail)
+/// GET /api/logs — local daemon logs and structured runtime trace events
 pub async fn handle_api_logs(
     State(state): State<AppState>,
     ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
@@ -615,34 +404,8 @@ pub async fn handle_api_logs(
         return e.into_response();
     }
 
-    let limit = params.limit.unwrap_or(200).clamp(1, 1000);
-    let per_file_limit = limit;
     let config = state.config.lock().clone();
-    let logs_dir: PathBuf = config
-        .config_path
-        .parent()
-        .map_or_else(|| PathBuf::from("."), PathBuf::from)
-        .join("logs");
-
-    let mut logs = Vec::new();
-    logs.extend(read_log_file_entries(
-        &logs_dir.join("daemon.stdout.log"),
-        "daemon",
-        "info",
-        per_file_limit,
-    ));
-    logs.extend(read_log_file_entries(
-        &logs_dir.join("daemon.stderr.log"),
-        "daemon",
-        "error",
-        per_file_limit,
-    ));
-
-    if logs.len() > limit {
-        let start = logs.len() - limit;
-        logs = logs.split_off(start);
-    }
-
+    let logs = super::logs_api::collect_logs(&config, &params);
     Json(serde_json::json!({ "logs": logs })).into_response()
 }
 
@@ -668,6 +431,7 @@ pub async fn handle_api_status(
     let body = serde_json::json!({
         "provider": config.default_provider,
         "model": super::current_model(&state).ok(),
+        "reasoning_effort": config.runtime.reasoning_effort,
         "temperature": state.temperature,
         "uptime_seconds": health.uptime_seconds,
         "gateway_port": config.gateway.port,
@@ -1237,6 +1001,30 @@ pub async fn handle_api_triage(
     };
 
     let response = crate::skills::triage::triage_prompt(&body, catalog.as_ref());
+    crate::observability::runtime_trace::record_event(
+        "triage_decision",
+        Some("planner"),
+        None,
+        None,
+        None,
+        Some(true),
+        Some(&format!(
+            "Triage resolved {:?} -> {} (requested: {}, buckets: {})",
+            response.tier,
+            response.resolved_role,
+            response.role_mode_requested,
+            response.active_buckets.len()
+        )),
+        serde_json::json!({
+            "tier": response.tier,
+            "resolved_role": response.resolved_role,
+            "role_mode_requested": response.role_mode_requested,
+            "active_focus_bucket": response.active_focus_bucket,
+            "audience_clash": response.audience_clash,
+            "bucket_count": response.active_buckets.len(),
+            "used_fallback_default": response.used_fallback_default,
+        }),
+    );
     Json(response).into_response()
 }
 

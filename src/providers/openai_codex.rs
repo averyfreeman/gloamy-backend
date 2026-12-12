@@ -20,6 +20,7 @@ pub struct OpenAiCodexProvider {
     responses_url: String,
     custom_endpoint: bool,
     gateway_api_key: Option<String>,
+    reasoning_effort: Option<String>,
     client: Client,
 }
 
@@ -112,6 +113,7 @@ impl OpenAiCodexProvider {
             custom_endpoint: !is_default_responses_url(&responses_url),
             responses_url,
             gateway_api_key: gateway_api_key.map(ToString::to_string),
+            reasoning_effort: options.reasoning_effort.clone(),
             client,
         })
     }
@@ -278,7 +280,17 @@ fn build_responses_input(messages: &[ChatMessage]) -> (String, Vec<ResponsesInpu
     (instructions, input)
 }
 
-fn clamp_reasoning_effort(model: &str, effort: &str) -> String {
+pub fn normalize_reasoning_effort(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "low" => Some("low"),
+        "medium" => Some("medium"),
+        "high" => Some("high"),
+        "xhigh" => Some("xhigh"),
+        _ => None,
+    }
+}
+
+pub fn clamp_reasoning_effort(model: &str, effort: &str) -> String {
     let id = normalize_model_id(model);
     // gpt-5-codex currently supports only low|medium|high.
     if id == "gpt-5-codex" {
@@ -308,10 +320,14 @@ fn clamp_reasoning_effort(model: &str, effort: &str) -> String {
     effort.to_string()
 }
 
-fn resolve_reasoning_effort(model_id: &str) -> String {
-    let raw = crate::environment::var("OWLY_CODEX_REASONING_EFFORT")
-        .ok()
-        .and_then(|value| first_nonempty(Some(&value)))
+fn resolve_reasoning_effort(model_id: &str, configured_effort: Option<&str>) -> String {
+    let raw = configured_effort
+        .and_then(|value| first_nonempty(Some(value)))
+        .or_else(|| {
+            crate::environment::var("OWLY_CODEX_REASONING_EFFORT")
+                .ok()
+                .and_then(|value| first_nonempty(Some(&value)))
+        })
         .unwrap_or_else(|| "xhigh".to_string())
         .to_ascii_lowercase();
     clamp_reasoning_effort(model_id, &raw)
@@ -576,7 +592,10 @@ impl OpenAiCodexProvider {
                 verbosity: "medium".to_string(),
             },
             reasoning: ResponsesReasoningOptions {
-                effort: resolve_reasoning_effort(normalized_model),
+                effort: resolve_reasoning_effort(
+                    normalized_model,
+                    self.reasoning_effort.as_deref(),
+                ),
                 summary: "auto".to_string(),
             },
             include: vec!["reasoning.encrypted_content".to_string()],
@@ -1030,6 +1049,7 @@ data: [DONE]
             secrets_encrypt: false,
             auth_profile_override: None,
             reasoning_enabled: None,
+            reasoning_effort: None,
         };
         let provider =
             OpenAiCodexProvider::new(&options, None).expect("provider should initialize");
