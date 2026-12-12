@@ -1,16 +1,12 @@
-# GitHub Actions source policy
+# GitHub Actions Source Policy
 
-Workflow changes should use reviewed action sources listed here. Add a source to
-this list in the same change that introduces it, and note the source change in
-the PR description.
+Workflow changes should use reviewed action sources listed here. Update this list
+when introducing or bumping a major version of an action.
 
-## Current sources
+## Current Sources
 
-- `actions/checkout@v4` — repository checkout.
-- `actions/download-artifact@v4` — retrieve build artifacts.
-- `actions/upload-artifact@v4` — preserve build artifacts.
-- `docker/build-push-action@v6` — build and publish container images.
-- `docker/login-action@v3` — authenticate container publishing.
-- `docker/setup-buildx-action@v3` — configure container builds.
-- `dtolnay/rust-toolchain@stable` — install Rust toolchains and targets.
-- `softprops/action-gh-release@v2` — create release assets.
+- `actions/checkout@v7` — repository checkout.
+- `actions/download-artifact@v8` — retrieve build artifacts across jobs.
+- `actions/upload-artifact@v7` — publish build artifacts between jobs.
+- `dtolnay/rust-toolchain@stable` — install Rust toolchains, targets, and components.
+- `Swatinem/rust-cache@v2` — cache Cargo registry and build targets.

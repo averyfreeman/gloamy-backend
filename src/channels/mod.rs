@@ -3236,11 +3236,6 @@ pub async fn handle_command(command: crate::ChannelCommands, config: &Config) ->
                     "  ℹ️ Matrix channel support is disabled in this build (enable `channel-matrix`)."
                 );
             }
-            if !cfg!(feature = "channel-lark") {
-                println!(
-                    "  ℹ️ Lark/Feishu channel support is disabled in this build (enable `channel-lark`)."
-                );
-            }
             println!("\nTo start channels: owly channel start");
             println!("To check health:    owly channel doctor");
             println!("To configure:      owly onboard");
@@ -3455,6 +3450,7 @@ async fn start_channels_internal(config: Config, run_scheduler: bool) -> Result<
         owly_dir: config.config_path.parent().map(std::path::PathBuf::from),
         secrets_encrypt: config.secrets.encrypt,
         reasoning_enabled: config.runtime.reasoning_enabled,
+        reasoning_effort: config.runtime.reasoning_effort.clone(),
     };
     let provider: Arc<dyn Provider> = Arc::from(
         create_resilient_provider_nonblocking(

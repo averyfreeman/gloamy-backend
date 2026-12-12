@@ -3,7 +3,6 @@
 use crate::config::traits::ChannelConfig;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 struct ConfigWrapper<T: ChannelConfig>(std::marker::PhantomData<T>);
 

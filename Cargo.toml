@@ -11,7 +11,7 @@ resolver = "2"
 name = "owly"
 version = "0.6.0"
 edition = "2024"
-authors = ["iBz-04", "averyfreeman"]
+authors = ["averyfreeman"]
 license = "MIT OR Apache-2.0"
 description = "Rust-first autonomous agent runtime for CLI, channels, and gateway workflows."
 repository = "https://github.com/averyfreeman/owly-backend"
@@ -88,8 +88,7 @@ uuid = { version = "1.29", default-features = false, features = ["v4", "std"] }
 # Authenticated encryption (AEAD) for secret store
 chacha20poly1305 = "0.11"
 
-# HMAC for webhook signature verification
-hmac = "0.13"
+# Digest & hex utilities
 sha2 = "0.11"
 hex = "0.4"
 

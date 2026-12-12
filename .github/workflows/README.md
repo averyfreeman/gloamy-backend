@@ -1,30 +1,14 @@
-# Workflow Directory Layout
+# Workflow Directory
 
-GitHub Actions only loads workflow entry files from:
+GitHub Actions loads runnable workflows from `.github/workflows/*.yml`.
 
-- `.github/workflows/*.yml`
-- `.github/workflows/*.yaml`
+## Active Workflows
 
-Subdirectories are not valid locations for workflow entry files.
+- `.github/workflows/ci.yml` (`CI`)
+  - Runs on pushes and pull requests to `main`.
+  - Checks `cargo fmt --all -- --check`, `cargo test --workspace --locked`, OpenAPI parity (`owlyd openapi` vs `docs/openapi.json`), and release builds for all three supported targets (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin`).
+- `.github/workflows/release.yml` (`Release`)
+  - Runs on `v*` tag pushes and manual `workflow_dispatch`.
+  - Validates semver tag/input against `Cargo.toml`, builds `owly`, `owlyd`, and `owly-cli` for all three supported targets, verifies OpenAPI parity, packages `owly-<target>.tar.gz` + `SHA256SUMS`, and publishes the GitHub Release consumed by `owly-desktop`.
 
-Repository convention:
-
-1. Keep runnable workflow entry files at `.github/workflows/` root.
-2. Keep workflow-only helper scripts under `.github/workflows/scripts/`.
-3. Keep cross-tooling/local CI scripts under `scripts/ci/` when they are used outside Actions.
-
-Workflow behavior documentation in this directory:
-
-- `.github/workflows/main-branch-flow.md`
-
-Current workflow helper scripts:
-
-- `.github/workflows/scripts/ci_workflow_owner_approval.js`
-- `.github/workflows/scripts/ci_license_file_owner_guard.js`
-- `.github/workflows/scripts/lint_feedback.js`
-- `.github/workflows/scripts/pr_auto_response_contributor_tier.js`
-- `.github/workflows/scripts/pr_auto_response_labeled_routes.js`
-- `.github/workflows/scripts/pr_check_status_nudge.js`
-- `.github/workflows/scripts/pr_intake_checks.js`
-- `.github/workflows/scripts/pr_labeler.js`
-- `.github/workflows/scripts/test_benchmarks_pr_comment.js`
+See [`docs/ci-map.md`](../../docs/ci-map.md) and [`docs/release-process.md`](../../docs/release-process.md) for operational details.

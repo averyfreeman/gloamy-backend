@@ -3883,7 +3883,6 @@ dependencies = [
  "futures-util",
  "glob",
  "hex",
- "hmac 0.13.0",
  "hostname",
  "http-body-util",
  "image",
